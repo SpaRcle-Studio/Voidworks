@@ -17,5 +17,21 @@ use numeric depth: false
 				-k:i
 					-v:d
 						-s:Animations Collection
+			-a:buildExcludedPaths
+				-k:i
+					-v:d
+						-s:Engine/Skyboxes
+				-k:i
+					-v:d
+						-s:Packages/Animations Collection/Textures
+			-a:buildProfiles
+				-k:i
+					-o:d
+						-v:linux
+							-b:false
+						-v:androidArm64
+							-b:false
+						-v:androidX64
+							-b:false
 			-v:enableCppScripts
 				-b:false

@@ -1,0 +1,2 @@
+Terrain textures: Poly Haven (https://polyhaven.com), license CC0 1.0.
+leafy_grass, rock_face, coast_sand_01 (2K: diffuse, normal OpenGL, ARM).

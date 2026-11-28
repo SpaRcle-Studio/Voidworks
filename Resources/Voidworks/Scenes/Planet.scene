@@ -228,6 +228,13 @@ use numeric depth: false
 										-s:Sphere
 									-v:radius
 										-f:20000
+						-k:i
+							-o:d
+								-v:type
+									-s:FloatingOrigin
+								-o:ptr
+									-v:entityId
+										-i:4718293046152837461
 					-v:name
 						-s:Planet
 					-a:children

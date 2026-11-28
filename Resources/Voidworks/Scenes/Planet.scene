@@ -98,6 +98,8 @@ use numeric depth: false
 														-f:0.2
 													-v:steps
 														-i:32
+													-v:airDensity
+														-f:1
 									-v:name
 										-s:Volumetric Fog
 									-o:transform
@@ -590,3 +592,59 @@ use numeric depth: false
 									-f:0.191342
 								-v:w
 									-f:0.800103
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:2858714529978757588
+					-v:name
+						-s:Mina
+					-v:isEnabled
+						-b:false
+					-v:prefab
+						-s:Packages/Mina/Mina.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+							-o:translation
+								-v:y
+									-f:19902
+					-a:prefabOverrides
+						-k:override
+							-v:targetId
+								-i:2858714529978757588
+							-a:propertyPath
+								-k:property
+									-v:property
+										-s:transform
+								-k:property
+									-v:property
+										-s:translation
+							-o:value
+								-v:typeInfo
+									-s:FVector3
+								-o:fields
+									-o:x
+										-v:float
+											-f:0
+									-o:y
+										-v:float
+											-f:19902
+									-o:z
+										-v:float
+											-f:0
+						-k:override
+							-v:targetId
+								-i:4295246975911515914
+							-a:propertyPath
+								-k:property
+									-v:property
+										-s:far
+							-o:value
+								-v:typeInfo
+									-s:float
+								-v:float
+									-f:2000

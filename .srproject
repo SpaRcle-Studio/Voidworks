@@ -11,5 +11,11 @@ use numeric depth: false
 			-v:mainScene
 				-s:Voidworks/Scenes/Planet.scene
 			-a:packages
+				-k:i
+					-v:d
+						-s:Mina
+				-k:i
+					-v:d
+						-s:Animations Collection
 			-v:enableCppScripts
 				-b:false

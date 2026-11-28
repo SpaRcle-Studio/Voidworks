@@ -39,42 +39,75 @@ use numeric depth: false
 														-a:samplers
 					-v:name
 						-s:Skybox
-					-o:transform
-						-v:type
-							-s:Transform3D
-						-o:ptr
-		-k:i
-			-o:d
-				-v:type
-					-s:GameObject
-				-o:ptr
-					-v:entityId
-						-i:3381902274650183541
-					-a:components
+					-a:children
 						-k:i
 							-o:d
 								-v:type
-									-s:DirectionalLight
+									-s:GameObject
 								-o:ptr
 									-v:entityId
-										-i:2950017364829120571
-									-v:diskIntensity
-										-f:25
-					-v:name
-						-s:Sun
+										-i:2968256699335415244
+									-a:components
+										-k:i
+											-o:d
+												-v:type
+													-s:VolumetricClouds
+												-o:ptr
+													-v:entityId
+														-i:3054529945575936674
+													-v:coverage
+														-f:0.51
+													-v:shapeScale
+														-f:2
+													-v:bottomHeight
+														-f:1800
+													-v:thickness
+														-f:1500
+													-v:maxDistance
+														-f:25000
+									-v:name
+										-s:Volumetric Clouds
+									-o:transform
+										-v:type
+											-s:Transform3D
+										-o:ptr
+						-k:i
+							-o:d
+								-v:type
+									-s:GameObject
+								-o:ptr
+									-v:entityId
+										-i:2674778346755855372
+									-a:components
+										-k:i
+											-o:d
+												-v:type
+													-s:VolumetricFog
+												-o:ptr
+													-v:entityId
+														-i:3877489658040211962
+													-v:density
+														-f:0.02
+													-v:heightScale
+														-f:60
+													-v:maxDistance
+														-f:4000
+													-v:startDistance
+														-f:100
+													-v:noiseStrength
+														-f:0.2
+													-v:steps
+														-i:32
+									-v:name
+										-s:Volumetric Fog
+									-o:transform
+										-v:type
+											-s:Transform3D
+										-o:ptr
 					-o:transform
 						-v:type
 							-s:Transform3D
 						-o:ptr
-							-o:quaternion
-								-v:x
-									-f:0.46194
-								-v:y
-									-f:-0.331414
-								-v:z
-									-f:0.191342
-								-v:w
-									-f:0.800103
 		-k:i
 			-o:d
 				-v:type
@@ -184,6 +217,17 @@ use numeric depth: false
 										-f:7
 									-v:maxRadius
 										-f:80000
+						-k:i
+							-o:d
+								-v:type
+									-s:WorldShape
+								-o:ptr
+									-v:entityId
+										-i:5813290476621937401
+									-v:shape
+										-s:Sphere
+									-v:radius
+										-f:20000
 					-v:name
 						-s:Planet
 					-a:children
@@ -436,3 +480,106 @@ use numeric depth: false
 							-o:translation
 								-v:y
 									-f:22300
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:3389876858524084781
+					-a:components
+						-k:i
+							-o:d
+								-v:type
+									-s:DirectionalLight
+								-o:ptr
+									-v:entityId
+										-i:4445305437307847769
+									-v:diskIntensity
+										-f:25
+					-v:name
+						-s:Sun
+					-a:children
+						-k:i
+							-o:d
+								-v:type
+									-s:GameObject
+								-o:ptr
+									-v:entityId
+										-i:2513918212378163008
+									-a:components
+										-k:i
+											-o:d
+												-v:type
+													-s:DirectionalLight
+												-o:ptr
+													-v:entityId
+														-i:3804421126916626116
+													-v:intensity
+														-f:0.08
+													-v:temperature
+														-f:8000
+													-o:sunsetSky
+														-v:r
+															-f:0.002
+														-v:g
+															-f:0.003
+														-v:b
+															-f:0.008
+														-v:a
+															-f:1
+													-o:daySkyColor
+														-v:r
+															-f:0.02
+														-v:g
+															-f:0.035
+														-v:b
+															-f:0.08
+														-v:a
+															-f:1
+													-o:groundSky
+														-v:r
+															-f:0.4
+														-v:g
+															-f:0.4
+														-v:b
+															-f:0.45
+														-v:a
+															-f:1
+													-v:shading
+														-s:ReflectLight
+													-v:angularDiameter
+														-f:2
+													-o:diskTint
+														-v:r
+															-f:0.9
+														-v:g
+															-f:0.92
+														-v:b
+															-f:1
+														-v:a
+															-f:1
+									-v:name
+										-s:Moon
+									-o:transform
+										-v:type
+											-s:Transform3D
+										-o:ptr
+											-o:quaternion
+												-v:x
+													-f:0.991445
+												-v:z
+													-f:-0.130526
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+							-o:quaternion
+								-v:x
+									-f:0.46194
+								-v:y
+									-f:-0.331414
+								-v:z
+									-f:0.191342
+								-v:w
+									-f:0.800103

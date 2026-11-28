@@ -1,0 +1,15 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-o:asset
+		-v:type
+			-s:ProjectSettings
+		-o:ptr
+			-v:projectName
+				-s:Voidworks
+			-v:mainScene
+				-s:Voidworks/Scenes/Planet.scene
+			-a:packages
+			-v:enableCppScripts
+				-b:false

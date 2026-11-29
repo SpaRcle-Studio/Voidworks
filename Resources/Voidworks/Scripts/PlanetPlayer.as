@@ -1,8 +1,10 @@
 /// Игрок на сферической планете.
 /// Ходьба: CharacterController, ось капсулы и "вверх" - против гравитации GravityField планеты.
-/// Полёт (F): без гравитации и коллизий, Shift - ускорение, Ctrl - ещё быстрее (для облёта планеты).
+/// Полёт (F): без гравитации и коллизий, Shift - ускорение, Ctrl - ещё быстрее (для облёта планеты),
+/// Alt - перелёты между планетами (множители перемножаются).
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
-/// Чит: 1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт.
+/// Чит: 1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
+/// 0 - к Солнцу, в трёх радиусах от центра.
 class PlanetPlayer : ScriptBehaviour
 {
     EntityRef<GameObject> camera;
@@ -15,8 +17,12 @@ class PlanetPlayer : ScriptBehaviour
     float flySpeed = 30.0f;
     float flyBoost = 15.0f;
     float flyTurboBoost = 300.0f;
+    /// для перелётов между планетами, умножается вместе с остальными
+    float flyHyperBoost = 100.0f;
     float mouseSensitivity = 0.1f;
     float alignSpeed = 8.0f;
+    /// высота (в радиусах тела), с которой в полёте начинает выравниваться горизонт
+    float flightAlignAltitude = 1.0f;
     float minMoveDistance = 0.001f;
     bool startFlying = true;
 
@@ -28,6 +34,7 @@ class PlanetPlayer : ScriptBehaviour
     private FVector3 m_up;
     private FVector3 m_forward;
     private float m_pitch = 0.0f;
+    private float m_pitchSign = -1.0f;
     private float m_verticalSpeed = 0.0f;
     private bool m_isFlying = true;
     private bool m_isInitialized = false;
@@ -140,6 +147,7 @@ class PlanetPlayer : ScriptBehaviour
         if (input.GetKeyDown(KeyCode::_7)) TeleportTo("Saturn", 0.0f, 0.6f);
         if (input.GetKeyDown(KeyCode::_8)) TeleportTo("Uranus", 0.0f, 0.6f);
         if (input.GetKeyDown(KeyCode::_9)) TeleportTo("Neptune", 0.0f, 0.6f);
+        if (input.GetKeyDown(KeyCode::_0)) TeleportTo("Sun", 0.0f, 2.0f);
     }
 
     private void TeleportTo(const String&in bodyName, float altitude, float altitudeInRadii)
@@ -209,19 +217,55 @@ class PlanetPlayer : ScriptBehaviour
         m_verticalSpeed = 0.0f;
     }
 
+    private FVector3 GetViewDirection()
+    {
+        GameObject@ cameraObject = camera.get();
+        if (cameraObject is null)
+            return m_forward;
+        return cameraObject.GetTransform().TransformDirection(V(0.0f, 0.0f, 1.0f));
+    }
+
+    /// В полёте горизонт выравнивается постепенно по мере снижения: на краю поля тела "вверх" отличается
+    /// почти на 180 градусов, и быстрый поворот переворачивает небо вокруг взгляда
+    private float GetFlightAlignWeight(const FVector3&in position)
+    {
+        if (!m_isFlying || m_system is null)
+            return 1.0f;
+
+        const float radius = float(m_system.GetReferenceRadius());
+        if (radius <= 0.0f)
+            return 1.0f;
+
+        const float altitude = Len(Sub(position, m_system.GetReferenceCenter())) - radius;
+        const float weight = MathUtils::Instance().ClampFloat(1.0f - altitude / (radius * flightAlignAltitude), 0.0f, 1.0f);
+        return weight * weight;
+    }
+
     /// Плавно поворачивает базис игрока за новым "вверх" (гравитация меняется при движении по сфере)
-    private void UpdateUp(const FVector3&in position, float dt)
+    private void UpdateUp(const FVector3&in position, const FVector3&in view, float dt)
     {
         const FVector3 gravity = GetGravity(position);
         if (Len(gravity) < 0.001f)
             return; /// в открытом космосе ориентация сохраняется
 
         const FVector3 targetUp = Norm(Mul(gravity, -1.0f), m_up);
-        const float factor = MathUtils::Instance().ClampFloat(alignSpeed * dt, 0.0f, 1.0f);
+        const float factor = MathUtils::Instance().ClampFloat(alignSpeed * dt * GetFlightAlignWeight(position), 0.0f, 1.0f);
         m_up = Norm(Add(m_up, Mul(Sub(targetUp, m_up), factor)), targetUp);
 
         /// forward остаётся в касательной плоскости
-        m_forward = Norm(Sub(m_forward, Mul(m_up, Dot(m_forward, m_up))), m_forward);
+        const FVector3 tangentForward = Norm(Sub(m_forward, Mul(m_up, Dot(m_forward, m_up))), m_forward);
+
+        if (!m_isFlying || camera.get() is null) {
+            m_forward = tangentForward;
+            return;
+        }
+
+        /// При входе в поле нового тела "вверх" поворачивается почти на 180 градусов: взгляд сохраняется,
+        /// меняются только рыскание и тангаж, иначе проекция на горизонт разворачивает камеру
+        MathUtils@ math = MathUtils::Instance();
+        const float sinPitch = math.ClampFloat(Dot(view, m_up), -1.0f, 1.0f);
+        m_forward = Norm(Sub(view, Mul(m_up, sinPitch)), tangentForward);
+        m_pitch = math.ClampFloat(m_pitchSign * math.Asin(sinPitch) * 57.2957795f, -89.0f, 89.0f);
     }
 
     void Update(float dt)
@@ -243,8 +287,13 @@ class PlanetPlayer : ScriptBehaviour
 
         HandleTeleport();
 
+        /// Знак тангажа относительно "вверх" зависит от осей камеры - берётся из текущего поворота
+        const FVector3 view = GetViewDirection();
+        if (MathUtils::Instance().Abs(m_pitch) > 2.0f)
+            m_pitchSign = (Dot(view, m_up) * m_pitch) < 0.0f ? -1.0f : 1.0f;
+
         Transform@ transform = gameObject.GetTransform();
-        UpdateUp(transform.GetGlobalTranslation(), dt);
+        UpdateUp(transform.GetGlobalTranslation(), view, dt);
 
         /// ---- обзор: рыскание вокруг "вверх" игрока, тангаж - у камеры
         const FVector2 mouseDrag = input.GetMouseDrag();
@@ -301,6 +350,8 @@ class PlanetPlayer : ScriptBehaviour
             speed *= flyBoost;
         if (input.GetKey(KeyCode::LCtrl))
             speed *= flyTurboBoost;
+        if (input.GetKey(KeyCode::LAlt))
+            speed *= flyHyperBoost;
 
         const FVector3 direction = GetInputDirection(true);
         transform.SetGlobalTranslation(Add(transform.GetGlobalTranslation(), Mul(direction, speed * dt)));

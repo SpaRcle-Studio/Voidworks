@@ -39,73 +39,6 @@ use numeric depth: false
 														-a:samplers
 					-v:name
 						-s:Skybox
-					-a:children
-						-k:i
-							-o:d
-								-v:type
-									-s:GameObject
-								-o:ptr
-									-v:entityId
-										-i:2968256699335415244
-									-a:components
-										-k:i
-											-o:d
-												-v:type
-													-s:VolumetricClouds
-												-o:ptr
-													-v:entityId
-														-i:3054529945575936674
-													-v:coverage
-														-f:0.51
-													-v:shapeScale
-														-f:2
-													-v:bottomHeight
-														-f:1800
-													-v:thickness
-														-f:1500
-													-v:maxDistance
-														-f:25000
-									-v:name
-										-s:Volumetric Clouds
-									-o:transform
-										-v:type
-											-s:Transform3D
-										-o:ptr
-						-k:i
-							-o:d
-								-v:type
-									-s:GameObject
-								-o:ptr
-									-v:entityId
-										-i:2674778346755855372
-									-a:components
-										-k:i
-											-o:d
-												-v:type
-													-s:VolumetricFog
-												-o:ptr
-													-v:entityId
-														-i:3877489658040211962
-													-v:density
-														-f:0.02
-													-v:heightScale
-														-f:60
-													-v:maxDistance
-														-f:4000
-													-v:startDistance
-														-f:100
-													-v:noiseStrength
-														-f:0.2
-													-v:steps
-														-i:32
-													-v:airDensity
-														-f:1
-									-v:name
-										-s:Volumetric Fog
-									-o:transform
-										-v:type
-											-s:Transform3D
-										-o:ptr
 					-o:transform
 						-v:type
 							-s:Transform3D
@@ -1188,13 +1121,6 @@ use numeric depth: false
 										-s:Sphere
 									-v:radius
 										-f:20000
-						-k:i
-							-o:d
-								-v:type
-									-s:FloatingOrigin
-								-o:ptr
-									-v:entityId
-										-i:4718293046152837461
 					-v:name
 						-s:Planet
 					-a:children
@@ -1395,6 +1321,223 @@ use numeric depth: false
 										-v:type
 											-s:Transform3D
 										-o:ptr
+						-k:i
+							-o:d
+								-v:type
+									-s:GameObject
+								-o:ptr
+									-v:entityId
+										-i:4526852569023861488
+									-a:components
+										-k:i
+											-o:d
+												-v:type
+													-s:Rigidbody3D
+												-o:ptr
+													-v:entityId
+														-i:2850605322147422436
+										-k:i
+											-o:d
+												-v:type
+													-s:CollisionShape
+												-o:ptr
+													-v:entityId
+														-i:4175618833425744351
+													-o:rigidbody
+														-v:entityId
+															-i:2850605322147422436
+													-v:type
+														-s:Box3D
+										-k:i
+											-o:d
+												-v:type
+													-s:Mesh3D
+												-o:ptr
+													-v:entityId
+														-i:3732057783424014422
+													-o:material
+														-v:type
+															-s:FileMaterial
+														-o:ptr
+															-v:materialPath
+																-s:Engine/Materials/default.mat
+													-v:meshPath
+														-s:Engine/Models/cube.obj
+									-v:name
+										-s:Cube
+									-o:transform
+										-v:type
+											-s:Transform3D
+										-o:ptr
+											-o:translation
+												-v:x
+													-f:214.897
+												-v:y
+													-f:19657.1
+												-v:z
+													-f:-3208.01
+											-o:quaternion
+												-v:x
+													-f:-0.0467934
+												-v:y
+													-f:0.597989
+												-v:z
+													-f:-0.0350049
+												-v:w
+													-f:-0.799371
+						-k:i
+							-o:d
+								-v:type
+									-s:GameObject
+								-o:ptr
+									-v:entityId
+										-i:2968256699335415244
+									-a:components
+										-k:i
+											-o:d
+												-v:type
+													-s:VolumetricClouds
+												-o:ptr
+													-v:entityId
+														-i:3054529945575936674
+													-v:coverage
+														-f:0.51
+													-v:shapeScale
+														-f:2
+													-v:bottomHeight
+														-f:1800
+													-v:thickness
+														-f:1500
+													-v:maxDistance
+														-f:25000
+									-v:name
+										-s:Volumetric Clouds
+									-o:transform
+										-v:type
+											-s:Transform3D
+										-o:ptr
+						-k:i
+							-o:d
+								-v:type
+									-s:GameObject
+								-o:ptr
+									-v:entityId
+										-i:2674778346755855372
+									-a:components
+										-k:i
+											-o:d
+												-v:type
+													-s:VolumetricFog
+												-o:ptr
+													-v:entityId
+														-i:3877489658040211962
+													-v:density
+														-f:0.02
+													-v:heightScale
+														-f:60
+													-v:maxDistance
+														-f:4000
+													-v:startDistance
+														-f:100
+													-v:noiseStrength
+														-f:0.2
+													-v:steps
+														-i:32
+													-v:airDensity
+														-f:1
+									-v:name
+										-s:Volumetric Fog
+									-o:transform
+										-v:type
+											-s:Transform3D
+										-o:ptr
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:2215249526330943336
+					-a:components
+						-k:i
+							-o:d
+								-v:type
+									-s:CelestialBody
+								-o:ptr
+									-v:entityId
+										-i:7283910465728391046
+									-o:parent
+										-v:entityId
+											-i:6150392847261038471
+									-o:surface
+										-v:entityId
+											-i:4402918830215569003
+									-v:semiMajorAxis
+										-d:470433000
+									-v:eccentricity
+										-d:0.0167
+									-v:periapsisArgument
+										-d:102.947
+									-v:meanAnomaly
+										-d:357.517
+									-v:rotationPeriod
+										-d:4831.6999999999998
+									-v:rotationPhase
+										-d:250
+									-v:axialTilt
+										-d:23.440000000000001
+									-o:skyColor
+										-v:r
+											-f:0.35
+										-v:g
+											-f:0.5
+										-v:b
+											-f:0.8
+										-v:a
+											-f:1
+									-v:atmosphereDensity
+										-f:1
+									-v:atmosphereHeight
+										-f:4000
+					-v:name
+						-s:Earth
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:6686999761925215857
+					-a:components
+						-k:i
+							-o:d
+								-v:type
+									-s:FloatingOrigin
+								-o:ptr
+									-v:entityId
+										-i:4718293046152837461
+						-k:i
+							-o:d
+								-v:type
+									-s:CelestialSystem
+								-o:ptr
+									-v:entityId
+										-i:5938201746283910572
+									-o:referenceBody
+										-v:entityId
+											-i:7283910465728391046
+									-v:autoReference
+										-b:true
+					-v:name
+						-s:Solar System
 					-o:transform
 						-v:type
 							-s:Transform3D
@@ -1449,6 +1592,13 @@ use numeric depth: false
 												-s:EntityRef<GameObject>
 											-v:entityId
 												-i:4402918830215569003
+										-o:solarSystem
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+											-v:entityId
+												-i:6686999761925215857
 										-o:m_cursorLock
 											-v:type
 												-s:CursorLock
@@ -1491,7 +1641,7 @@ use numeric depth: false
 							-s:Transform3D
 						-o:ptr
 							-o:translation
-								-v:y
+								-v:x
 									-f:22300
 		-k:i
 			-o:d
@@ -1510,92 +1660,156 @@ use numeric depth: false
 										-i:4445305437307847769
 									-v:diskIntensity
 										-f:25
-					-v:name
-						-s:Sun
-					-a:children
 						-k:i
 							-o:d
 								-v:type
-									-s:GameObject
+									-s:CelestialBody
 								-o:ptr
 									-v:entityId
-										-i:2513918212378163008
-									-a:components
-										-k:i
-											-o:d
-												-v:type
-													-s:DirectionalLight
-												-o:ptr
-													-v:entityId
-														-i:3804421126916626116
-													-v:intensity
-														-f:0.08
-													-v:temperature
-														-f:8000
-													-o:sunsetSky
-														-v:r
-															-f:0.002
-														-v:g
-															-f:0.003
-														-v:b
-															-f:0.008
-														-v:a
-															-f:1
-													-o:daySkyColor
-														-v:r
-															-f:0.02
-														-v:g
-															-f:0.035
-														-v:b
-															-f:0.08
-														-v:a
-															-f:1
-													-o:groundSky
-														-v:r
-															-f:0.4
-														-v:g
-															-f:0.4
-														-v:b
-															-f:0.45
-														-v:a
-															-f:1
-													-v:shading
-														-s:ReflectLight
-													-v:angularDiameter
-														-f:2
-													-o:diskTint
-														-v:r
-															-f:0.9
-														-v:g
-															-f:0.92
-														-v:b
-															-f:1
-														-v:a
-															-f:1
-									-v:name
-										-s:Moon
-									-o:transform
-										-v:type
-											-s:Transform3D
-										-o:ptr
-											-o:quaternion
-												-v:x
-													-f:0.991445
-												-v:z
-													-f:-0.130526
+										-i:6150392847261038471
+									-v:gravitationalParameter
+										-d:1312370000000000
+									-v:radius
+										-d:2188700
+									-v:orientToObserver
+										-b:true
+									-v:drawInSky
+										-b:false
+					-v:name
+						-s:Sun
 					-o:transform
 						-v:type
 							-s:Transform3D
 						-o:ptr
 							-o:quaternion
 								-v:x
-									-f:0.46194
+									-f:0.174006
 								-v:y
-									-f:-0.331414
+									-f:-0.480352
 								-v:z
-									-f:0.191342
+									-f:0.0978677
 								-v:w
-									-f:0.800103
+									-f:0.854053
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:2513918212378163008
+					-v:name
+						-s:Moon
+					-v:prefab
+						-s:Voidworks/Prefabs/Bodies/Moon.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:4919080605987238265
+					-v:name
+						-s:Mercury
+					-v:prefab
+						-s:Voidworks/Prefabs/Bodies/Mercury.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:8886979992578002847
+					-v:name
+						-s:Venus
+					-v:prefab
+						-s:Voidworks/Prefabs/Bodies/Venus.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:3825094485297336779
+					-v:name
+						-s:Mars
+					-v:prefab
+						-s:Voidworks/Prefabs/Bodies/Mars.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:2466701622565051000
+					-v:name
+						-s:Jupiter
+					-v:prefab
+						-s:Voidworks/Prefabs/Bodies/Jupiter.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:1723526316737954523
+					-v:name
+						-s:Saturn
+					-v:prefab
+						-s:Voidworks/Prefabs/Bodies/Saturn.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:3206442231963446560
+					-v:name
+						-s:Uranus
+					-v:prefab
+						-s:Voidworks/Prefabs/Bodies/Uranus.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:1810343701132219612
+					-v:name
+						-s:Neptune
+					-v:prefab
+						-s:Voidworks/Prefabs/Bodies/Neptune.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
 		-k:i
 			-o:d
 				-v:type
@@ -1656,67 +1870,3 @@ use numeric depth: false
 									-s:float
 								-v:float
 									-f:2000
-		-k:i
-			-o:d
-				-v:type
-					-s:GameObject
-				-o:ptr
-					-v:entityId
-						-i:4526852569023861488
-					-a:components
-						-k:i
-							-o:d
-								-v:type
-									-s:Rigidbody3D
-								-o:ptr
-									-v:entityId
-										-i:2850605322147422436
-						-k:i
-							-o:d
-								-v:type
-									-s:CollisionShape
-								-o:ptr
-									-v:entityId
-										-i:4175618833425744351
-									-o:rigidbody
-										-v:entityId
-											-i:2850605322147422436
-									-v:type
-										-s:Box3D
-						-k:i
-							-o:d
-								-v:type
-									-s:Mesh3D
-								-o:ptr
-									-v:entityId
-										-i:3732057783424014422
-									-o:material
-										-v:type
-											-s:FileMaterial
-										-o:ptr
-											-v:materialPath
-												-s:Engine/Materials/default.mat
-									-v:meshPath
-										-s:Engine/Models/cube.obj
-					-v:name
-						-s:Cube
-					-o:transform
-						-v:type
-							-s:Transform3D
-						-o:ptr
-							-o:translation
-								-v:x
-									-f:214.897
-								-v:y
-									-f:19657.1
-								-v:z
-									-f:-3208.01
-							-o:quaternion
-								-v:x
-									-f:-0.0467934
-								-v:y
-									-f:0.597989
-								-v:z
-									-f:-0.0350049
-								-v:w
-									-f:-0.799371

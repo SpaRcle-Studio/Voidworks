@@ -2,10 +2,12 @@
 /// Ходьба: CharacterController, ось капсулы и "вверх" - против гравитации GravityField планеты.
 /// Полёт (F): без гравитации и коллизий, Shift - ускорение, Ctrl - ещё быстрее (для облёта планеты).
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
+/// Чит: 1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт.
 class PlanetPlayer : ScriptBehaviour
 {
     EntityRef<GameObject> camera;
     EntityRef<GameObject> planet;
+    EntityRef<GameObject> solarSystem;
 
     float walkSpeed = 5.0f;
     float runSpeed = 12.0f;
@@ -20,6 +22,7 @@ class PlanetPlayer : ScriptBehaviour
 
     private CharacterController@ m_controller;
     private GravityField@ m_gravityField;
+    private CelestialSystem@ m_system;
     private CursorLock m_cursorLock;
 
     private FVector3 m_up;
@@ -115,14 +118,62 @@ class PlanetPlayer : ScriptBehaviour
         if (planetObject !is null)
             @m_gravityField = cast<GravityField@>(planetObject.GetComponent("GravityField"));
 
+        GameObject@ systemObject = solarSystem.get();
+        if (systemObject !is null)
+            @m_system = cast<CelestialSystem@>(systemObject.GetComponent("CelestialSystem"));
+
         m_isFlying = startFlying;
+    }
+
+    /// ------------------------------------------ телепорт (чит) ------------------------------------------
+
+    private void HandleTeleport()
+    {
+        Input@ input = Input::Instance();
+        /// высота над радиусом: метры + доля радиуса (газовые гиганты - вид с орбиты)
+        if (input.GetKeyDown(KeyCode::_1)) TeleportTo("Mercury", 1500.0f, 0.0f);
+        if (input.GetKeyDown(KeyCode::_2)) TeleportTo("Venus", 1500.0f, 0.0f);
+        if (input.GetKeyDown(KeyCode::_3)) TeleportTo("Earth", 2500.0f, 0.0f);
+        if (input.GetKeyDown(KeyCode::_4)) TeleportTo("Moon", 1000.0f, 0.0f);
+        if (input.GetKeyDown(KeyCode::_5)) TeleportTo("Mars", 1500.0f, 0.0f);
+        if (input.GetKeyDown(KeyCode::_6)) TeleportTo("Jupiter", 0.0f, 0.6f);
+        if (input.GetKeyDown(KeyCode::_7)) TeleportTo("Saturn", 0.0f, 0.6f);
+        if (input.GetKeyDown(KeyCode::_8)) TeleportTo("Uranus", 0.0f, 0.6f);
+        if (input.GetKeyDown(KeyCode::_9)) TeleportTo("Neptune", 0.0f, 0.6f);
+    }
+
+    private void TeleportTo(const String&in bodyName, float altitude, float altitudeInRadii)
+    {
+        if (m_system is null || !m_system.SwitchReferenceByName(bodyName))
+            return;
+
+        const FVector3 center = m_system.GetReferenceCenter();
+        const float radius = float(m_system.GetReferenceRadius());
+
+        /// дневная сторона, умеренные широты: между направлением на звезду и северным полюсом тела (+Y)
+        const FVector3 toStar = m_system.GetReferenceStarDirection();
+        const FVector3 direction = Norm(Add(toStar, V(0.0f, 0.4f, 0.0f)), V(1.0f, 0.0f, 0.0f));
+
+        Transform@ transform = gameObject.GetTransform();
+        transform.SetGlobalTranslation(Add(center, Mul(direction, radius * (1.0f + altitudeInRadii) + altitude)));
+
+        /// взгляд - по касательной в сторону полюса, горизонт и звезда видны сразу
+        m_up = direction;
+        m_forward = Norm(Sub(V(0.0f, 1.0f, 0.0f), Mul(m_up, Dot(V(0.0f, 1.0f, 0.0f), m_up))), V(0.0f, 0.0f, 1.0f));
+        const FVector3 right = Norm(Cross(m_up, m_forward), V(1.0f, 0.0f, 0.0f));
+        transform.SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
+        m_pitch = 0.0f;
+
+        m_isFlying = true;
+        ApplyFlyMode();
     }
 
     private FVector3 GetGravity(const FVector3&in position)
     {
         if (m_gravityField is null)
             return V(0.0f, -9.81f, 0.0f);
-        return m_gravityField.GetGravityAt(position);
+        /// Сумма всех активных полей: поле планеты выключается, когда опорным становится другое тело (Луна)
+        return m_gravityField.GetTotalGravityAt(position);
     }
 
     private void InitializeOrientation()
@@ -139,6 +190,15 @@ class PlanetPlayer : ScriptBehaviour
 
         m_isInitialized = true;
         ApplyFlyMode();
+    }
+
+    /// Объект игрока может повернуть не только скрипт: при смене опорного тела (CelestialSystem) игрок переносится
+    /// в оси нового тела. Базис берётся из трансформа, иначе старые векторы вернули бы прежний поворот
+    private void ReadBasisFromTransform()
+    {
+        Transform@ transform = gameObject.GetTransform();
+        m_up = Norm(transform.TransformDirection(V(0.0f, 1.0f, 0.0f)), m_up);
+        m_forward = Norm(transform.TransformDirection(V(0.0f, 0.0f, 1.0f)), m_forward);
     }
 
     private void ApplyFlyMode()
@@ -171,6 +231,8 @@ class PlanetPlayer : ScriptBehaviour
 
         if (!m_isInitialized)
             InitializeOrientation();
+        else
+            ReadBasisFromTransform();
 
         Input@ input = Input::Instance();
 
@@ -178,6 +240,8 @@ class PlanetPlayer : ScriptBehaviour
             m_isFlying = !m_isFlying;
             ApplyFlyMode();
         }
+
+        HandleTeleport();
 
         Transform@ transform = gameObject.GetTransform();
         UpdateUp(transform.GetGlobalTranslation(), dt);

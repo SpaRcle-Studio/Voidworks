@@ -1,0 +1,283 @@
+/// Плотность каменистого тела для TerrainChunkDataMarchingCubesGenerator (Terrain с формой Sphere): Луна, Меркурий,
+/// Венера, Марс - отличаются densityParameters (радиус, высота рельефа, плотность кратеров, сид) и материалом.
+/// Рельеф - высота над сферой: моря (тёмные низины), холмы и кратеры нескольких масштабов. Пещер нет.
+/// Все расстояния в метрах, плотность в вокселях LOD0: больше isoLevel - грунт.
+
+ShaderType Compute;
+
+struct Voxel {
+    float density;
+    float w0; // моря - тёмный реголит
+    float w1; // камень (склоны, валы кратеров, глубина)
+    float w2; // материки - светлый реголит
+};
+
+[[ssbo(voxels)]] Voxel[] voxels;
+[[ssbo(densityOffsets)]] float[] densityOffsets;
+
+/// ---- выставляет генератор
+[[const], [uniform]] int densityCountAxis = 0;
+[[const], [uniform]] float isoLevel = 1.0;
+[[const], [uniform]] ivec3 chunkCoord = ivec3(0, 0, 0);
+[[const], [uniform]] int lodScale = 1;
+[[const], [uniform]] int hasDensityOffsets = 0;
+[[const], [uniform]] vec3 voxelSize = vec3(1.0, 1.0, 1.0);
+/// xyz - центр сферы, w - 1 для сферы
+[[const], [uniform]] vec4 terrainUp = vec4(0.0, 0.0, 0.0, 1.0);
+
+/// ---- densityParameters генератора
+/// x - радиус поверхности (м), y - множитель высоты рельефа, z - плотность кратеров (0..1), w - не используется
+[[const], [uniform]] vec4 moonShape = vec4(5463.5, 1.0, 0.7, 0.0);
+/// xyz - смещение шума (сид), w - не используется
+[[const], [uniform]] vec4 moonSeed = vec4(71.0, 29.0, 137.0, 0.0);
+
+/// ------------------------------------------ шум ------------------------------------------
+/// Хеш по перестановке mod 289 в float - точный для любых координат (int-перестановка переполнялась бы)
+
+float mod289(float x) {
+    return x - floor(x * (1.0 / 289.0)) * 289.0;
+}
+
+vec3 mod289v(vec3 x) {
+    return x - floor(x * (1.0 / 289.0)) * 289.0;
+}
+
+float permute289(float x) {
+    return mod289(((x * 34.0) + 10.0) * x);
+}
+
+float hashCell(vec3 c) {
+    return permute289(permute289(permute289(c.x) + c.y) + c.z);
+}
+
+vec3 gradientOf(float h) {
+    vec3 g = vec3(fract(h * 0.0347), fract(h * 0.1563), fract(h * 0.2791)) * 2.0 - vec3(1.0);
+    return normalize(g + vec3(0.0001));
+}
+
+float smootherStep(float t) {
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+/// Градиентный шум, примерно [-1, 1]
+float gradientNoise(vec3 p) {
+    vec3 cell = floor(p);
+    vec3 f = p - cell;
+    vec3 c = mod289v(cell);
+    vec3 c1 = mod289v(cell + vec3(1.0));
+
+    float n000 = dot(gradientOf(hashCell(vec3(c.x, c.y, c.z))), f - vec3(0.0, 0.0, 0.0));
+    float n100 = dot(gradientOf(hashCell(vec3(c1.x, c.y, c.z))), f - vec3(1.0, 0.0, 0.0));
+    float n010 = dot(gradientOf(hashCell(vec3(c.x, c1.y, c.z))), f - vec3(0.0, 1.0, 0.0));
+    float n110 = dot(gradientOf(hashCell(vec3(c1.x, c1.y, c.z))), f - vec3(1.0, 1.0, 0.0));
+    float n001 = dot(gradientOf(hashCell(vec3(c.x, c.y, c1.z))), f - vec3(0.0, 0.0, 1.0));
+    float n101 = dot(gradientOf(hashCell(vec3(c1.x, c.y, c1.z))), f - vec3(1.0, 0.0, 1.0));
+    float n011 = dot(gradientOf(hashCell(vec3(c.x, c1.y, c1.z))), f - vec3(0.0, 1.0, 1.0));
+    float n111 = dot(gradientOf(hashCell(vec3(c1.x, c1.y, c1.z))), f - vec3(1.0, 1.0, 1.0));
+
+    vec3 u = vec3(smootherStep(f.x), smootherStep(f.y), smootherStep(f.z));
+
+    float nx00 = mix(n000, n100, u.x);
+    float nx10 = mix(n010, n110, u.x);
+    float nx01 = mix(n001, n101, u.x);
+    float nx11 = mix(n011, n111, u.x);
+    float nxy0 = mix(nx00, nx10, u.y);
+    float nxy1 = mix(nx01, nx11, u.y);
+
+    return mix(nxy0, nxy1, u.z) * 1.6;
+}
+
+/// Сколько октав шума с базовой длиной волны wavelength (м) различимо на сетке с шагом lodMeters
+int octavesFor(float wavelength, int maxOctaves, float lodMeters) {
+    int count = 0;
+    float w = wavelength;
+    for (int i = 0; i < maxOctaves; i++) {
+        if (w < lodMeters * 2.0) {
+            break;
+        }
+        count += 1;
+        w *= 0.5;
+    }
+    return count;
+}
+
+/// Нормировка - по полному числу октав: отброшенные мелкие октавы не меняют масштаб рельефа между LOD
+float fbm(vec3 p, int octaves, int maxOctaves) {
+    float sum = 0.0;
+    float amplitude = 0.5;
+    for (int i = 0; i < octaves; i++) {
+        sum += gradientNoise(p) * amplitude;
+        p = p * 2.03 + vec3(19.1, 7.3, 11.7);
+        amplitude *= 0.5;
+    }
+    return sum / (1.0 - pow(0.5, float(maxOctaves)));
+}
+
+/// ------------------------------------------ кратеры ------------------------------------------
+
+/// Профиль кратера в долях радиуса: чаша с плоским дном, вал вокруг, за валом - ноль
+float craterProfile(float x, float depth, float rimHeight) {
+    float bowl = 0.0;
+    if (x < 1.0) {
+        bowl = max((x * x - 1.0) * depth, -0.8 * depth);
+    }
+    float rimOffset = (x - 1.0) / 0.3;
+    float rim = rimHeight * exp(-rimOffset * rimOffset);
+    return bowl + rim;
+}
+
+/// Кратеры одного масштаба: один кандидат на ячейку 3D-сетки шага cellSize, центр проецируется на сферу.
+/// Кратер принимается, только если исходный центр ближе полуячейки к сфере, а радиус с валом < 0.3 ячейки:
+/// тогда любая точка, которой он касается, находит его ячейку среди соседних 3x3x3 - на всех LOD и стыках чанков
+float craterLayer(vec3 q, float radius, float cellSize, float seed) {
+    vec3 cell = floor(q / cellSize);
+    float height = 0.0;
+
+    for (int z = -1; z <= 1; z++) {
+        for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+                vec3 c = cell + vec3(float(x), float(y), float(z));
+                vec3 cm = mod289v(c + vec3(seed));
+                float h = hashCell(cm);
+
+                if (fract(h * 0.0173) > moonShape.z) {
+                    continue;
+                }
+
+                vec3 offset = vec3(fract(h * 0.0347), fract(h * 0.1563), fract(h * 0.2791)) * 0.4 + vec3(0.3);
+                vec3 center = (c + offset) * cellSize;
+                float centerRadius = length(center);
+                if (abs(centerRadius - radius) > 0.5 * cellSize) {
+                    continue;
+                }
+
+                vec3 surfaceCenter = center / centerRadius * radius;
+                float craterRadius = cellSize * mix(0.06, 0.17, fract(h * 0.4421));
+                float distanceToCenter = length(q - surfaceCenter);
+                if (distanceToCenter > craterRadius * 1.9) {
+                    continue;
+                }
+
+                /// большие кратеры относительно мельче
+                float depth = craterRadius * mix(0.22, 0.12, clamp(craterRadius / 300.0, 0.0, 1.0));
+                height += craterProfile(distanceToCenter / craterRadius, depth, depth * 0.25);
+            }
+        }
+    }
+
+    return height;
+}
+
+/// ------------------------------------------ рельеф ------------------------------------------
+
+/// Маска морей [0, 1]: крупные гладкие низины
+float mariaMask(vec3 s) {
+    return smoothstep(0.1, 0.35, fbm(s / 2600.0 + vec3(5.3, 2.9, 7.1), 2, 2));
+}
+
+/// Высота поверхности над радиусом moonShape.x в точке сферы q (|q| = радиус).
+/// lodMeters - шаг сетки вокселей: детали мельче него не считаются
+float surfaceHeight(vec3 q, float lodMeters) {
+    vec3 s = q + moonSeed.xyz * 1000.0;
+    float radius = moonShape.x;
+
+    float maria = mariaMask(s);
+
+    /// материки - холмистые и выше, моря - гладкие и ниже
+    float highlands = fbm(s / 1800.0, octavesFor(1800.0, 5, lodMeters), 5) * 120.0;
+    float hills = fbm(s / 260.0, octavesFor(260.0, 4, lodMeters), 4) * 25.0;
+    float height = mix(highlands + hills, hills * 0.3 - 90.0, maria);
+
+    /// кратеры: масштабы мельче пары вокселей LOD не видны и только дают алиасинг
+    float craters = 0.0;
+    float cellSize = 2000.0;
+    for (int i = 0; i < 5; i++) {
+        if (cellSize * 0.17 < lodMeters * 2.0) {
+            break;
+        }
+        /// в морях кратеров меньше (лава залила старые)
+        float layer = craterLayer(q, radius, cellSize, float(i) * 37.0 + moonSeed.w);
+        craters += layer * mix(1.0, 0.5, maria);
+        cellSize *= 0.32;
+    }
+
+    return (height + craters) * moonShape.y;
+}
+
+/// ------------------------------------------ основная функция ------------------------------------------
+
+[[THREADS(8, 8, 8)]]
+void compute() {
+    ivec3 voxelPos = ivec3(GLOBAL_INVOCATION_ID.xyz);
+
+    if (any(greaterThanEqual(voxelPos, ivec3(densityCountAxis)))) {
+       return;
+    }
+
+    int index = voxelPos.x
+             + voxelPos.y * densityCountAxis
+             + voxelPos.z * densityCountAxis * densityCountAxis;
+
+    /// Точка плотности d в мире лежит на (d - 0.5) * voxelSize (см. Terrain::ApplyDeformation)
+    ivec3 densityPoint = chunkCoord * ivec3(densityCountAxis - 2) + ivec3(1) + (voxelPos - ivec3(1)) * ivec3(lodScale);
+    vec3 p = (vec3(densityPoint) - vec3(0.5)) * voxelSize - terrainUp.xyz;
+
+    float distanceToCenter = length(p);
+    vec3 up = p / max(distanceToCenter, 0.001);
+    float radius = moonShape.x;
+    /// шаг сетки вокселей этого LOD в метрах
+    float lodMeters = voxelSize.y * float(lodScale);
+
+    float height = surfaceHeight(up * radius, lodMeters);
+    float depth = radius + height - distanceToCenter;
+
+    float density = depth / voxelSize.y + isoLevel;
+
+    if (hasDensityOffsets != 0) {
+        density += densityOffsets[index];
+    }
+
+    /// ---- материалы: только в паре вокселей LOD от поверхности, глубже вершин нет
+    float materialRange = 4.0 + 2.0 * lodMeters;
+    if (abs(depth) > materialRange) {
+        Voxel deepVoxel;
+        deepVoxel.density = density;
+        deepVoxel.w0 = 0.0;
+        deepVoxel.w1 = 1.0;
+        deepVoxel.w2 = 0.0;
+        voxels[index] = deepVoxel;
+        return;
+    }
+
+    /// Наклон по конечным разностям высоты вдоль касательной плоскости
+    vec3 helper = vec3(0.0, 1.0, 0.0);
+    if (abs(up.y) > 0.9) {
+        helper = vec3(1.0, 0.0, 0.0);
+    }
+    vec3 tangent = normalize(cross(helper, up));
+    vec3 bitangent = cross(up, tangent);
+    float slopeStep = max(6.0, lodMeters);
+    float hT = surfaceHeight(normalize(up * radius + tangent * slopeStep) * radius, lodMeters);
+    float hB = surfaceHeight(normalize(up * radius + bitangent * slopeStep) * radius, lodMeters);
+    float slope = length(vec2(hT - height, hB - height)) / slopeStep;
+
+    float maria = mariaMask(up * radius + moonSeed.xyz * 1000.0);
+
+    float rock = smoothstep(0.5, 0.85, slope);
+    /// глубже поверхности - камень. Порог растёт с вокселем LOD, иначе вдали вершина берёт вес глубокого вокселя
+    rock = max(rock, smoothstep(2.0 + lodMeters, 6.0 + 2.0 * lodMeters, depth));
+
+    float dark = maria * (1.0 - rock);
+    float bright = clamp(1.0 - rock - dark, 0.0, 1.0);
+
+    vec3 weights = vec3(dark, rock, bright);
+    weights /= max(dot(weights, vec3(1.0)), 0.0001);
+
+    Voxel voxel;
+    voxel.density = density;
+    voxel.w0 = weights.x;
+    voxel.w1 = weights.y;
+    voxel.w2 = weights.z;
+
+    voxels[index] = voxel;
+}

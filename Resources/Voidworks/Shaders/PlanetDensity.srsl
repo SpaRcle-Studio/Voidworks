@@ -26,7 +26,7 @@ struct Voxel {
 
 /// ---- densityParameters генератора (см. Planet.prefab)
 /// x - радиус уровня "моря" (м), y - множитель высоты рельефа, z - включены ли пещеры (0/1), w - глубина пещер (м)
-[[const], [uniform]] vec4 planetShape = vec4(20000.0, 1.0, 1.0, 250.0);
+[[const], [uniform]] vec4 planetShape = vec4(20000.0, 1.0, 1.0, 600.0);
 /// xyz - смещение шума (сид), w - не используется
 [[const], [uniform]] vec4 planetSeed = vec4(17.0, 113.0, 59.0, 0.0);
 
@@ -154,31 +154,56 @@ float surfaceHeight(vec3 q, float lodMeters) {
     return (base + mountains + hills + detail) * planetShape.y;
 }
 
-/// Поле пещер в метрах: > 0 внутри полости
-float caveField(vec3 p, float depth) {
+/// Поле пещер в метрах (примерно расстояние до стены): > 0 внутри полости.
+/// Пещеры - редкие системы: большие залы, соединённые широкими туннелями, уходят до глубины planetShape.w.
+/// К поверхности выходят только в редких местах - входах.
+/// Все детали крупные (десятки метров), чтобы не было мелкой "крошки" и алиасинга на грубых LOD
+float caveField(vec3 p, float depth, float lodMeters) {
     if (planetShape.z < 0.5) {
         return -1000.0;
     }
 
     vec3 s = p + planetSeed.zxy * 1000.0;
 
-    /// туннели: пересечение двух изоповерхностей шума - извилистые трубы
-    float a = gradientNoise(s / 90.0);
-    float b = gradientNoise(s / 90.0 + vec3(41.3, 17.9, 73.1));
-    float tunnelRadius = 0.11 + 0.05 * gradientNoise(s / 300.0);
-    float tunnels = (tunnelRadius - max(abs(a), abs(b))) * 70.0;
+    /// районы пещер: редкие пятна размером в пару км (~10-15% поверхности), вне них пещер нет совсем
+    float region = smoothstep(0.15, 0.3, fbm(s / 4000.0, 2, 2));
+    if (region <= 0.0) {
+        return -1000.0;
+    }
 
-    /// большие полости глубже
-    float caverns = (fbm(s / 160.0, 3, 3) - 0.42) * 120.0;
-    caverns = caverns * smoothstep(40.0, 90.0, depth);
+    /// Одна связная сеть: пересечение двух изоповерхностей шума даёт длинные извилистые трубы,
+    /// а их радиус местами сильно раздувается - так получаются залы. Отдельных полостей нет,
+    /// поэтому нет и висящих в породе "пузырей", всё соединено туннелями
+    vec3 t = s / 450.0;
+    float a = gradientNoise(t);
+    float b = gradientNoise(t + vec3(41.3, 17.9, 73.1));
+    /// 450 м длины волны / ~1.6 градиента шума - перевод единиц шума в метры
+    float noiseToMeters = 280.0;
 
-    /// пещеры есть не везде: районы пещер по крупному шуму
-    float region = smoothstep(-0.25, 0.2, gradientNoise(s / 2500.0));
+    /// залы: участки сети, где труба раздувается до ~40 м в радиусе. Чем глубже - тем чаще и больше
+    float hallMask = smoothstep(0.15, 0.5, gradientNoise(s / 380.0 + vec3(7.7, 3.3, 5.1)));
+    hallMask *= mix(0.4, 1.0, smoothstep(40.0, planetShape.w * 0.6, depth));
 
-    /// у самой поверхности туннели редко выходят наружу - входы в пещеры. Глубже planetShape.w пещер нет
-    float depthFade = 1.0 - smoothstep(planetShape.w * 0.7, planetShape.w, depth);
+    /// базовый радиус туннеля ~7-12 м, в залах до ~45 м
+    float radius = 0.025 + 0.015 * gradientNoise(s / 900.0) + 0.13 * hallMask;
+    float cave = (radius - length(vec2(a, b))) * noiseToMeters;
 
-    return (max(tunnels, caverns) + (region - 1.0) * 60.0) * depthFade - (1.0 - depthFade) * 100.0;
+    /// на грубых LOD узкие туннели тоньше пары вокселей - сужаем их, иначе они рассыпаются на обломки.
+    /// Залы при этом остаются
+    cave -= smoothstep(6.0, 24.0, lodMeters) * 15.0 * (1.0 - hallMask);
+
+    /// у поверхности пещеры закрыты, кроме редких входов
+    float entrance = smoothstep(0.05, 0.25, gradientNoise(s / 700.0 + vec3(13.7, 61.1, 29.3)));
+    float seal = (1.0 - smoothstep(6.0, 35.0, depth)) * (1.0 - entrance);
+    cave -= seal * 80.0;
+
+    /// на краю района пещеры плавно закрываются
+    cave -= (1.0 - region) * 150.0;
+
+    /// глубже planetShape.w пещер нет
+    float depthFade = 1.0 - smoothstep(planetShape.w * 0.75, planetShape.w, depth);
+
+    return cave * depthFade - (1.0 - depthFade) * 100.0;
 }
 
 /// ------------------------------------------ основная функция ------------------------------------------
@@ -216,7 +241,7 @@ void compute() {
     /// и на LOD, где туннели крупнее вокселя
     float cave = -1000.0;
     if (lodMeters <= 32.0 && depth > -(10.0 + 2.0 * lodMeters) && depth < planetShape.w + 2.0 * lodMeters) {
-        cave = caveField(p, depth);
+        cave = caveField(p, depth, lodMeters);
     }
     densityMeters = min(densityMeters, -cave);
 

@@ -24,11 +24,14 @@ use numeric depth: false
 				-k:i
 					-v:d
 						-s:Packages/Animations Collection/Textures
+				-k:i
+					-v:d
+						-s:Packages
 			-a:buildProfiles
 				-k:i
 					-o:d
-						-v:linux
-							-b:false
+						-v:iconPath
+							-s:Voidworks/Textures/logo.png
 						-v:androidArm64
 							-b:false
 						-v:androidX64

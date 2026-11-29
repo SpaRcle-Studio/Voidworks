@@ -150,7 +150,7 @@ use numeric depth: false
 															-v:z
 																-f:1
 															-v:w
-																-f:250
+																-f:600
 												-k:i
 													-o:d
 														-v:name
@@ -1617,18 +1617,9 @@ use numeric depth: false
 								-v:x
 									-f:212.857
 								-v:y
-									-f:19657.1
+									-f:19659.6
 								-v:z
 									-f:-3208.01
-							-o:quaternion
-								-v:x
-									-f:-0.0467934
-								-v:y
-									-f:0.597989
-								-v:z
-									-f:-0.0350049
-								-v:w
-									-f:-0.799371
 					-a:prefabOverrides
 						-k:override
 							-v:targetId
@@ -1649,7 +1640,7 @@ use numeric depth: false
 											-f:212.857
 									-o:y
 										-v:float
-											-f:19657.1
+											-f:19659.6
 									-o:z
 										-v:float
 											-f:-3208.01

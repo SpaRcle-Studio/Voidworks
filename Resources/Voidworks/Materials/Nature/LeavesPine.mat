@@ -26,7 +26,7 @@ sra format
 								8-s:
 					5-o:defaultShader
 						6-v:shaderPath
-							7-s:Engine/Shaders/standard-instanced.srsl
+							7-s:Voidworks/Shaders/Seasonal.srsl
 						6-a:uniforms
 							7-k:i
 								8-o:d

@@ -5,8 +5,9 @@
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
 /// Чит: 1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
 /// 0 - к Солнцу, в трёх радиусах от центра.
-/// Чит: колесо мыши - скорость времени системы (timeScale CelestialSystem), шаг timeScaleStep за щелчок.
-class PlanetPlayer : ScriptBehaviour
+/// Чит: колесо мыши - скорость игрового времени (GameClock), шаг timeScaleStep за щелчок.
+/// Консоль: tp <тело> - то же, что телепорт клавишами.
+class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 {
     EntityRef<GameObject> camera;
     EntityRef<GameObject> planet;
@@ -134,6 +135,40 @@ class PlanetPlayer : ScriptBehaviour
             @m_system = cast<CelestialSystem@>(systemObject.GetComponent("CelestialSystem"));
 
         m_isFlying = startFlying;
+
+        ConsoleCommands::Register("tp", "tp <mercury|venus|earth|moon|mars|jupiter|saturn|uranus|neptune|sun>", "teleport to a body, on the day side", this);
+    }
+
+    void OnDestroy()
+    {
+        ConsoleCommands::Unregister(this);
+    }
+
+    bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)
+    {
+        if (!(command == "tp"))
+            return false;
+
+        String name = arguments;
+        StringUtils::Instance().ToLower(name);
+
+        if (name == "mercury") TeleportTo("Mercury", 1500.0f, 0.0f);
+        else if (name == "venus") TeleportTo("Venus", 1500.0f, 0.0f);
+        else if (name == "earth") TeleportTo("Earth", 2500.0f, 0.0f);
+        else if (name == "moon") TeleportTo("Moon", 1000.0f, 0.0f);
+        else if (name == "mars") TeleportTo("Mars", 1500.0f, 0.0f);
+        else if (name == "jupiter") TeleportTo("Jupiter", 0.0f, 0.6f);
+        else if (name == "saturn") TeleportTo("Saturn", 0.0f, 0.6f);
+        else if (name == "uranus") TeleportTo("Uranus", 0.0f, 0.6f);
+        else if (name == "neptune") TeleportTo("Neptune", 0.0f, 0.6f);
+        else if (name == "sun") TeleportTo("Sun", 0.0f, 2.0f);
+        else {
+            output = "unknown body '" + arguments + "'";
+            return true;
+        }
+
+        output = "teleported to " + name;
+        return true;
     }
 
     /// ------------------------------------------ телепорт (чит) ------------------------------------------
@@ -158,16 +193,15 @@ class PlanetPlayer : ScriptBehaviour
 
     private void HandleTimeScale()
     {
-        if (m_system is null)
-            return;
-
         const int wheel = Input::Instance().GetMouseWheel();
         if (wheel == 0)
             return;
 
+        GameClock@ clock = GameClock::Instance();
         MathUtils@ math = MathUtils::Instance();
-        const float timeScale = m_system.GetTimeScale() * math.Pow(timeScaleStep, float(wheel));
-        m_system.SetTimeScale(math.ClampFloat(timeScale, minTimeScale, maxTimeScale));
+        /// с нуля (время остановлено) умножением не выйти
+        const float current = math.Max(clock.GetTimeScale(), minTimeScale);
+        clock.SetTimeScale(math.ClampFloat(current * math.Pow(timeScaleStep, float(wheel)), minTimeScale, maxTimeScale));
     }
 
     private void TeleportTo(const String&in bodyName, float altitude, float altitudeInRadii)
@@ -316,8 +350,12 @@ class PlanetPlayer : ScriptBehaviour
         Transform@ transform = gameObject.GetTransform();
         UpdateUp(transform.GetGlobalTranslation(), view, dt);
 
-        /// ---- обзор: рыскание вокруг "вверх" игрока, тангаж - у камеры
-        const FVector2 mouseDrag = input.GetMouseDrag();
+        /// ---- обзор: рыскание вокруг "вверх" игрока, тангаж - у камеры. Пока набирается текст (консоль), обзор стоит
+        FVector2 mouseDrag = input.GetMouseDrag();
+        if (input.IsKeyboardCaptured()) {
+            mouseDrag.x = 0.0f;
+            mouseDrag.y = 0.0f;
+        }
         m_forward = Norm(RotateAround(m_forward, m_up, mouseDrag.x * mouseSensitivity), m_forward);
 
         const FVector3 right = Norm(Cross(m_up, m_forward), V(1.0f, 0.0f, 0.0f));

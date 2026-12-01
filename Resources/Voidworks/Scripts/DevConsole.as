@@ -1,0 +1,334 @@
+/// Консоль разработчика (читы). Открывается клавишей ` (Tilde), закрывается ей же, Escape или кликом мимо строки.
+/// Up/Down - история команд.
+///
+/// Команды живут в реестре ConsoleCommands: любой скрипт реализует IConsoleCommandHandler и регистрирует
+/// свои команды в Awake, а снимает в OnDestroy. Глобальный реестр сбрасывается при перезагрузке скриптов,
+/// Awake после нее вызывается снова - поэтому регистрация именно там.
+/// Одно имя могут зарегистрировать несколько обработчиков (погода на каждой планете): выполняет первый,
+/// вернувший true.
+
+interface IConsoleCommandHandler
+{
+    /// false - команда здесь сейчас недоступна (объект выключен и т.п.), реестр спросит следующий обработчик
+    bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output);
+}
+
+class ConsoleCommand
+{
+    String name;
+    String usage;
+    String description;
+    IConsoleCommandHandler@ handler;
+}
+
+namespace ConsoleCommands
+{
+    Vector<ConsoleCommand@> commands;
+
+    void Register(const String&in name, const String&in usage, const String&in description, IConsoleCommandHandler@ handler)
+    {
+        for (uint i = 0; i < commands.size(); ++i) {
+            if (commands[i].name == name && commands[i].handler is handler)
+                return;
+        }
+
+        ConsoleCommand@ command = ConsoleCommand();
+        command.name = name;
+        command.usage = usage;
+        command.description = description;
+        @command.handler = handler;
+        commands.pushBack(command);
+    }
+
+    void Unregister(IConsoleCommandHandler@ handler)
+    {
+        uint i = 0;
+        while (i < commands.size()) {
+            if (commands[i].handler is handler)
+                commands.erase(i);
+            else
+                ++i;
+        }
+    }
+
+    String Execute(const String&in line)
+    {
+        StringUtils@ strings = StringUtils::Instance();
+
+        String name = strings.GetWord(line, 0);
+        strings.ToLower(name);
+        if (name.empty())
+            return "";
+
+        const String arguments = strings.GetWordsFrom(line, 1);
+
+        bool isKnown = false;
+        for (uint i = 0; i < commands.size(); ++i) {
+            ConsoleCommand@ command = commands[i];
+            if (!(command.name == name) || command.handler is null)
+                continue;
+
+            isKnown = true;
+
+            String output;
+            if (command.handler.OnConsoleCommand(name, arguments, output))
+                return output;
+        }
+
+        if (isKnown)
+            return "'" + name + "' is not available here";
+
+        return "Unknown command '" + name + "', type 'help'";
+    }
+
+    String GetHelp()
+    {
+        String result = "Commands:";
+        for (uint i = 0; i < commands.size(); ++i) {
+            /// одно имя у нескольких обработчиков - показываем один раз
+            bool isDuplicate = false;
+            for (uint j = 0; j < i; ++j) {
+                if (commands[j].name == commands[i].name) {
+                    isDuplicate = true;
+                    break;
+                }
+            }
+
+            if (!isDuplicate)
+                result = result + "\n  " + commands[i].usage + "  -  " + commands[i].description;
+        }
+        return result;
+    }
+}
+
+class DevConsole : ScriptBehaviour, IConsoleCommandHandler
+{
+    /// Окно консоли, включается при открытии
+    EntityRef<GameObject> panel;
+    EntityRef<UIInputField> input;
+    EntityRef<TextMesh> output;
+
+    uint maxLines = 20;
+    uint maxHistory = 32;
+    float timeScaleMax = 100000000.0f;
+
+    private Vector<String> m_lines;
+    private Vector<String> m_history;
+    private int m_historyIndex = -1;
+    private bool m_isOpen = false;
+    /// Окно включается не сразу (SetEnabled применяется позже) - строка активируется, когда станет активной
+    private bool m_isWaitingForInput = false;
+
+    void Awake()
+    {
+        ConsoleCommands::Register("help", "help", "list of commands", this);
+        ConsoleCommands::Register("clear", "clear", "clear the console", this);
+        ConsoleCommands::Register("timescale", "timescale [x]", "game time speed, 0 - stop", this);
+
+        UIInputField@ field = input.get();
+        Behaviour@ behaviour = cast<Behaviour@>(gameObject.GetComponent("Behaviour"));
+        if (field !is null && behaviour !is null)
+            field.SetSubmitReceiver(behaviour, "OnSubmit");
+
+        SetPanelEnabled(false);
+    }
+
+    void OnDestroy()
+    {
+        ConsoleCommands::Unregister(this);
+    }
+
+    void Update(float dt)
+    {
+        Input@ keys = Input::Instance();
+        UIInputField@ field = input.get();
+
+        if (!m_isOpen) {
+            if (keys.GetKeyDown(KeyCode::Tilde))
+                Open();
+            return;
+        }
+
+        if (field is null)
+            return;
+
+        if (m_isWaitingForInput) {
+            if (keys.GetKeyDown(KeyCode::Tilde)) {
+                Close();
+                return;
+            }
+
+            field.ActivateInput();
+            m_isWaitingForInput = !field.IsEditing();
+            return;
+        }
+
+        /// строку закрыли Escape или кликом мимо
+        if (!field.IsEditing() || keys.GetKeyDownRaw(KeyCode::Tilde)) {
+            Close();
+            return;
+        }
+
+        if (keys.GetKeyDownRaw(KeyCode::UpArrow))
+            BrowseHistory(1);
+        else if (keys.GetKeyDownRaw(KeyCode::DownArrow))
+            BrowseHistory(-1);
+    }
+
+    private void Open()
+    {
+        m_isOpen = true;
+        m_isWaitingForInput = true;
+        m_historyIndex = -1;
+        SetPanelEnabled(true);
+
+        UIInputField@ field = input.get();
+        if (field !is null)
+            field.SetText("");
+    }
+
+    private void Close()
+    {
+        m_isOpen = false;
+        m_isWaitingForInput = false;
+
+        UIInputField@ field = input.get();
+        if (field !is null)
+            field.DeactivateInput();
+
+        SetPanelEnabled(false);
+    }
+
+    private void SetPanelEnabled(bool enabled)
+    {
+        GameObject@ panelObject = panel.get();
+        if (panelObject !is null)
+            panelObject.SetEnabled(enabled);
+    }
+
+    /// Enter в строке (событие UIInputField)
+    void OnSubmit()
+    {
+        UIInputField@ field = input.get();
+        if (field is null)
+            return;
+
+        const String line = field.GetText();
+        field.SetText("");
+
+        if (StringUtils::Instance().GetWordCount(line) == 0)
+            return;
+
+        AddToHistory(line);
+        Print("> " + line);
+
+        const String result = ConsoleCommands::Execute(line);
+        if (!result.empty())
+            Print(result);
+    }
+
+    void Print(const String&in text)
+    {
+        /// многострочный ответ - отдельными строками, чтобы лимит строк работал по видимым строкам
+        uint begin = 0;
+        for (uint i = 0; i <= text.size(); ++i) {
+            if (i == text.size() || text.byteAt(i) == 10) {
+                m_lines.pushBack(text.substring(begin, i - begin));
+                begin = i + 1;
+            }
+        }
+
+        while (m_lines.size() > maxLines)
+            m_lines.erase(0);
+
+        RefreshOutput();
+    }
+
+    private void RefreshOutput()
+    {
+        TextMesh@ text = output.get();
+        if (text is null)
+            return;
+
+        String joined;
+        for (uint i = 0; i < m_lines.size(); ++i) {
+            if (i > 0)
+                joined = joined + "\n";
+            joined = joined + m_lines[i];
+        }
+        text.text = joined;
+    }
+
+    private void AddToHistory(const String&in line)
+    {
+        if (m_history.size() == 0 || !(m_history[m_history.size() - 1] == line))
+            m_history.pushBack(line);
+
+        while (m_history.size() > maxHistory)
+            m_history.erase(0);
+
+        m_historyIndex = -1;
+    }
+
+    /// direction 1 - к старым командам, -1 - к новым
+    private void BrowseHistory(int direction)
+    {
+        UIInputField@ field = input.get();
+        if (field is null || m_history.size() == 0)
+            return;
+
+        const int count = int(m_history.size());
+        m_historyIndex = m_historyIndex + direction;
+
+        if (m_historyIndex < 0) {
+            m_historyIndex = -1;
+            field.SetText("");
+            return;
+        }
+
+        if (m_historyIndex >= count)
+            m_historyIndex = count - 1;
+
+        field.SetText(m_history[uint(count - 1 - m_historyIndex)]);
+    }
+
+    /// ------------------------------------------ команды ------------------------------------------
+
+    bool OnConsoleCommand(const String&in command, const String&in arguments, String&out result)
+    {
+        if (command == "help") {
+            result = ConsoleCommands::GetHelp();
+            return true;
+        }
+
+        if (command == "clear") {
+            m_lines.clear();
+            RefreshOutput();
+            result = "";
+            return true;
+        }
+
+        if (command == "timescale") {
+            result = ExecuteTimeScale(arguments);
+            return true;
+        }
+
+        return false;
+    }
+
+    private String ExecuteTimeScale(const String&in arguments)
+    {
+        StringUtils@ strings = StringUtils::Instance();
+        GameClock@ clock = GameClock::Instance();
+
+        if (!arguments.empty()) {
+            if (!strings.IsNumber(arguments))
+                return "usage: timescale [x]";
+
+            const float scale = MathUtils::Instance().ClampFloat(float(strings.ToDouble(arguments, 1.0)), 0.0f, timeScaleMax);
+            clock.SetTimeScale(scale);
+        }
+
+        return "time scale: " + strings.FloatToString(clock.GetTimeScale(), 3);
+    }
+}

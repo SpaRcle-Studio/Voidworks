@@ -1,0 +1,170 @@
+/// Климат планеты для шейдеров поверхности: снежный покров, влага, стадии растительности.
+/// Значения задает WeatherEffects.as через ShaderGlobals (поля общего блока ниже); модель температуры та же, что в Weather.as,
+/// но без суточного хода и погоды - покров не должен мигать за сутки. Полюс - +Y осей тела (оси сцены, пока тело опорное).
+/// Без заданного климата (другие сцены, тело не опорное) эффекты выключены.
+///
+/// Цена: climateBase - один asin; climatePrecipitation - цикл по зонам, только для того, что видно до горизонта (террейн).
+/// Трава и объекты видны недалеко - им хватает осадков у наблюдателя (climateLocalPrecipitation).
+
+#ifndef VOIDWORKS_CLIMATE_SRSL
+#define VOIDWORKS_CLIMATE_SRSL
+
+#include <Engine/Shaders/Common/world-shape.srsl>
+
+/// x - sin фазы северного сезона, y - фаза северного сезона в градусах (0 - середина весны, 90 - лета),
+/// z - амплитуда сезонов (C), w - 1, если климат задан
+[[uniform(SHARED)]] vec4 climateSeason;
+/// x - температура экватора, y - охлаждение на градус широты, z - охлаждение на метр высоты, w - ниже - снег
+[[uniform(SHARED)]] vec4 climateTemperature;
+/// x - радиус тела, y - число зон осадков, z - осадки у наблюдателя 0..1
+[[uniform(SHARED)]] vec4 climateBody;
+/// Зоны осадков: xyz - направление на центр из центра тела, w - косинус углового радиуса
+[[uniform(SHARED)]] vec4[16] climateZones;
+/// x - осадки 0..1, y - косинус углового радиуса, внутри которого зона в полную силу
+[[uniform(SHARED)]] vec4[16] climateZoneParams;
+
+vec3 climateSnowColor() {
+    return vec3(0.82, 0.85, 0.9);
+}
+
+float climateHash(vec3 p) {
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+float climateNoise(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    vec3 u = f * f * (3.0 - 2.0 * f);
+
+    float c000 = climateHash(i);
+    float c100 = climateHash(i + vec3(1.0, 0.0, 0.0));
+    float c010 = climateHash(i + vec3(0.0, 1.0, 0.0));
+    float c110 = climateHash(i + vec3(1.0, 1.0, 0.0));
+    float c001 = climateHash(i + vec3(0.0, 0.0, 1.0));
+    float c101 = climateHash(i + vec3(1.0, 0.0, 1.0));
+    float c011 = climateHash(i + vec3(0.0, 1.0, 1.0));
+    float c111 = climateHash(i + vec3(1.0, 1.0, 1.0));
+
+    float z0 = mix(mix(c000, c100, u.x), mix(c010, c110, u.x), u.y);
+    float z1 = mix(mix(c001, c101, u.x), mix(c011, c111, u.x), u.y);
+    return mix(z0, z1, u.z);
+}
+
+bool climateIsEnabled() {
+    return climateSeason.w > 0.5 && worldIsSphere();
+}
+
+/// Направление вверх в мировой точке
+vec3 climateUp(vec3 worldPos) {
+    return normalize(worldProceduralPosition(worldPos));
+}
+
+float climateLocalPrecipitation() {
+    return climateBody.z;
+}
+
+/// Осадки в мировой точке по зонам. Граница цикла - константа (размер массивов), счетчик - только break
+float climatePrecipitation(vec3 worldPos) {
+    int count = int(climateBody.y);
+    if (count <= 0) {
+        return 0.0;
+    }
+
+    vec3 direction = normalize(worldProceduralPosition(worldPos));
+    float result = 0.0;
+
+    for (int i = 0; i < 16; i++) {
+        if (i >= count) {
+            break;
+        }
+
+        vec4 zone = climateZones[i];
+        float cosine = dot(direction, zone.xyz);
+        if (cosine <= zone.w) {
+            continue;
+        }
+
+        vec4 zoneParams = climateZoneParams[i];
+        result = max(result, smoothstep(zone.w, zoneParams.y, cosine) * zoneParams.x);
+    }
+
+    return clamp(result, 0.0, 1.0);
+}
+
+/// Климат в мировой точке без осадков: x - снежный покров по температуре, y - сила сезонов широты 0..1,
+/// z - фаза местного сезона в градусах (0 - середина весны, 90 - лета, 180 - осени, 270 - зимы), w - температура
+vec4 climateBase(vec3 worldPos) {
+    if (!climateIsEnabled()) {
+        return vec4(0.0, 0.0, 90.0, 100.0);
+    }
+
+    vec3 position = worldProceduralPosition(worldPos);
+    float distanceToCenter = max(length(position), 0.001);
+    float latitude = degrees(asin(clamp(position.y / distanceToCenter, -1.0, 1.0)));
+
+    float seasonal = smoothstep(5.0, 45.0, abs(latitude));
+    float seasonSine = climateSeason.x;
+    float phase = climateSeason.y;
+    if (latitude < 0.0) {
+        seasonSine = -seasonSine;
+        phase = phase + 180.0;
+        if (phase >= 360.0) {
+            phase = phase - 360.0;
+        }
+    }
+
+    float altitude = max(distanceToCenter - climateBody.x, 0.0);
+    float temperature = climateTemperature.x - climateTemperature.y * abs(latitude);
+    temperature = temperature + climateSeason.z * seasonSine * seasonal - climateTemperature.z * altitude;
+
+    float snowLine = climateTemperature.w;
+    float cover = 1.0 - smoothstep(snowLine - 4.0, snowLine + 4.0, temperature);
+    return vec4(cover, seasonal, phase, temperature);
+}
+
+/// Покров при осадках precipitation: x - снег 0..1, y - влага 0..1
+vec2 climateCover(vec4 base, float precipitation) {
+    float snowLine = climateTemperature.w;
+    float freshSnow = precipitation * (1.0 - smoothstep(snowLine - 1.0, snowLine + 1.0, base.w));
+    float snow = max(base.x, freshSnow);
+    return vec2(snow, precipitation * (1.0 - snow));
+}
+
+/// Стадии растительности (по climateBase): x - осенняя окраска, y - листва опала, z - зимний покой травы.
+/// Уже умножены на силу сезонов: у экватора растительность вечнозеленая
+vec3 climateVegetation(vec4 base) {
+    float phase = base.z;
+    float autumn = smoothstep(120.0, 170.0, phase) * (1.0 - smoothstep(225.0, 255.0, phase));
+    float bare = smoothstep(195.0, 245.0, phase) * (1.0 - smoothstep(325.0, 358.0, phase));
+    float dormant = smoothstep(190.0, 240.0, phase) * (1.0 - smoothstep(315.0, 350.0, phase));
+    return vec3(autumn, bare, dormant) * base.y;
+}
+
+/// Доля снега на поверхности с нормалью normal: на крутых склонах не держится, край покрова рваный по шуму.
+/// Шум (16 хешей) нужен только в полосе края - сплошной покров и голая земля обходятся без него
+float climateSurfaceSnow(float cover, vec3 worldPos, vec3 normal) {
+    if (cover <= 0.001) {
+        return 0.0;
+    }
+
+    vec3 position = worldProceduralPosition(worldPos);
+    float slope = smoothstep(0.45, 0.8, dot(normal, normalize(position)));
+    if (slope <= 0.0) {
+        return 0.0;
+    }
+
+    float level = cover * 1.4 - 0.2;
+    if (level >= 1.3) {
+        return slope;
+    }
+    if (level <= -0.3) {
+        return 0.0;
+    }
+
+    float noise = climateNoise(position * 0.35) * 0.65 + climateNoise(position * 1.7) * 0.35;
+    return clamp(level + (noise - 0.5) * 0.6, 0.0, 1.0) * slope;
+}
+
+#endif

@@ -11,7 +11,7 @@ sra format
 					5-a:shaderDefines
 					5-o:defaultShader
 						6-v:shaderPath
-							7-s:Engine/Shaders/terrain-grass.srsl
+							7-s:Voidworks/Shaders/PlanetGrass.srsl
 						6-a:uniforms
 							7-k:i
 								8-o:d

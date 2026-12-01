@@ -1,0 +1,55 @@
+/// Террейн планеты: трипланарный материал движка с климатическим покровом (снег, влага, пожухлая почва) из Climate.srsl.
+/// Террейн виден до горизонта, поэтому осадки - по зонам, а не у наблюдателя.
+
+#include <Voidworks/Shaders/Climate.srsl>
+
+/// Пожухлый цвет почвы в зимнем покое (множитель)
+[[uniform], [public]] vec3 dormantSoilTint = vec3(1.25, 1.0, 0.7);
+
+/// x - снег на поверхности, y - влага
+vec2 planetTerrainCover(vec4 base) {
+    vec2 cover = climateCover(base, climatePrecipitation(VERTEX));
+    return vec2(climateSurfaceSnow(cover.x, VERTEX, normalize(NORMAL)), cover.y);
+}
+
+vec4 triplanarSurfaceColor(vec4 color) {
+    if (!climateIsEnabled()) {
+        return color;
+    }
+
+    vec4 base = climateBase(VERTEX);
+    vec2 cover = planetTerrainCover(base);
+    vec3 vegetation = climateVegetation(base);
+
+    float soilWeight = clamp(MATERIAL_WEIGHTS.x, 0.0, 1.0);
+    vec3 result = color.rgb * mix(vec3(1.0), dormantSoilTint, max(vegetation.z, vegetation.x * 0.5) * soilWeight);
+
+    /// мокрая поверхность темнее
+    result = result * (1.0 - 0.45 * cover.y);
+    result = mix(result, climateSnowColor(), cover.x);
+    return vec4(result, color.a);
+}
+
+/// Снег сглаживает рельеф текстур
+vec3 triplanarSurfaceNormal(vec3 worldNormal) {
+    if (!climateIsEnabled()) {
+        return worldNormal;
+    }
+
+    vec2 cover = planetTerrainCover(climateBase(VERTEX));
+    return normalize(mix(worldNormal, normalize(NORMAL), cover.x * 0.8));
+}
+
+vec3 triplanarSurfaceOrm(vec3 orm) {
+    if (!climateIsEnabled()) {
+        return orm;
+    }
+
+    vec2 cover = planetTerrainCover(climateBase(VERTEX));
+    vec3 result = orm;
+    result.g = result.g * (1.0 - 0.6 * cover.y);
+    return mix(result, vec3(1.0, 0.55, 0.0), cover.x);
+}
+
+#define TRIPLANAR_CUSTOM_SURFACE
+#include <Engine/Shaders/MarchingCubes/triplanar.srsl>

@@ -5,6 +5,7 @@
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
 /// Чит: 1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
 /// 0 - к Солнцу, в трёх радиусах от центра.
+/// Чит: колесо мыши - скорость времени системы (timeScale CelestialSystem), шаг timeScaleStep за щелчок.
 class PlanetPlayer : ScriptBehaviour
 {
     EntityRef<GameObject> camera;
@@ -25,6 +26,9 @@ class PlanetPlayer : ScriptBehaviour
     float flightAlignAltitude = 1.0f;
     float minMoveDistance = 0.001f;
     bool startFlying = true;
+    float timeScaleStep = 2.0f;
+    float minTimeScale = 0.0625f;
+    float maxTimeScale = 100000000.0f;
 
     private CharacterController@ m_controller;
     private GravityField@ m_gravityField;
@@ -148,6 +152,22 @@ class PlanetPlayer : ScriptBehaviour
         if (input.GetKeyDown(KeyCode::_8)) TeleportTo("Uranus", 0.0f, 0.6f);
         if (input.GetKeyDown(KeyCode::_9)) TeleportTo("Neptune", 0.0f, 0.6f);
         if (input.GetKeyDown(KeyCode::_0)) TeleportTo("Sun", 0.0f, 2.0f);
+    }
+
+    /// ------------------------------------------ скорость времени (чит) ------------------------------------------
+
+    private void HandleTimeScale()
+    {
+        if (m_system is null)
+            return;
+
+        const int wheel = Input::Instance().GetMouseWheel();
+        if (wheel == 0)
+            return;
+
+        MathUtils@ math = MathUtils::Instance();
+        const float timeScale = m_system.GetTimeScale() * math.Pow(timeScaleStep, float(wheel));
+        m_system.SetTimeScale(math.ClampFloat(timeScale, minTimeScale, maxTimeScale));
     }
 
     private void TeleportTo(const String&in bodyName, float altitude, float altitudeInRadii)
@@ -286,6 +306,7 @@ class PlanetPlayer : ScriptBehaviour
         }
 
         HandleTeleport();
+        HandleTimeScale();
 
         /// Знак тангажа относительно "вверх" зависит от осей камеры - берётся из текущего поворота
         const FVector3 view = GetViewDirection();

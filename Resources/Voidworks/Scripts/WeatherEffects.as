@@ -63,8 +63,7 @@ class PrecipitationEmitter
         if (m_particles is null)
             return "no ParticleSystem";
 
-        StringUtils@ strings = StringUtils::Instance();
-        String result = strings.FloatToString(m_scale, 2) + ", " + strings.IntToString(int(m_particles.GetParticleCount())) + " particles";
+        String result = String::FromFloat(m_scale, 2) + ", " + m_particles.GetParticleCount() + " particles";
         if (!m_particles.IsPlaying())
             result = result + ", not playing";
         return result;
@@ -82,7 +81,6 @@ class WeatherEffects
     private PrecipitationEmitter m_rain;
     private PrecipitationEmitter m_snow;
     private ShaderGlobals@ m_globals;
-    private MathUtils@ m_math;
     private float m_bodyRadius = 0.0f;
     private float m_localPrecipitation = 0.0f;
 
@@ -106,7 +104,6 @@ class WeatherEffects
     {
         @m_grass = grass;
         m_grassDensity = -1.0f;
-        @m_math = MathUtils::Instance();
         @m_globals = ShaderGlobals::Instance();
         m_rain.Initialize(rainObject);
         m_snow.Initialize(snowObject);
@@ -204,13 +201,13 @@ class WeatherEffects
 
         const float lengthSquared = x * x + y * y + z * z;
         if (lengthSquared > m_maxLeadDistance * m_maxLeadDistance) {
-            const float scale = m_maxLeadDistance / m_math.Sqrt(lengthSquared);
+            const float scale = m_maxLeadDistance / Math::Sqrt(lengthSquared);
             x *= scale;
             y *= scale;
             z *= scale;
         }
 
-        return MakeVector(position.x + x, position.y + y, position.z + z);
+        return FVector3(position.x + x, position.y + y, position.z + z);
     }
 
     /// up - единичный вектор вверх в точке наблюдателя
@@ -267,7 +264,7 @@ class WeatherEffects
                 continue;
 
             /// вставка с сортировкой по расстоянию, лишние дальние отбрасываются
-            const float distance = m_math.Sqrt(distanceSquared) - system.radius;
+            const float distance = Math::Sqrt(distanceSquared) - system.radius;
             uint position = m_zones.size();
             while (position > 0 && m_zoneDistances[position - 1] > distance)
                 --position;
@@ -305,15 +302,6 @@ class WeatherEffects
 
     /// ------------------------------------------ математика ------------------------------------------
 
-    private FVector3 MakeVector(float x, float y, float z)
-    {
-        FVector3 result;
-        result.x = x;
-        result.y = y;
-        result.z = z;
-        return result;
-    }
-
     /// Поворот, переводящий локальную Y в up; поворот вокруг up не важен
     private Quaternion RotationFromUp(const FVector3&in up)
     {
@@ -329,13 +317,13 @@ class WeatherEffects
         float rx = ay * up.z;
         float ry = -ax * up.z;
         float rz = ax * up.y - ay * up.x;
-        const float length = m_math.Sqrt(rx * rx + ry * ry + rz * rz);
+        const float length = Math::Sqrt(rx * rx + ry * ry + rz * rz);
         rx /= length;
         ry /= length;
         rz /= length;
 
-        const FVector3 right = MakeVector(rx, ry, rz);
-        const FVector3 forward = MakeVector(ry * up.z - rz * up.y, rz * up.x - rx * up.z, rx * up.y - ry * up.x);
+        const FVector3 right = FVector3(rx, ry, rz);
+        const FVector3 forward = FVector3(ry * up.z - rz * up.y, rz * up.x - rx * up.z, rx * up.y - ry * up.x);
         return QuaternionFromBasis(right, up, forward);
     }
 
@@ -345,28 +333,28 @@ class WeatherEffects
         Quaternion q;
         const float trace = right.x + up.y + forward.z;
         if (trace > 0.0f) {
-            const float s = m_math.Sqrt(trace + 1.0f) * 2.0f;
+            const float s = Math::Sqrt(trace + 1.0f) * 2.0f;
             q.w = 0.25f * s;
             q.x = (up.z - forward.y) / s;
             q.y = (forward.x - right.z) / s;
             q.z = (right.y - up.x) / s;
         }
         else if (right.x > up.y && right.x > forward.z) {
-            const float s = m_math.Sqrt(1.0f + right.x - up.y - forward.z) * 2.0f;
+            const float s = Math::Sqrt(1.0f + right.x - up.y - forward.z) * 2.0f;
             q.w = (up.z - forward.y) / s;
             q.x = 0.25f * s;
             q.y = (up.x + right.y) / s;
             q.z = (forward.x + right.z) / s;
         }
         else if (up.y > forward.z) {
-            const float s = m_math.Sqrt(1.0f + up.y - right.x - forward.z) * 2.0f;
+            const float s = Math::Sqrt(1.0f + up.y - right.x - forward.z) * 2.0f;
             q.w = (forward.x - right.z) / s;
             q.x = (up.x + right.y) / s;
             q.y = 0.25f * s;
             q.z = (forward.y + up.z) / s;
         }
         else {
-            const float s = m_math.Sqrt(1.0f + forward.z - right.x - up.y) * 2.0f;
+            const float s = Math::Sqrt(1.0f + forward.z - right.x - up.y) * 2.0f;
             q.w = (right.y - up.x) / s;
             q.x = (forward.x + right.z) / s;
             q.y = (forward.y + up.z) / s;

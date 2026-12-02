@@ -53,14 +53,13 @@ namespace ConsoleCommands
 
     String Execute(const String&in line)
     {
-        StringUtils@ strings = StringUtils::Instance();
-
-        String name = strings.GetWord(line, 0);
-        strings.ToLower(name);
-        if (name.empty())
+        const String text = line.Trim();
+        if (text.empty())
             return "";
 
-        const String arguments = strings.GetWordsFrom(line, 1);
+        const String word = text.SplitWords()[0];
+        const String name = word.ToLower();
+        const String arguments = text.substring(word.length()).Trim();
 
         bool isKnown = false;
         for (uint i = 0; i < commands.size(); ++i) {
@@ -216,7 +215,7 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
         const String line = field.GetText();
         field.SetText("");
 
-        if (StringUtils::Instance().GetWordCount(line) == 0)
+        if (line.Trim().empty())
             return;
 
         AddToHistory(line);
@@ -318,17 +317,15 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
 
     private String ExecuteTimeScale(const String&in arguments)
     {
-        StringUtils@ strings = StringUtils::Instance();
         GameClock@ clock = GameClock::Instance();
 
         if (!arguments.empty()) {
-            if (!strings.IsNumber(arguments))
+            if (!arguments.IsNumber())
                 return "usage: timescale [x]";
 
-            const float scale = MathUtils::Instance().ClampFloat(float(strings.ToDouble(arguments, 1.0)), 0.0f, timeScaleMax);
-            clock.SetTimeScale(scale);
+            clock.SetTimeScale(Math::Clamp(arguments.ToFloat(1.0f), 0.0f, timeScaleMax));
         }
 
-        return "time scale: " + strings.FloatToString(clock.GetTimeScale(), 3);
+        return "time scale: " + String::FromFloat(clock.GetTimeScale(), 3);
     }
 }

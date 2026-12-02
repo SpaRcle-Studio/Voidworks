@@ -164,7 +164,6 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     private VolumetricClouds@ m_clouds;
     private VolumetricFog@ m_fog;
     private Transform@ m_observerTransform;
-    private MathUtils@ m_math;
     private GameClock@ m_clock;
 
     private bool m_isActive = false;
@@ -234,15 +233,6 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         return result;
     }
 
-    private FVector3 MakeVector(float x, float y, float z)
-    {
-        FVector3 result;
-        result.x = x;
-        result.y = y;
-        result.z = z;
-        return result;
-    }
-
     /// Целочисленный хэш (lowbias32): одинаковый на всех платформах, в отличие от sin-хэшей
     private uint Hash(uint x)
     {
@@ -309,7 +299,6 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         if (m_body is null || m_system is null || m_observerTransform is null)
             return false;
 
-        @m_math = MathUtils::Instance();
         @m_clock = GameClock::Instance();
         m_bodyRadius = float(m_body.GetRadius());
 
@@ -368,7 +357,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
             const int samples = 72;
             for (int i = 0; i < samples; ++i) {
                 const FVector3 star = m_body.GetBodyStarDirectionAt(now + m_orbitalPeriod * double(i) / double(samples));
-                m_maxDeclination = m_math.Max(m_maxDeclination, AbsFloat(m_math.Asin(m_math.ClampFloat(star.y, -1.0f, 1.0f))));
+                m_maxDeclination = Math::Max(m_maxDeclination, AbsFloat(Math::Asin(Math::Clamp(star.y, -1.0f, 1.0f))));
             }
         }
 
@@ -376,7 +365,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         const double rotation = m_body.GetRotationPeriod();
         if (rotation > 0.0) {
             const double step = rotation / 8.0;
-            const FVector3 meridian = MakeVector(1.0f, 0.0f, 0.0f);
+            const FVector3 meridian = FVector3(1.0f, 0.0f, 0.0f);
             float delta = GetHourAngleHours(meridian, m_body.GetBodyStarDirectionAt(now + step)) - GetHourAngleHours(meridian, m_body.GetBodyStarDirectionAt(now));
             while (delta > 12.0f)
                 delta -= 24.0f;
@@ -426,11 +415,11 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         m_lastOffsetY = offsetY;
         m_lastOffsetZ = offsetZ;
 
-        const float distance = m_math.Sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ);
+        const float distance = Math::Sqrt(offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ);
         if (distance < 1.0f)
             return;
 
-        const FVector3 direction = MakeVector(offsetX / distance, offsetY / distance, offsetZ / distance);
+        const FVector3 direction = FVector3(offsetX / distance, offsetY / distance, offsetZ / distance);
         const float altitude = distance - m_bodyRadius;
 
         m_layerRadius = GetCloudLayerRadius();
@@ -457,11 +446,11 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         const float x = position.x - center.x;
         const float y = position.y - center.y;
         const float z = position.z - center.z;
-        const float distance = m_math.Sqrt(x * x + y * y + z * z);
+        const float distance = Math::Sqrt(x * x + y * y + z * z);
         if (distance < 1.0f)
             return false;
 
-        direction = MakeVector(x / distance, y / distance, z / distance);
+        direction = FVector3(x / distance, y / distance, z / distance);
         altitude = distance - m_bodyRadius;
         return true;
     }
@@ -473,13 +462,13 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
     private float GetLatitude(const FVector3&in direction)
     {
-        return m_math.Asin(m_math.ClampFloat(direction.y, -1.0f, 1.0f)) * 57.2957795f;
+        return Math::Asin(Math::Clamp(direction.y, -1.0f, 1.0f)) * 57.2957795f;
     }
 
     /// Часовой угол звезды в часах: 0 - звезда на меридиане точки (полдень)
     private float GetHourAngleHours(const FVector3&in direction, const FVector3&in star)
     {
-        const float angle = m_math.Atan2(star.z * direction.x - star.x * direction.z, star.x * direction.x + star.z * direction.z);
+        const float angle = Math::Atan2(star.z * direction.x - star.x * direction.z, star.x * direction.x + star.z * direction.z);
         return angle * 12.0f / 3.14159265f;
     }
 
@@ -518,14 +507,14 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         const double delta = m_orbitalPeriod / 720.0;
         const double universe = GetUniverseTimeAt(gameTime);
 
-        const float before = m_math.Asin(m_math.ClampFloat(m_body.GetBodyStarDirectionAt(universe - delta).y, -1.0f, 1.0f));
-        const float now = m_math.Asin(m_math.ClampFloat(m_body.GetBodyStarDirectionAt(universe).y, -1.0f, 1.0f));
-        const float after = m_math.Asin(m_math.ClampFloat(m_body.GetBodyStarDirectionAt(universe + delta).y, -1.0f, 1.0f));
+        const float before = Math::Asin(Math::Clamp(m_body.GetBodyStarDirectionAt(universe - delta).y, -1.0f, 1.0f));
+        const float now = Math::Asin(Math::Clamp(m_body.GetBodyStarDirectionAt(universe).y, -1.0f, 1.0f));
+        const float after = Math::Asin(Math::Clamp(m_body.GetBodyStarDirectionAt(universe + delta).y, -1.0f, 1.0f));
 
         /// склонение ~ sin(фазы), его скорость ~ cos(фазы)
-        const float sine = m_math.ClampFloat(now / m_maxDeclination, -1.0f, 1.0f);
+        const float sine = Math::Clamp(now / m_maxDeclination, -1.0f, 1.0f);
         const float cosine = (after - before) / (2.0f * m_maxDeclination * float(2.0 * 3.14159265 * delta / m_orbitalPeriod));
-        return WrapDegrees(m_math.Atan2(sine, cosine) * 57.2957795f);
+        return WrapDegrees(Math::Atan2(sine, cosine) * 57.2957795f);
     }
 
     /// Фаза местного сезона с запаздыванием: 0 - середина весны, 90 - лета, 180 - осени, 270 - зимы
@@ -548,7 +537,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     /// Готовит m_seasonSine на момент gameTime: дальше теплота сезона в любой точке - без нативных вызовов
     private void PrepareSeason(double gameTime)
     {
-        m_seasonSine = m_math.Sin((GetYearPhase(gameTime) - seasonLag) * 0.0174532925f);
+        m_seasonSine = Math::Sin((GetYearPhase(gameTime) - seasonLag) * 0.0174532925f);
     }
 
     /// -1 - середина зимы, 1 - середина лета (после PrepareSeason)
@@ -628,11 +617,11 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         /// рождение - равномерно по сфере
         const float y = Random01(track, slot, 2) * 2.0f - 1.0f;
         const float longitude = Random01(track, slot, 3) * 6.2831853f;
-        const float ring = m_math.Sqrt(1.0f - y * y);
-        system.birthX = ring * m_math.Cos(longitude);
+        const float ring = Math::Sqrt(1.0f - y * y);
+        system.birthX = ring * Math::Cos(longitude);
         system.birthY = y;
-        system.birthZ = ring * m_math.Sin(longitude);
-        system.latitude = m_math.Asin(y) * 57.2957795f;
+        system.birthZ = ring * Math::Sin(longitude);
+        system.latitude = Math::Asin(y) * 57.2957795f;
         system.seasonalScale = GetSeasonalScale(system.latitude);
 
         /// зональный дрейф: у экватора на запад, в умеренных широтах на восток
@@ -659,8 +648,8 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
         const float lifetime = float(gameTime - system.slotStart);
         const float angle = system.driftRate * lifetime;
-        const float c = m_math.Cos(angle);
-        const float s = m_math.Sin(angle);
+        const float c = Math::Cos(angle);
+        const float s = Math::Sin(angle);
         system.centerX = system.birthX * c + system.birthZ * s;
         system.centerY = system.birthY;
         system.centerZ = -system.birthX * s + system.birthZ * c;
@@ -722,7 +711,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
             if (distanceSquared >= system.radius * system.radius)
                 continue;
 
-            const float weight = 1.0f - SmoothStep(system.radius * (1.0f - systemSoftness), system.radius, m_math.Sqrt(distanceSquared));
+            const float weight = 1.0f - SmoothStep(system.radius * (1.0f - systemSoftness), system.radius, Math::Sqrt(distanceSquared));
             if (weight <= 0.0f)
                 continue;
 
@@ -775,7 +764,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
             if (distanceSquared > limit * limit)
                 continue;
 
-            const float distance = m_math.Sqrt(distanceSquared) - system.radius;
+            const float distance = Math::Sqrt(distanceSquared) - system.radius;
 
             /// вставка с сортировкой по расстоянию, лишние дальние отбрасываются
             uint position = m_chosen.size();
@@ -816,7 +805,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
             WeatherState target;
             GetSystemState(system, target);
 
-            const FVector3 center = MakeVector(system.centerX * m_layerRadius, system.centerY * m_layerRadius, system.centerZ * m_layerRadius);
+            const FVector3 center = FVector3(system.centerX * m_layerRadius, system.centerY * m_layerRadius, system.centerZ * m_layerRadius);
             m_clouds.SetZone(i, center, system.radius, target.coverage, target.density, target.cloudType, systemSoftness);
         }
         m_clouds.SetZoneCount(m_chosen.size());
@@ -876,7 +865,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     {
         const float phase = WrapDegrees(GetYearPhase(gameTime) - seasonLag);
         const float amplitude = m_maxDeclination < 0.001f ? 0.0f : seasonalAmplitude;
-        m_effects.ApplyClimate(m_math.Sin(phase * 0.0174532925f), phase, amplitude, equatorTemperature, latitudeCooling,
+        m_effects.ApplyClimate(Math::Sin(phase * 0.0174532925f), phase, amplitude, equatorTemperature, latitudeCooling,
             lapseRate, snowTemperature, m_bodyRadius, m_local.precipitation);
         m_effects.ApplyZones(m_systems, direction, m_layerRadius, systemSoftness, climateZoneRange);
     }
@@ -918,10 +907,9 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
     private String FormatHour(float hour)
     {
-        StringUtils@ strings = StringUtils::Instance();
         const int hours = int(hour);
         const int minutes = int((hour - float(hours)) * 60.0f);
-        return (hours < 10 ? "0" : "") + strings.IntToString(hours) + ":" + (minutes < 10 ? "0" : "") + strings.IntToString(minutes);
+        return (hours < 10 ? "0" : "") + hours + ":" + (minutes < 10 ? "0" : "") + minutes;
     }
 
     /// ------------------------------------------ консоль ------------------------------------------
@@ -938,9 +926,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
         m_layerRadius = GetCloudLayerRadius();
 
-        StringUtils@ strings = StringUtils::Instance();
-        String argument = arguments;
-        strings.ToLower(argument);
+        const String argument = arguments.ToLower();
 
         if (command == "weather")
             output = argument.empty() ? GetReport(direction, altitude) : SkipToWeather(direction, altitude, argument);
@@ -960,32 +946,30 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
     private String GetTimeReport(const FVector3&in direction)
     {
-        StringUtils@ strings = StringUtils::Instance();
         const double time = m_clock.GetTime();
 
-        String result = "game time: " + strings.DoubleToString(time, 0) + " s";
+        String result = "game time: " + String::FromFloat(time, 0) + " s";
         if (m_solarDay > 0.0)
-            result = result + ", day " + strings.IntToString(int64(time / m_solarDay) + 1) + ", local time " + FormatHour(GetLocalHour(direction, time));
-        return result + ", time scale " + strings.FloatToString(m_clock.GetTimeScale(), 2);
+            result = result + ", day " + (int64(time / m_solarDay) + 1) + ", local time " + FormatHour(GetLocalHour(direction, time));
+        return result + ", time scale " + String::FromFloat(m_clock.GetTimeScale(), 2);
     }
 
     private String GetReport(const FVector3&in direction, float altitude)
     {
-        StringUtils@ strings = StringUtils::Instance();
         const double time = m_clock.GetTime();
         const float latitude = GetLatitude(direction);
         const WeatherState state = EvaluateWeather(direction, time);
         const float temperature = GetTemperature(direction, altitude, time, state);
 
-        String result = "latitude " + strings.FloatToString(latitude, 1) + ", " + GetSeasonName(GetSeason(GetLocalSeasonPhase(latitude, GetYearPhase(time))));
+        String result = "latitude " + String::FromFloat(latitude, 1) + ", " + GetSeasonName(GetSeason(GetLocalSeasonPhase(latitude, GetYearPhase(time))));
         if (m_maxDeclination < 0.001f)
             result = result + " (no axial tilt - no seasons)";
         result = result + "\n" + GetTimeReport(direction);
-        result = result + "\nweather: " + Classify(state, temperature) + ", " + strings.FloatToString(temperature, 1) + " C";
-        result = result + "\nclouds " + strings.FloatToString(state.coverage, 2)
-            + ", precipitation " + strings.FloatToString(state.precipitation, 2)
-            + ", fog " + strings.FloatToString(state.fog, 2)
-            + ", wind " + strings.FloatToString(state.wind, 1) + " m/s";
+        result = result + "\nweather: " + Classify(state, temperature) + ", " + String::FromFloat(temperature, 1) + " C";
+        result = result + "\nclouds " + String::FromFloat(state.coverage, 2)
+            + ", precipitation " + String::FromFloat(state.precipitation, 2)
+            + ", fog " + String::FromFloat(state.fog, 2)
+            + ", wind " + String::FromFloat(state.wind, 1) + " m/s";
         result = result + "\nparticles: " + m_effects.Describe();
         return result;
     }
@@ -995,10 +979,9 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         const double skipped = time - m_clock.GetTime();
         m_clock.SetTime(time);
 
-        StringUtils@ strings = StringUtils::Instance();
-        String result = what + ": skipped " + strings.DoubleToString(skipped, 0) + " s";
+        String result = what + ": skipped " + String::FromFloat(skipped, 0) + " s";
         if (m_solarDay > 0.0)
-            result = result + " (" + strings.DoubleToString(skipped / m_solarDay, 1) + " days)";
+            result = result + " (" + String::FromFloat(skipped / m_solarDay, 1) + " days)";
         return result;
     }
 
@@ -1065,14 +1048,13 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
     private String SkipToHour(const FVector3&in direction, const String&in argument)
     {
-        StringUtils@ strings = StringUtils::Instance();
-        if (!strings.IsNumber(argument))
+        if (!argument.IsNumber())
             return "usage: time [hour 0..24]";
         if (m_solarDay <= 0.0)
             return "this body does not rotate";
 
         const double now = m_clock.GetTime();
-        float hours = float(strings.ToDouble(argument, 12.0)) - GetLocalHour(direction, now);
+        float hours = argument.ToFloat(12.0f) - GetLocalHour(direction, now);
         while (hours <= 0.0f)
             hours += 24.0f;
         while (hours > 24.0f)
@@ -1083,13 +1065,12 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
     private String SkipHours(const FVector3&in direction, const String&in argument)
     {
-        StringUtils@ strings = StringUtils::Instance();
-        if (!strings.IsNumber(argument))
+        if (!argument.IsNumber())
             return "usage: skip <hours>";
         if (m_solarDay <= 0.0)
             return "this body does not rotate";
 
-        const double hours = strings.ToDouble(argument, 0.0);
+        const double hours = argument.ToDouble(0.0);
         if (hours <= 0.0)
             return "usage: skip <hours>, hours > 0";
 

@@ -2020,6 +2020,48 @@ use numeric depth: false
 												-i:2502907875095892822
 											-v:typeName
 												-s:TextMesh
+						-k:i
+							-o:d
+								-v:type
+									-s:NetworkSession
+								-o:ptr
+									-v:entityId
+										-i:7340032000000000101
+						-k:i
+							-o:d
+								-v:type
+									-s:NetworkSession
+								-o:ptr
+									-v:entityId
+										-i:7340032000000000103
+						-k:i
+							-o:d
+								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
+										-i:7340032000000000102
+									-v:behaviourName
+										-s:NetworkConsole
+									-o:data
+										-o:server
+											-v:type
+												-s:EntityRef<NetworkSession>
+											-v:scriptType
+												-s:EntityRef<NetworkSession>
+											-v:entityId
+												-i:7340032000000000103
+											-v:typeName
+												-s:NetworkSession
+										-o:client
+											-v:type
+												-s:EntityRef<NetworkSession>
+											-v:scriptType
+												-s:EntityRef<NetworkSession>
+											-v:entityId
+												-i:7340032000000000101
+											-v:typeName
+												-s:NetworkSession
 					-v:name
 						-s:Console
 					-a:children
@@ -2332,19 +2374,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:657.5
+									-f:476.5
 								-v:y
-									-f:459.5
+									-f:363
 							-o:size
 								-v:x
-									-f:1315
+									-f:953
 								-v:y
-									-f:919
+									-f:726
 							-o:offsetMax
 								-v:x
-									-f:1315
+									-f:953
 								-v:y
-									-f:919
+									-f:726
 							-o:anchors
 								-o:min
 								-o:max

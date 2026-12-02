@@ -138,8 +138,14 @@ use numeric depth: false
 										-v:type
 											-s:TerrainGrass
 										-o:ptr
+											-v:renderMode
+												-s:Cards
 											-v:material
 												-s:Voidworks/Materials/Grass.mat
+											-v:cardsMaterial
+												-s:Voidworks/Materials/GrassCards.mat
+											-v:cardsDensity
+												-f:10
 											-v:cellSize
 												-f:20
 											-v:maxTerrainLod
@@ -152,6 +158,8 @@ use numeric depth: false
 												-f:2.5
 											-v:minKeep
 												-f:0.02
+											-v:curvedCards
+												-b:true
 									-o:scatter
 										-v:type
 											-s:TerrainScatter
@@ -1781,6 +1789,43 @@ use numeric depth: false
 						-v:type
 							-s:Transform3D
 						-o:ptr
+					-a:prefabOverrides
+						-k:override
+							-v:targetId
+								-i:6143927705518824391
+							-a:propertyPath
+								-k:property
+									-v:property
+										-s:effect
+								-k:property
+									-v:property
+										-s:collision
+								-k:property
+									-v:property
+										-s:enabled
+							-o:value
+								-v:typeInfo
+									-s:bool
+								-v:bool
+									-b:false
+						-k:override
+							-v:targetId
+								-i:6143927705518824391
+							-a:propertyPath
+								-k:property
+									-v:property
+										-s:effect
+								-k:property
+									-v:property
+										-s:collision
+								-k:property
+									-v:property
+										-s:type
+							-o:value
+								-v:typeInfo
+									-s:ParticleCollisionType
+								-v:enum
+									-s:Planes
 		-k:i
 			-o:d
 				-v:type
@@ -2287,17 +2332,17 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:670.5
+									-f:657.5
 								-v:y
 									-f:459.5
 							-o:size
 								-v:x
-									-f:1341
+									-f:1315
 								-v:y
 									-f:919
 							-o:offsetMax
 								-v:x
-									-f:1341
+									-f:1315
 								-v:y
 									-f:919
 							-o:anchors

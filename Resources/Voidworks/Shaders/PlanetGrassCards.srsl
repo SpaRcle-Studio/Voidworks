@@ -1,0 +1,28 @@
+/// Трава планеты пучками (TerrainGrass, режим Cards): те же сезоны, что у PlanetGrass.srsl.
+/// Хук сезона считается на вершину квада, хук цвета перекрашивает текстуру пучка. Высоту сезоны меняют слабее, чем у травинок.
+
+#include <Voidworks/Shaders/Climate.srsl>
+
+vec4 terrainGrassSeason(vec3 root) {
+    if (!climateIsEnabled()) {
+        return vec4(1.0, 0.0, 0.0, 0.0);
+    }
+
+    vec4 base = climateBase(root);
+    vec2 cover = climateCover(base, climateLocalPrecipitation());
+    vec3 vegetation = climateVegetation(base);
+
+    /// Пучок - картинка целого растения: сжатый, как травинка, по высоте, он превращается в точку.
+    /// Под снегом он лишь слегка ниже, а реже его делает WeatherEffects через TerrainGrass::densityScale
+    float height = (1.0 - 0.25 * smoothstep(0.3, 0.9, cover.x)) * (1.0 - 0.1 * vegetation.z);
+    float dryness = max(vegetation.z * 0.9, vegetation.x * 0.55);
+    return vec4(height, dryness, cover.x, 0.0);
+}
+
+vec3 terrainGrassColor(vec3 color, float t, vec4 season) {
+    float snow = clamp(season.z * mix(0.4, 1.0, t), 0.0, 1.0);
+    return mix(color, climateSnowColor() * 0.85, snow);
+}
+
+#define TERRAIN_GRASS_CUSTOM_SEASON
+#include <Engine/Shaders/terrain-grass-cards.srsl>

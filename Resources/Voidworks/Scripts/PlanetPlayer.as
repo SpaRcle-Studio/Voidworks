@@ -45,67 +45,53 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isInitialized = false;
 
     /// ------------------------------------------ векторная математика ------------------------------------------
-    /// У FVector3/Quaternion в скриптах нет операторов
 
-    private FVector3 V(float x, float y, float z) { return MathUtils::Instance().MakeFVector3(x, y, z); }
-    private FVector3 Add(const FVector3&in a, const FVector3&in b) { return V(a.x + b.x, a.y + b.y, a.z + b.z); }
-    private FVector3 Sub(const FVector3&in a, const FVector3&in b) { return V(a.x - b.x, a.y - b.y, a.z - b.z); }
-    private FVector3 Mul(const FVector3&in a, float s) { return V(a.x * s, a.y * s, a.z * s); }
-    private float Dot(const FVector3&in a, const FVector3&in b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-    private float Len(const FVector3&in a) { return MathUtils::Instance().Sqrt(Dot(a, a)); }
-
-    private FVector3 Cross(const FVector3&in a, const FVector3&in b)
-    {
-        return V(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
-    }
-
+    /// Нормализация с запасным вектором для почти нулевой длины
     private FVector3 Norm(const FVector3&in a, const FVector3&in fallback)
     {
-        const float length = Len(a);
+        const float length = a.Length();
         if (length < 0.000001f)
             return fallback;
-        return Mul(a, 1.0f / length);
+        return a / length;
     }
 
     /// Поворот вектора вокруг единичной оси на угол в градусах (Родриг)
     private FVector3 RotateAround(const FVector3&in v, const FVector3&in axis, float degrees)
     {
-        MathUtils@ math = MathUtils::Instance();
         const float angle = degrees * 0.0174532925f;
-        const float c = math.Cos(angle);
-        const float s = math.Sin(angle);
-        return Add(Add(Mul(v, c), Mul(Cross(axis, v), s)), Mul(axis, Dot(axis, v) * (1.0f - c)));
+        const float c = Math::Cos(angle);
+        const float s = Math::Sin(angle);
+        return v * c + axis.Cross(v) * s + axis * (axis.Dot(v) * (1.0f - c));
     }
 
     /// Кватернион из ортонормированного базиса: локальные X = right, Y = up, Z = forward
     private Quaternion QuaternionFromBasis(const FVector3&in right, const FVector3&in up, const FVector3&in forward)
     {
-        MathUtils@ math = MathUtils::Instance();
         Quaternion q;
         const float trace = right.x + up.y + forward.z;
         if (trace > 0.0f) {
-            const float s = math.Sqrt(trace + 1.0f) * 2.0f;
+            const float s = Math::Sqrt(trace + 1.0f) * 2.0f;
             q.w = 0.25f * s;
             q.x = (up.z - forward.y) / s;
             q.y = (forward.x - right.z) / s;
             q.z = (right.y - up.x) / s;
         }
         else if (right.x > up.y && right.x > forward.z) {
-            const float s = math.Sqrt(1.0f + right.x - up.y - forward.z) * 2.0f;
+            const float s = Math::Sqrt(1.0f + right.x - up.y - forward.z) * 2.0f;
             q.w = (up.z - forward.y) / s;
             q.x = 0.25f * s;
             q.y = (up.x + right.y) / s;
             q.z = (forward.x + right.z) / s;
         }
         else if (up.y > forward.z) {
-            const float s = math.Sqrt(1.0f + up.y - right.x - forward.z) * 2.0f;
+            const float s = Math::Sqrt(1.0f + up.y - right.x - forward.z) * 2.0f;
             q.w = (forward.x - right.z) / s;
             q.x = (up.x + right.y) / s;
             q.y = 0.25f * s;
             q.z = (forward.y + up.z) / s;
         }
         else {
-            const float s = math.Sqrt(1.0f + forward.z - right.x - up.y) * 2.0f;
+            const float s = Math::Sqrt(1.0f + forward.z - right.x - up.y) * 2.0f;
             q.w = (right.y - up.x) / s;
             q.x = (forward.x + right.z) / s;
             q.y = (forward.y + up.z) / s;
@@ -150,7 +136,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             return false;
 
         String name = arguments;
-        StringUtils::Instance().ToLower(name);
+        name.ToLowerInPlace();
 
         if (name == "mercury") TeleportTo("Mercury", 1500.0f, 0.0f);
         else if (name == "venus") TeleportTo("Venus", 1500.0f, 0.0f);
@@ -198,10 +184,9 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         GameClock@ clock = GameClock::Instance();
-        MathUtils@ math = MathUtils::Instance();
         /// с нуля (время остановлено) умножением не выйти
-        const float current = math.Max(clock.GetTimeScale(), minTimeScale);
-        clock.SetTimeScale(math.ClampFloat(current * math.Pow(timeScaleStep, float(wheel)), minTimeScale, maxTimeScale));
+        const float current = Math::Max(clock.GetTimeScale(), minTimeScale);
+        clock.SetTimeScale(Math::Clamp(current * Math::Pow(timeScaleStep, float(wheel)), minTimeScale, maxTimeScale));
     }
 
     private void TeleportTo(const String&in bodyName, float altitude, float altitudeInRadii)
@@ -214,15 +199,16 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
         /// дневная сторона, умеренные широты: между направлением на звезду и северным полюсом тела (+Y)
         const FVector3 toStar = m_system.GetReferenceStarDirection();
-        const FVector3 direction = Norm(Add(toStar, V(0.0f, 0.4f, 0.0f)), V(1.0f, 0.0f, 0.0f));
+        const FVector3 direction = Norm(toStar + FVector3(0.0f, 0.4f, 0.0f), FVector3(1.0f, 0.0f, 0.0f));
 
         Transform@ transform = gameObject.GetTransform();
-        transform.SetGlobalTranslation(Add(center, Mul(direction, radius * (1.0f + altitudeInRadii) + altitude)));
+        transform.SetGlobalTranslation(center + direction * (radius * (1.0f + altitudeInRadii) + altitude));
 
         /// взгляд - по касательной в сторону полюса, горизонт и звезда видны сразу
         m_up = direction;
-        m_forward = Norm(Sub(V(0.0f, 1.0f, 0.0f), Mul(m_up, Dot(V(0.0f, 1.0f, 0.0f), m_up))), V(0.0f, 0.0f, 1.0f));
-        const FVector3 right = Norm(Cross(m_up, m_forward), V(1.0f, 0.0f, 0.0f));
+        const FVector3 pole = FVector3(0.0f, 1.0f, 0.0f);
+        m_forward = Norm(pole - m_up * pole.Dot(m_up), FVector3(0.0f, 0.0f, 1.0f));
+        const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
         transform.SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
         m_pitch = 0.0f;
 
@@ -233,7 +219,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private FVector3 GetGravity(const FVector3&in position)
     {
         if (m_gravityField is null)
-            return V(0.0f, -9.81f, 0.0f);
+            return FVector3(0.0f, -9.81f, 0.0f);
         /// Сумма всех активных полей: поле планеты выключается, когда опорным становится другое тело (Луна)
         return m_gravityField.GetTotalGravityAt(position);
     }
@@ -242,13 +228,13 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     {
         Transform@ transform = gameObject.GetTransform();
         const FVector3 position = transform.GetGlobalTranslation();
-        m_up = Norm(Mul(GetGravity(position), -1.0f), V(0.0f, 1.0f, 0.0f));
+        m_up = Norm(-GetGravity(position), FVector3(0.0f, 1.0f, 0.0f));
 
         /// Начальное направление взгляда - любая касательная
-        FVector3 helper = V(0.0f, 0.0f, 1.0f);
-        if (MathUtils::Instance().Abs(Dot(helper, m_up)) > 0.9f)
-            helper = V(1.0f, 0.0f, 0.0f);
-        m_forward = Norm(Sub(helper, Mul(m_up, Dot(helper, m_up))), V(0.0f, 0.0f, 1.0f));
+        FVector3 helper = FVector3(0.0f, 0.0f, 1.0f);
+        if (Math::Abs(helper.Dot(m_up)) > 0.9f)
+            helper = FVector3(1.0f, 0.0f, 0.0f);
+        m_forward = Norm(helper - m_up * helper.Dot(m_up), FVector3(0.0f, 0.0f, 1.0f));
 
         m_isInitialized = true;
         ApplyFlyMode();
@@ -259,8 +245,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private void ReadBasisFromTransform()
     {
         Transform@ transform = gameObject.GetTransform();
-        m_up = Norm(transform.TransformDirection(V(0.0f, 1.0f, 0.0f)), m_up);
-        m_forward = Norm(transform.TransformDirection(V(0.0f, 0.0f, 1.0f)), m_forward);
+        m_up = Norm(transform.TransformDirection(FVector3(0.0f, 1.0f, 0.0f)), m_up);
+        m_forward = Norm(transform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f)), m_forward);
     }
 
     private void ApplyFlyMode()
@@ -276,7 +262,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         GameObject@ cameraObject = camera.get();
         if (cameraObject is null)
             return m_forward;
-        return cameraObject.GetTransform().TransformDirection(V(0.0f, 0.0f, 1.0f));
+        return cameraObject.GetTransform().TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
     }
 
     /// В полёте горизонт выравнивается постепенно по мере снижения: на краю поля тела "вверх" отличается
@@ -290,8 +276,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         if (radius <= 0.0f)
             return 1.0f;
 
-        const float altitude = Len(Sub(position, m_system.GetReferenceCenter())) - radius;
-        const float weight = MathUtils::Instance().ClampFloat(1.0f - altitude / (radius * flightAlignAltitude), 0.0f, 1.0f);
+        const float altitude = (position - m_system.GetReferenceCenter()).Length() - radius;
+        const float weight = Math::Clamp(1.0f - altitude / (radius * flightAlignAltitude), 0.0f, 1.0f);
         return weight * weight;
     }
 
@@ -299,15 +285,15 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private void UpdateUp(const FVector3&in position, const FVector3&in view, float dt)
     {
         const FVector3 gravity = GetGravity(position);
-        if (Len(gravity) < 0.001f)
+        if (gravity.Length() < 0.001f)
             return; /// в открытом космосе ориентация сохраняется
 
-        const FVector3 targetUp = Norm(Mul(gravity, -1.0f), m_up);
-        const float factor = MathUtils::Instance().ClampFloat(alignSpeed * dt * GetFlightAlignWeight(position), 0.0f, 1.0f);
-        m_up = Norm(Add(m_up, Mul(Sub(targetUp, m_up), factor)), targetUp);
+        const FVector3 targetUp = Norm(-gravity, m_up);
+        const float factor = Math::Clamp(alignSpeed * dt * GetFlightAlignWeight(position), 0.0f, 1.0f);
+        m_up = Norm(m_up + (targetUp - m_up) * factor, targetUp);
 
         /// forward остаётся в касательной плоскости
-        const FVector3 tangentForward = Norm(Sub(m_forward, Mul(m_up, Dot(m_forward, m_up))), m_forward);
+        const FVector3 tangentForward = Norm(m_forward - m_up * m_forward.Dot(m_up), m_forward);
 
         if (!m_isFlying || camera.get() is null) {
             m_forward = tangentForward;
@@ -316,10 +302,9 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
         /// При входе в поле нового тела "вверх" поворачивается почти на 180 градусов: взгляд сохраняется,
         /// меняются только рыскание и тангаж, иначе проекция на горизонт разворачивает камеру
-        MathUtils@ math = MathUtils::Instance();
-        const float sinPitch = math.ClampFloat(Dot(view, m_up), -1.0f, 1.0f);
-        m_forward = Norm(Sub(view, Mul(m_up, sinPitch)), tangentForward);
-        m_pitch = math.ClampFloat(m_pitchSign * math.Asin(sinPitch) * 57.2957795f, -89.0f, 89.0f);
+        const float sinPitch = Math::Clamp(view.Dot(m_up), -1.0f, 1.0f);
+        m_forward = Norm(view - m_up * sinPitch, tangentForward);
+        m_pitch = Math::Clamp(m_pitchSign * Math::Asin(sinPitch) * 57.2957795f, -89.0f, 89.0f);
     }
 
     void Update(float dt)
@@ -344,8 +329,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
         /// Знак тангажа относительно "вверх" зависит от осей камеры - берётся из текущего поворота
         const FVector3 view = GetViewDirection();
-        if (MathUtils::Instance().Abs(m_pitch) > 2.0f)
-            m_pitchSign = (Dot(view, m_up) * m_pitch) < 0.0f ? -1.0f : 1.0f;
+        if (Math::Abs(m_pitch) > 2.0f)
+            m_pitchSign = (view.Dot(m_up) * m_pitch) < 0.0f ? -1.0f : 1.0f;
 
         Transform@ transform = gameObject.GetTransform();
         UpdateUp(transform.GetGlobalTranslation(), view, dt);
@@ -358,7 +343,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         }
         m_forward = Norm(RotateAround(m_forward, m_up, mouseDrag.x * mouseSensitivity), m_forward);
 
-        const FVector3 right = Norm(Cross(m_up, m_forward), V(1.0f, 0.0f, 0.0f));
+        const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
         transform.SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
 
         m_pitch += mouseDrag.y * mouseSensitivity;
@@ -376,28 +361,28 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private FVector3 GetInputDirection(bool withVertical)
     {
         Input@ input = Input::Instance();
-        FVector3 direction = V(0.0f, 0.0f, 0.0f);
-        const FVector3 right = Cross(m_up, m_forward);
+        FVector3 direction = FVector3::Zero();
+        const FVector3 right = m_up.Cross(m_forward);
 
         FVector3 forward = m_forward;
         /// в полёте летим туда, куда смотрит камера (с учётом тангажа)
         if (withVertical) {
             GameObject@ cameraObject = camera.get();
             if (cameraObject !is null)
-                forward = cameraObject.GetTransform().TransformDirection(V(0.0f, 0.0f, 1.0f));
+                forward = cameraObject.GetTransform().TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
         }
 
-        if (input.GetKey(KeyCode::W)) direction = Add(direction, forward);
-        if (input.GetKey(KeyCode::S)) direction = Sub(direction, forward);
-        if (input.GetKey(KeyCode::D)) direction = Add(direction, right);
-        if (input.GetKey(KeyCode::A)) direction = Sub(direction, right);
+        if (input.GetKey(KeyCode::W)) direction += forward;
+        if (input.GetKey(KeyCode::S)) direction -= forward;
+        if (input.GetKey(KeyCode::D)) direction += right;
+        if (input.GetKey(KeyCode::A)) direction -= right;
 
         if (withVertical) {
-            if (input.GetKey(KeyCode::Space)) direction = Add(direction, m_up);
-            if (input.GetKey(KeyCode::C)) direction = Sub(direction, m_up);
+            if (input.GetKey(KeyCode::Space)) direction += m_up;
+            if (input.GetKey(KeyCode::C)) direction -= m_up;
         }
 
-        return Norm(direction, V(0.0f, 0.0f, 0.0f));
+        return Norm(direction, FVector3::Zero());
     }
 
     private void UpdateFlight(Transform@ transform, float dt)
@@ -413,7 +398,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             speed *= flyHyperBoost;
 
         const FVector3 direction = GetInputDirection(true);
-        transform.SetGlobalTranslation(Add(transform.GetGlobalTranslation(), Mul(direction, speed * dt)));
+        transform.SetGlobalTranslation(transform.GetGlobalTranslation() + direction * (speed * dt));
     }
 
     void FixedUpdate()
@@ -425,12 +410,12 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         const float dt = Time::Instance().FixedDeltaTime();
 
         const FVector3 position = gameObject.GetTransform().GetGlobalTranslation();
-        const float gravity = Len(GetGravity(position));
+        const float gravity = GetGravity(position).Length();
 
         m_controller.SetUpDirection(m_up);
 
         const float speed = input.GetKey(KeyCode::LShift) ? runSpeed : walkSpeed;
-        FVector3 displacement = Mul(GetInputDirection(false), speed * dt);
+        FVector3 displacement = GetInputDirection(false) * (speed * dt);
 
         /// Сразу после прыжка проба земли ещё достаёт до неё
         const bool grounded = m_verticalSpeed <= 0.0f && m_controller.IsGrounded();
@@ -446,7 +431,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         else
             m_verticalSpeed -= gravity * dt;
 
-        displacement = Add(displacement, Mul(m_up, verticalStep));
+        displacement += m_up * verticalStep;
 
         m_controller.Move(displacement, minMoveDistance, dt);
     }

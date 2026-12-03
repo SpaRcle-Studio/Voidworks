@@ -34,12 +34,29 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 
     void Update(float dt)
     {
+        NetworkSession@ serverSession = server.get();
+        if (serverSession !is null)
+            UpdateServer(serverSession);
+
         NetworkSession@ clientSession = client.get();
         if (clientSession !is null)
             UpdateClient(clientSession);
+    }
 
-        NetworkSession@ serverSession = server.get();
-        const uint playersCount = serverSession !is null && serverSession.IsServer() ? serverSession.GetPeersCount() : 0;
+    /// Сервер не показывает чат сам: его игрок получает сообщения как клиент
+    private void UpdateServer(NetworkSession@ session)
+    {
+        SerializedValue data;
+        while (session.Receive(data)) {
+            NetworkMessage@ message;
+            if (!data.Restore(@message))
+                continue;
+
+            if (cast<ChatMessage>(message) !is null)
+                session.SendToOthers(session.GetMessageSender(), data);
+        }
+
+        const uint playersCount = session.IsServer() ? session.GetPeersCount() : 0;
         if (playersCount != m_lastPlayersCount) {
             m_lastPlayersCount = playersCount;
             Print("players on the server: " + playersCount);
@@ -48,8 +65,16 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 
     private void UpdateClient(NetworkSession@ session)
     {
-        while (session.HasTextMessages())
-            Print("[chat] " + session.PopTextMessage());
+        SerializedValue data;
+        while (session.Receive(data)) {
+            NetworkMessage@ message;
+            if (!data.Restore(@message))
+                continue;
+
+            ChatMessage@ chat = cast<ChatMessage>(message);
+            if (chat !is null)
+                Print("[chat] " + chat.text);
+        }
 
         const bool isConnected = session.IsConnected();
         if (isConnected == m_wasConnected)
@@ -110,12 +135,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
         }
 
         if (command == "say") {
-            if (arguments.empty())
-                result = "usage: say <text>";
-            else if (!clientSession.SendText(arguments))
-                result = "not connected";
-            else
-                result = "[chat] (you) " + arguments;
+            result = ExecuteSay(clientSession, arguments);
             return true;
         }
 
@@ -174,6 +194,21 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
         return "connecting to " + words[0] + ":" + port;
     }
 
+    private String ExecuteSay(NetworkSession@ clientSession, const String&in arguments)
+    {
+        if (arguments.empty())
+            return "usage: say <text>";
+
+        ChatMessage message;
+        message.text = arguments;
+
+        SerializedValue data;
+        if (!data.Store(message) || !clientSession.Send(data))
+            return "not connected";
+
+        return "[chat] (you) " + arguments;
+    }
+
     /// -1 - не номер порта
     private int ParsePort(const String&in text)
     {
@@ -200,6 +235,6 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
         if (!clientSession.IsConnected())
             return status + "player: connecting...";
 
-        return status + "player: connected, ping " + String::FromFloat(clientSession.GetRoundTripTime() * 1000.0f, 1) + " ms";
+        return status + "player " + clientSession.GetLocalPlayer() + ": connected, ping " + String::FromFloat(clientSession.GetRoundTripTime() * 1000.0f, 1) + " ms";
     }
 }

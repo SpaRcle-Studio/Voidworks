@@ -1686,6 +1686,15 @@ use numeric depth: false
 												-s:CursorLock
 											-v:scriptType
 												-s:CursorLock
+						-k:i
+							-o:d
+								-v:type
+									-s:NetworkObject
+								-o:ptr
+									-v:entityId
+										-i:7340032000000000104
+									-v:prefab
+										-s:Voidworks/Prefabs/RemotePlayer.prefab
 					-v:name
 						-s:Player
 					-a:children

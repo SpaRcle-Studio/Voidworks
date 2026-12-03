@@ -38,3 +38,5 @@ use numeric depth: false
 							-b:false
 			-v:enableCppScripts
 				-b:false
+			-v:networkVersion
+				-i:2

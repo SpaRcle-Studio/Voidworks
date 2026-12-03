@@ -1735,7 +1735,7 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:22300
+									-f:21000
 		-k:i
 			-o:d
 				-v:type
@@ -1993,19 +1993,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:759.5
+									-f:659
 								-v:y
-									-f:513
+									-f:421
 							-o:size
 								-v:x
-									-f:1519
+									-f:1318
 								-v:y
-									-f:1026
+									-f:842
 							-o:offsetMax
 								-v:x
-									-f:1519
+									-f:1318
 								-v:y
-									-f:1026
+									-f:842
 							-o:anchors
 								-o:min
 								-o:max

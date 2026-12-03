@@ -211,14 +211,14 @@ use numeric depth: false
 											-v:scriptType
 												-s:int
 											-v:value
-												-i:110
+												-i:535
 										-o:m_timer
 											-v:type
 												-s:float
 											-v:scriptType
 												-s:float
 											-v:value
-												-f:0.175319
+												-f:1.17795
 					-v:name
 						-s:Box
 					-o:transform
@@ -227,20 +227,20 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:-5.55129
+									-f:-16.1543
 								-v:y
-									-f:0.500759
+									-f:0.500511
 								-v:z
-									-f:-2.68165
+									-f:10.8289
 							-o:quaternion
 								-v:x
-									-f:-0.241005
+									-f:0.273663
 								-v:y
-									-f:0.240955
+									-f:-0.273595
 								-v:z
-									-f:-0.664769
+									-f:0.65202
 								-v:w
-									-f:0.664785
+									-f:-0.652016
 							-o:scale
 								-v:x
 									-f:0.5
@@ -310,20 +310,20 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:-7.21939
+									-f:-20.0218
 								-v:y
-									-f:0.500251
+									-f:0.500848
 								-v:z
-									-f:9.17698
+									-f:8.28616
 							-o:quaternion
 								-v:x
-									-f:-0.641424
+									-f:-1.64971e-05
 								-v:y
-									-f:0.641367
+									-f:0.862713
 								-v:z
-									-f:-0.297618
+									-f:1.99958e-05
 								-v:w
-									-f:0.297738
+									-f:0.505694
 							-o:scale
 								-v:x
 									-f:0.5
@@ -393,18 +393,20 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:4.42585
+									-f:-27.2599
 								-v:y
-									-f:0.500289
+									-f:0.500816
 								-v:z
-									-f:2.24005
+									-f:14.7787
 							-o:quaternion
 								-v:x
-									-f:-0.706839
+									-f:-0.671156
+								-v:y
+									-f:0.222568
 								-v:z
-									-f:0.707374
+									-f:0.222647
 								-v:w
-									-f:2.03509e-05
+									-f:0.671149
 							-o:scale
 								-v:x
 									-f:0.5
@@ -495,20 +497,20 @@ use numeric depth: false
 											-o:fields
 												-o:x
 													-v:float
-														-f:-0.443047
+														-f:-0.166723
 												-o:y
 													-v:float
 														-f:0
 												-o:z
 													-v:float
-														-f:0.896498
+														-f:-0.986004
 										-o:m_pitch
 											-v:type
 												-s:float
 											-v:scriptType
 												-s:float
 											-v:value
-												-f:-18.1998
+												-f:15.4999
 										-o:m_isFlying
 											-v:type
 												-s:bool
@@ -575,25 +577,25 @@ use numeric depth: false
 													-f:0.7
 											-o:quaternion
 												-v:x
-													-f:-0.158156
+													-f:0.13485
 												-v:w
-													-f:0.987414
+													-f:0.990866
 					-o:transform
 						-v:type
 							-s:Transform3D
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:2.88632
+									-f:-16.3685
 								-v:y
 									-f:1
 								-v:z
-									-f:5.35594
+									-f:14.8587
 							-o:quaternion
 								-v:y
-									-f:-0.227488
+									-f:0.996495
 								-v:w
-									-f:0.973781
+									-f:-0.0836547
 		-k:i
 			-o:d
 				-v:type
@@ -613,19 +615,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:293.5
+									-f:659
 								-v:y
-									-f:148.5
+									-f:421
 							-o:size
 								-v:x
-									-f:587
+									-f:1318
 								-v:y
-									-f:297
+									-f:842
 							-o:offsetMax
 								-v:x
-									-f:587
+									-f:1318
 								-v:y
-									-f:297
+									-f:842
 							-o:anchors
 								-o:min
 								-o:max
@@ -691,20 +693,18 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:-7.35312
+									-f:-10.5253
 								-v:y
-									-f:0.500039
+									-f:0.500508
 								-v:z
-									-f:0.0349364
+									-f:8.80914
 							-o:quaternion
 								-v:x
-									-f:1.28235e-05
+									-f:0.995447
 								-v:y
-									-f:-0.227865
+									-f:1.19393e-05
 								-v:z
-									-f:6.84924e-05
-								-v:w
-									-f:0.973693
+									-f:-0.0953178
 							-o:scale
 								-v:x
 									-f:0.5
@@ -727,6 +727,8 @@ use numeric depth: false
 								-o:ptr
 									-v:entityId
 										-i:4503329605665154638
+									-v:isKinematic
+										-b:true
 						-k:i
 							-o:d
 								-v:type
@@ -774,20 +776,18 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:-2.5757
+									-f:-20.2603
 								-v:y
-									-f:0.500571
+									-f:0.500586
 								-v:z
-									-f:5.11368
+									-f:-36.3608
 							-o:quaternion
-								-v:x
-									-f:0.173452
 								-v:y
-									-f:-0.1734
+									-f:0.990883
 								-v:z
-									-f:-0.685485
+									-f:-3.18483e-05
 								-v:w
-									-f:0.685534
+									-f:-0.134723
 							-o:scale
 								-v:x
 									-f:0.5
@@ -880,3 +880,139 @@ use numeric depth: false
 									-f:0.5
 								-v:z
 									-f:0.5
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:7340032000000000202
+					-v:name
+						-s:Remote Player
+					-v:prefab
+						-s:Voidworks/Prefabs/RemotePlayer.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+							-o:translation
+								-v:x
+									-f:-8.17291
+								-v:y
+									-f:1
+								-v:z
+									-f:1.97471
+							-o:quaternion
+								-v:y
+									-f:-0.508282
+								-v:w
+									-f:0.861191
+							-o:scale
+								-v:x
+									-f:0.4
+								-v:y
+									-f:0.45
+								-v:z
+									-f:0.4
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:2458959052222318196
+					-v:name
+						-s:Remote Player
+					-v:prefab
+						-s:Voidworks/Prefabs/RemotePlayer.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+							-o:translation
+								-v:x
+									-f:-5.97543
+								-v:y
+									-f:1
+								-v:z
+									-f:-1.35603
+							-o:quaternion
+								-v:y
+									-f:0.491684
+								-v:w
+									-f:0.870774
+							-o:scale
+								-v:x
+									-f:0.4
+								-v:y
+									-f:0.45
+								-v:z
+									-f:0.4
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:3459165293184617775
+					-v:name
+						-s:Remote Player
+					-v:prefab
+						-s:Voidworks/Prefabs/RemotePlayer.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+							-o:translation
+								-v:x
+									-f:-20.4937
+								-v:y
+									-f:1
+								-v:z
+									-f:4.72552
+							-o:quaternion
+								-v:y
+									-f:0.124461
+								-v:w
+									-f:0.992225
+							-o:scale
+								-v:x
+									-f:0.4
+								-v:y
+									-f:0.45
+								-v:z
+									-f:0.4
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:2879740444210020816
+					-v:name
+						-s:Remote Player
+					-v:prefab
+						-s:Voidworks/Prefabs/RemotePlayer.prefab
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+							-o:translation
+								-v:x
+									-f:-15.8205
+								-v:y
+									-f:1
+								-v:z
+									-f:8.48234
+							-o:quaternion
+								-v:y
+									-f:0.999533
+								-v:w
+									-f:-0.0305445
+							-o:scale
+								-v:x
+									-f:0.4
+								-v:y
+									-f:0.45
+								-v:z
+									-f:0.4

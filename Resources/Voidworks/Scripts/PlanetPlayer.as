@@ -3,6 +3,8 @@
 /// Полёт (F): без гравитации и коллизий, Shift - ускорение, Ctrl - ещё быстрее (для облёта планеты),
 /// Alt - перелёты между планетами (множители перемножаются).
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
+/// Появление в игре: все игроки - в одной точке тела spawnBody. Коллизия террейна строится не сразу и только рядом
+/// с игроком, поэтому он висит в точке без гравитации, пока луч вниз не найдет землю, и только тогда ставится на нее.
 /// Чит: 1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
 /// 0 - к Солнцу, в трёх радиусах от центра.
 /// Чит: колесо мыши - скорость игрового времени (GameClock), шаг timeScaleStep за щелчок.
@@ -26,7 +28,21 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     /// высота (в радиусах тела), с которой в полёте начинает выравниваться горизонт
     float flightAlignAltitude = 1.0f;
     float minMoveDistance = 0.001f;
-    bool startFlying = true;
+    bool startFlying = false;
+
+    /// Точка появления: направление от центра тела spawnBody в его осях и примерная высота над его радиусом.
+    /// Точную высоту находит луч вниз
+    String spawnBody = "Earth";
+    FVector3 spawnDirection = FVector3(1.0f, 0.0f, 0.0f);
+    float spawnAltitude = 0.0f;
+    /// на сколько выше найденной земли ставится игрок
+    float spawnLift = 1.5f;
+    /// Коллизия есть только в паре чанков от игрока: если под точкой ее нет дольше spawnScanDwell секунд,
+    /// точка ожидания сдвигается на spawnScanStep выше, затем ниже и т.д., до spawnScanRange
+    float spawnScanStep = 60.0f;
+    float spawnScanRange = 2000.0f;
+    float spawnScanDwell = 1.0f;
+
     float timeScaleStep = 2.0f;
     float minTimeScale = 0.0625f;
     float maxTimeScale = 100000000.0f;
@@ -44,6 +60,9 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isFlying = true;
     private bool m_isInitialized = false;
     private bool m_isInGame = false;
+    private bool m_isSpawning = false;
+    private int m_spawnScanIndex = 0;
+    private float m_spawnScanTime = 0.0f;
 
     /// ------------------------------------------ векторная математика ------------------------------------------
 
@@ -202,19 +221,115 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 toStar = m_system.GetReferenceStarDirection();
         const FVector3 direction = Norm(toStar + FVector3(0.0f, 0.4f, 0.0f), FVector3(1.0f, 0.0f, 0.0f));
 
-        Transform@ transform = gameObject.GetTransform();
-        transform.SetGlobalTranslation(center + direction * (radius * (1.0f + altitudeInRadii) + altitude));
+        PlaceAt(center + direction * (radius * (1.0f + altitudeInRadii) + altitude), direction);
 
-        /// взгляд - по касательной в сторону полюса, горизонт и звезда видны сразу
-        m_up = direction;
+        m_isFlying = true;
+        ApplyFlyMode();
+    }
+
+    /// Взгляд - по касательной в сторону полюса
+    private void PlaceAt(const FVector3&in position, const FVector3&in up)
+    {
+        Transform@ transform = gameObject.GetTransform();
+        transform.SetGlobalTranslation(position);
+
+        m_up = up;
         const FVector3 pole = FVector3(0.0f, 1.0f, 0.0f);
         m_forward = Norm(pole - m_up * pole.Dot(m_up), FVector3(0.0f, 0.0f, 1.0f));
         const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
         transform.SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
         m_pitch = 0.0f;
+    }
 
+    /// ------------------------------------------ появление ------------------------------------------
+
+    /// Без небесных тел (тестовая сцена) игрок появляется там, где стоит в сцене
+    private void BeginSpawn()
+    {
+        if (m_system is null || !m_system.SwitchReferenceByName(spawnBody))
+            return;
+
+        m_isSpawning = true;
+        m_spawnScanIndex = 0;
+        m_spawnScanTime = 0.0f;
+
+        /// пока земли нет, игрок без коллизий и гравитации
         m_isFlying = true;
         ApplyFlyMode();
+    }
+
+    /// 0, +step, -step, +2*step, -2*step...
+    private float GetSpawnScanOffset(int index)
+    {
+        if (index % 2 == 1)
+            return spawnScanStep * float((index + 1) / 2);
+        return -spawnScanStep * float(index / 2);
+    }
+
+    private void UpdateSpawn(float dt)
+    {
+        const FVector3 up = Norm(spawnDirection, FVector3(0.0f, 1.0f, 0.0f));
+        const float radius = float(m_system.GetReferenceRadius());
+        const FVector3 point = m_system.GetReferenceCenter() + up * (radius + spawnAltitude + GetSpawnScanOffset(m_spawnScanIndex));
+
+        FVector3 ground;
+        if (FindGround(point + up * spawnScanStep, -up, spawnScanStep * 2.0f, ground)) {
+            PlaceAt(ground + up * spawnLift, up);
+            m_isSpawning = false;
+            m_isInitialized = true;
+            m_isFlying = startFlying;
+            ApplyFlyMode();
+            return;
+        }
+
+        /// игрок и есть наблюдатель террейна: держим его в точке, чтобы рядом строилась коллизия
+        PlaceAt(point, up);
+
+        m_spawnScanTime += dt;
+        if (m_spawnScanTime < spawnScanDwell)
+            return;
+
+        m_spawnScanTime = 0.0f;
+        ++m_spawnScanIndex;
+        if (Math::Abs(GetSpawnScanOffset(m_spawnScanIndex)) > spawnScanRange)
+            m_spawnScanIndex = 0;
+    }
+
+    /// Первое попадание луча не в сетевой объект: на точке появления могут стоять другие игроки
+    private bool FindGround(const FVector3&in origin, const FVector3&in direction, float length, FVector3&out ground)
+    {
+        FVector3 start = origin;
+        float remaining = length;
+
+        for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
+            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, LayerMask());
+            if (result is null || !result.hasValue())
+                return false;
+
+            RayCastHit@ hit = result.get();
+            if (!IsNetworkObject(hit.GetSceneObject())) {
+                ground = hit.position;
+                return true;
+            }
+
+            const float skip = hit.distance + 0.05f;
+            start = start + direction * skip;
+            remaining -= skip;
+        }
+
+        return false;
+    }
+
+    private bool IsNetworkObject(SceneObject@ object)
+    {
+        if (object is null)
+            return false;
+
+        if (object.GetComponent("NetworkObject") !is null)
+            return true;
+
+        SceneObject@ root = object.GetRoot();
+        return root !is null && root.GetComponent("NetworkObject") !is null;
     }
 
     private FVector3 GetGravity(const FVector3&in position)
@@ -317,10 +432,14 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
         m_isInGame = isInGame;
 
-        if (isInGame)
+        if (isInGame) {
             m_cursorLock.Lock();
-        else
+            BeginSpawn();
+        }
+        else {
             m_cursorLock.Unlock();
+            m_isSpawning = false;
+        }
 
         return isInGame;
     }
@@ -329,6 +448,11 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     {
         if (gameObject is null || !UpdateInGame())
             return;
+
+        if (m_isSpawning) {
+            UpdateSpawn(dt);
+            return;
+        }
 
         if (!m_isInitialized)
             InitializeOrientation();

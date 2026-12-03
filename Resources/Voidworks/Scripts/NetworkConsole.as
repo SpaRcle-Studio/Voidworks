@@ -15,6 +15,12 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
     private bool m_wasConnected = false;
     private uint m_lastPlayersCount = 0;
 
+    /// Все изменения ландшафта с начала игры сервера
+    private Vector<TerrainEditCommand> m_terrainEdits;
+    /// Подписки на изменения ландшафта: игрок m_terrainPlayers[i] получает правки тела m_terrainBodies[i]
+    private Vector<uint> m_terrainPlayers;
+    private Vector<String> m_terrainBodies;
+
     void Awake()
     {
         ConsoleCommands::Register("host", "host [port]", "start a server and join it", this);
@@ -69,9 +75,28 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
                 continue;
             }
 
+            TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);
+            if (terrainEdit !is null) {
+                m_terrainEdits.pushBack(terrainEdit);
+                SendTerrainEdit(session, session.GetMessageSender(), terrainEdit.body, data);
+                continue;
+            }
+
+            TerrainEditsRequest@ terrainRequest = cast<TerrainEditsRequest>(message);
+            if (terrainRequest !is null) {
+                SubscribeToTerrainEdits(session, session.GetMessageSender(), terrainRequest.body);
+                continue;
+            }
+
             TimeScaleCommand@ timeScale = cast<TimeScaleCommand>(message);
             if (timeScale !is null)
                 GameClock::Instance().SetTimeScale(Math::Max(timeScale.scale, 0.0f));
+        }
+
+        if (!session.IsServer() && (m_terrainEdits.size() > 0 || m_terrainPlayers.size() > 0)) {
+            m_terrainEdits.clear();
+            m_terrainPlayers.clear();
+            m_terrainBodies.clear();
         }
 
         const uint playersCount = session.IsServer() ? session.GetPeersCount() : 0;
@@ -88,6 +113,19 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
             NetworkMessage@ message;
             if (!data.Restore(@message))
                 continue;
+
+            TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);
+            if (terrainEdit !is null) {
+                TerrainEdits::Apply(terrainEdit);
+                continue;
+            }
+
+            TerrainEditsSnapshot@ terrainEdits = cast<TerrainEditsSnapshot>(message);
+            if (terrainEdits !is null) {
+                TerrainEdits::ApplySnapshot(terrainEdits);
+                Print("terrain edits received: " + terrainEdits.edits.size());
+                continue;
+            }
 
             ChatMessage@ chat = cast<ChatMessage>(message);
             if (chat !is null)
@@ -116,6 +154,58 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
     {
         if (m_console !is null)
             m_console.Print(text);
+    }
+
+    /// ------------------------------------------ изменения ландшафта (сервер) ------------------------------------------
+
+    /// Правка уходит игрокам, подписанным на ее тело, кроме автора: он применил ее сам.
+    /// Игрок, которому отправить не удалось, отключился - его подписка больше не нужна
+    private void SendTerrainEdit(NetworkSession@ session, uint sender, const String&in body, const SerializedValue&in data)
+    {
+        for (uint i = 0; i < m_terrainPlayers.size(); ) {
+            const uint player = m_terrainPlayers[i];
+            if (player == sender || !(m_terrainBodies[i] == body)) {
+                ++i;
+                continue;
+            }
+
+            if (session.SendTo(player, data)) {
+                ++i;
+                continue;
+            }
+
+            m_terrainPlayers.erase(i);
+            m_terrainBodies.erase(i);
+        }
+    }
+
+    /// Подписка заменяет прежнюю; правки, разосланные до нее, приходят набором - его отправка и есть начало подписки
+    private void SubscribeToTerrainEdits(NetworkSession@ session, uint player, const String&in body)
+    {
+        bool isSubscribed = false;
+        for (uint i = 0; i < m_terrainPlayers.size(); ++i) {
+            if (m_terrainPlayers[i] == player) {
+                m_terrainBodies[i] = body;
+                isSubscribed = true;
+                break;
+            }
+        }
+
+        if (!isSubscribed) {
+            m_terrainPlayers.pushBack(player);
+            m_terrainBodies.pushBack(body);
+        }
+
+        TerrainEditsSnapshot snapshot;
+        snapshot.body = body;
+        for (uint i = 0; i < m_terrainEdits.size(); ++i) {
+            if (m_terrainEdits[i].body == body)
+                snapshot.edits.pushBack(m_terrainEdits[i]);
+        }
+
+        SerializedValue data;
+        if (data.Store(snapshot))
+            session.SendTo(player, data);
     }
 
     /// ------------------------------------------ команды ------------------------------------------

@@ -1,0 +1,207 @@
+/// Копание ландшафта: ЛКМ - вырезать грунт, ПКМ - насыпать, в точке, куда смотрит камера (до reach метров).
+/// Своя правка применяется сразу и уходит серверу командой TerrainEditCommand; сервер (NetworkConsole) запоминает ее
+/// и рассылает игрокам, подписанным на то же тело.
+/// Игрок подписан на правки своего опорного тела: при входе в игру и смене опорного тела он просит сервер
+/// все правки нового тела (TerrainEditsSnapshot), они заменяют то, что было у него для этого тела раньше.
+/// Правки остальных тел у игрока остаются с последнего посещения и обновятся при возвращении.
+/// Копать можно только после набора правок опорного тела.
+/// Террейн - поверхность опорного тела CelestialSystem: включена только она, поэтому луч попадает в нее.
+
+namespace TerrainEdits
+{
+    /// Выставляет TerrainDigger каждый кадр: глобальные переменные сбрасываются при перезагрузке скриптов
+    TerrainDigger@ digger;
+
+    void Apply(const TerrainEditCommand&in edit)
+    {
+        if (digger !is null)
+            digger.Apply(edit);
+    }
+
+    void ApplySnapshot(const TerrainEditsSnapshot&in snapshot)
+    {
+        if (digger !is null)
+            digger.ApplySnapshot(snapshot);
+    }
+}
+
+class TerrainDigger : ScriptBehaviour
+{
+    EntityRef<GameObject> camera;
+    EntityRef<GameObject> solarSystem;
+
+    float reach = 10.0f;
+    float radius = 2.0f;
+    /// на сколько метров сдвигается поверхность в центре кисти за одно срабатывание
+    float strength = 0.5f;
+    /// пока кнопка зажата, кисть срабатывает раз в interval секунд
+    float interval = 0.15f;
+
+    /// тело, на правки которого подписан игрок; пусто - не подписан
+    private String m_subscribedBody;
+    private bool m_isSynced = false;
+    private float m_cooldown = 0.0f;
+
+    private CelestialSystem@ m_system;
+
+    void Awake()
+    {
+        GameObject@ systemObject = solarSystem.get();
+        if (systemObject !is null)
+            systemObject.GetComponent(@m_system);
+
+        @TerrainEdits::digger = this;
+    }
+
+    void OnDestroy()
+    {
+        @TerrainEdits::digger = null;
+    }
+
+    void Update(float dt)
+    {
+        @TerrainEdits::digger = this;
+
+        if (!Session::IsInGame()) {
+            m_subscribedBody = "";
+            m_isSynced = false;
+            return;
+        }
+
+        UpdateSubscription();
+
+        m_cooldown -= dt;
+        if (!m_isSynced || m_cooldown > 0.0f)
+            return;
+
+        Input@ input = Input::Instance();
+        if (input.IsKeyboardCaptured())
+            return;
+
+        const bool isDigging = input.GetMouse(MouseCode::MouseLeft);
+        const bool isFilling = input.GetMouse(MouseCode::MouseRight);
+        if (isDigging == isFilling)
+            return;
+
+        if (Edit(isFilling))
+            m_cooldown = interval;
+    }
+
+    private void UpdateSubscription()
+    {
+        if (m_system is null)
+            return;
+
+        CelestialBody@ body = m_system.referenceBody.get();
+        if (body is null)
+            return;
+
+        const String bodyName = body.GetGameObject().GetName();
+        if (bodyName == m_subscribedBody)
+            return;
+
+        TerrainEditsRequest request;
+        request.body = bodyName;
+
+        SerializedValue data;
+        if (!data.Store(request) || !Session::client.Send(data))
+            return;
+
+        m_subscribedBody = bodyName;
+        m_isSynced = false;
+    }
+
+    private bool Edit(bool isAdditive)
+    {
+        GameObject@ cameraObject = camera.get();
+        if (cameraObject is null || m_system is null)
+            return false;
+
+        CelestialBody@ body = m_system.referenceBody.get();
+        if (body is null)
+            return false;
+
+        Terrain@ terrain = FindTerrain(body);
+        if (terrain is null)
+            return false;
+
+        Transform@ cameraTransform = cameraObject.GetTransform();
+        const FVector3 origin = cameraTransform.GetGlobalTranslation();
+        const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+
+        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(origin, direction, reach, LayerMask());
+        if (hit is null || !hit.hasValue())
+            return false;
+
+        TerrainEditCommand command;
+        command.body = body.GetGameObject().GetName();
+        command.position = terrain.ToTerrainSpace(hit.get().position);
+        command.radius = radius;
+        command.strength = strength;
+        command.isAdditive = isAdditive;
+
+        Apply(command);
+
+        SerializedValue data;
+        if (data.Store(command))
+            Session::client.Send(data);
+
+        return true;
+    }
+
+    void Apply(const TerrainEditCommand&in edit)
+    {
+        Terrain@ terrain = FindTerrain(edit.body);
+        if (terrain is null)
+            return;
+
+        TerrainDeformation deformation;
+        deformation.position = edit.position;
+        deformation.size = FVector3(edit.radius, edit.radius, edit.radius);
+        deformation.strength = edit.strength;
+        deformation.shape = TerrainDeformationShape::Sphere;
+        deformation.isAdditive = edit.isAdditive;
+        terrain.AddLocalDeformation(deformation);
+    }
+
+    /// Правки тела, пришедшие до набора, в нем уже есть: сервер добавляет правку в журнал до того, как разослать,
+    /// а набор отправляет в момент подписки
+    void ApplySnapshot(const TerrainEditsSnapshot&in snapshot)
+    {
+        Terrain@ terrain = FindTerrain(snapshot.body);
+        if (terrain !is null)
+            terrain.ClearDeformations();
+
+        for (uint i = 0; i < snapshot.edits.size(); ++i)
+            Apply(snapshot.edits[i]);
+
+        /// набор тела, с которого игрок уже улетел, не открывает копание на новом
+        if (snapshot.body == m_subscribedBody)
+            m_isSynced = true;
+    }
+
+    private Terrain@ FindTerrain(const String&in bodyName)
+    {
+        if (m_system is null)
+            return null;
+
+        CelestialBody@ body = m_system.FindBodyByName(bodyName);
+        if (body is null)
+            return null;
+
+        return FindTerrain(body);
+    }
+
+    private Terrain@ FindTerrain(CelestialBody@ body)
+    {
+        GameObject@ surface = body.surface.get();
+        if (surface is null)
+            return null;
+
+        Terrain@ terrain;
+        if (!surface.GetComponent(@terrain))
+            return null;
+
+        return terrain;
+    }
+}

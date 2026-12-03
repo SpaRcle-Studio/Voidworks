@@ -10,8 +10,11 @@ class NetworkHud : ScriptBehaviour
     private float m_timer = 0.0f;
     private String m_shownText;
 
+    /// Владельцы объектов сцены и число объектов у каждого, без объектов, которые никто не симулирует
     private Vector<uint> m_owners;
     private Vector<uint> m_counts;
+    private uint m_ownerlessCount = 0;
+    private String m_probes;
 
     void Awake()
     {
@@ -41,17 +44,24 @@ class NetworkHud : ScriptBehaviour
             return "";
 
         NetworkSession@ session = Session::client;
-        CountOwners(session);
+        CollectObjects(session);
 
         const uint localPlayer = session.GetLocalPlayer();
         String text = GetNetworkText(session);
         text += "\nphysics authority (you are player " + localPlayer + ")";
 
-        if (m_owners.size() == 0)
-            return text + "\nno shared objects";
+        if (m_owners.size() == 0 && m_ownerlessCount == 0)
+            text += "\nno shared objects";
 
         for (uint i = 0; i < m_owners.size(); ++i)
             text += "\n" + GetOwnerName(m_owners[i], localPlayer) + ": " + m_counts[i];
+
+        if (m_ownerlessCount > 0)
+            text += "\nnobody (frozen): " + m_ownerlessCount;
+
+        /// Значения ReplicationProbe: у всех игроков должны совпадать
+        if (!m_probes.empty())
+            text += "\nreplicated probes: " + m_probes;
 
         return text;
     }
@@ -91,16 +101,28 @@ class NetworkHud : ScriptBehaviour
         return String::FromFloat(float(bytes) / 1024.0f, 1) + " KB/s (" + messages + " msg/s)";
     }
 
-    private void CountOwners(NetworkSession@ session)
+    private void CollectObjects(NetworkSession@ session)
     {
         m_owners.resize(0);
         m_counts.resize(0);
+        m_ownerlessCount = 0;
+        m_probes = "";
 
         const uint count = session.GetNetworkObjectsCount();
         for (uint i = 0; i < count; ++i) {
             NetworkObject@ object = session.GetNetworkObject(i);
-            if (object is null || !object.IsNetworked() || !object.IsSceneObject())
+            if (object is null || !object.IsNetworked())
                 continue;
+
+            CollectProbe(object);
+
+            if (!object.IsSceneObject())
+                continue;
+
+            if (!object.HasOwner()) {
+                ++m_ownerlessCount;
+                continue;
+            }
 
             const uint owner = object.GetOwner();
 
@@ -120,7 +142,20 @@ class NetworkHud : ScriptBehaviour
         }
     }
 
-    /// 0 - сервер (до первого распределения зон), 0xFFFFFFFF (NetworkObject::NO_OWNER) - никто, объекты стоят
+    private void CollectProbe(NetworkObject@ object)
+    {
+        GameObject@ probeObject = object.GetGameObject();
+        ReplicationProbe@ probe;
+        if (probeObject is null || !probeObject.GetComponent(@probe))
+            return;
+
+        if (!m_probes.empty())
+            m_probes += ", ";
+
+        m_probes += "" + probe.value;
+    }
+
+    /// Владелец 0 - сервер: объекты сцены до первого распределения зон
     private String GetOwnerName(uint owner, uint localPlayer)
     {
         if (owner == localPlayer)
@@ -128,9 +163,6 @@ class NetworkHud : ScriptBehaviour
 
         if (owner == 0)
             return "server";
-
-        if (owner == 0xFFFFFFFF)
-            return "nobody (frozen)";
 
         return "player " + owner;
     }

@@ -195,6 +195,30 @@ use numeric depth: false
 										-i:7340032000000001034
 									-v:sceneId
 										-i:-4615580803440914853
+						-k:i
+							-o:d
+								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
+										-i:7340032000000001035
+									-v:behaviourName
+										-s:ReplicationProbe
+									-o:data
+										-o:value
+											-v:type
+												-s:int32
+											-v:scriptType
+												-s:int
+											-v:value
+												-i:110
+										-o:m_timer
+											-v:type
+												-s:float
+											-v:scriptType
+												-s:float
+											-v:value
+												-f:0.175319
 					-v:name
 						-s:Box
 					-o:transform
@@ -203,11 +227,20 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:4
+									-f:-5.55129
 								-v:y
-									-f:1.5
+									-f:0.500759
 								-v:z
-									-f:6
+									-f:-2.68165
+							-o:quaternion
+								-v:x
+									-f:-0.241005
+								-v:y
+									-f:0.240955
+								-v:z
+									-f:-0.664769
+								-v:w
+									-f:0.664785
 							-o:scale
 								-v:x
 									-f:0.5
@@ -277,11 +310,20 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:5.5
+									-f:-7.21939
 								-v:y
-									-f:1.5
+									-f:0.500251
 								-v:z
-									-f:6
+									-f:9.17698
+							-o:quaternion
+								-v:x
+									-f:-0.641424
+								-v:y
+									-f:0.641367
+								-v:z
+									-f:-0.297618
+								-v:w
+									-f:0.297738
 							-o:scale
 								-v:x
 									-f:0.5
@@ -351,11 +393,18 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:4.75
+									-f:4.42585
 								-v:y
-									-f:2.75
+									-f:0.500289
 								-v:z
-									-f:6
+									-f:2.24005
+							-o:quaternion
+								-v:x
+									-f:-0.706839
+								-v:z
+									-f:0.707374
+								-v:w
+									-f:2.03509e-05
 							-o:scale
 								-v:x
 									-f:0.5
@@ -423,6 +472,64 @@ use numeric depth: false
 												-s:CursorLock
 											-v:scriptType
 												-s:CursorLock
+										-o:m_up
+											-v:type
+												-s:FVector3
+											-v:scriptType
+												-s:FVector3
+											-o:fields
+												-o:x
+													-v:float
+														-f:0
+												-o:y
+													-v:float
+														-f:1
+												-o:z
+													-v:float
+														-f:0
+										-o:m_forward
+											-v:type
+												-s:FVector3
+											-v:scriptType
+												-s:FVector3
+											-o:fields
+												-o:x
+													-v:float
+														-f:-0.443047
+												-o:y
+													-v:float
+														-f:0
+												-o:z
+													-v:float
+														-f:0.896498
+										-o:m_pitch
+											-v:type
+												-s:float
+											-v:scriptType
+												-s:float
+											-v:value
+												-f:-18.1998
+										-o:m_isFlying
+											-v:type
+												-s:bool
+											-v:scriptType
+												-s:bool
+											-v:value
+												-b:false
+										-o:m_isInitialized
+											-v:type
+												-s:bool
+											-v:scriptType
+												-s:bool
+											-v:value
+												-b:true
+										-o:m_isInGame
+											-v:type
+												-s:bool
+											-v:scriptType
+												-s:bool
+											-v:value
+												-b:true
 						-k:i
 							-o:d
 								-v:type
@@ -466,13 +573,27 @@ use numeric depth: false
 											-o:translation
 												-v:y
 													-f:0.7
+											-o:quaternion
+												-v:x
+													-f:-0.158156
+												-v:w
+													-f:0.987414
 					-o:transform
 						-v:type
 							-s:Transform3D
 						-o:ptr
 							-o:translation
+								-v:x
+									-f:2.88632
 								-v:y
-									-f:1.5
+									-f:1
+								-v:z
+									-f:5.35594
+							-o:quaternion
+								-v:y
+									-f:-0.227488
+								-v:w
+									-f:0.973781
 		-k:i
 			-o:d
 				-v:type
@@ -492,19 +613,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:365
+									-f:293.5
 								-v:y
-									-f:361
+									-f:148.5
 							-o:size
 								-v:x
-									-f:730
+									-f:587
 								-v:y
-									-f:722
+									-f:297
 							-o:offsetMax
 								-v:x
-									-f:730
+									-f:587
 								-v:y
-									-f:722
+									-f:297
 							-o:anchors
 								-o:min
 								-o:max
@@ -570,11 +691,20 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:4.75664
+									-f:-7.35312
 								-v:y
-									-f:3.98328
+									-f:0.500039
 								-v:z
-									-f:6
+									-f:0.0349364
+							-o:quaternion
+								-v:x
+									-f:1.28235e-05
+								-v:y
+									-f:-0.227865
+								-v:z
+									-f:6.84924e-05
+								-v:w
+									-f:0.973693
 							-o:scale
 								-v:x
 									-f:0.5
@@ -644,11 +774,20 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:4.75
+									-f:-2.5757
 								-v:y
-									-f:5.20506
+									-f:0.500571
 								-v:z
-									-f:6
+									-f:5.11368
+							-o:quaternion
+								-v:x
+									-f:0.173452
+								-v:y
+									-f:-0.1734
+								-v:z
+									-f:-0.685485
+								-v:w
+									-f:0.685534
 							-o:scale
 								-v:x
 									-f:0.5
@@ -671,6 +810,8 @@ use numeric depth: false
 								-o:ptr
 									-v:entityId
 										-i:4274430751425959812
+									-v:isKinematic
+										-b:true
 						-k:i
 							-o:d
 								-v:type
@@ -718,11 +859,20 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:4.75
+									-f:1.3786
 								-v:y
-									-f:6.54263
+									-f:-32.7833
 								-v:z
-									-f:6
+									-f:64.6591
+							-o:quaternion
+								-v:x
+									-f:0.993626
+								-v:y
+									-f:0.0200177
+								-v:z
+									-f:-0.0934076
+								-v:w
+									-f:0.0598487
 							-o:scale
 								-v:x
 									-f:0.5

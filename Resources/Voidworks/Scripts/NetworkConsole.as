@@ -1,5 +1,6 @@
-/// Сетевые команды консоли для проверки мультиплеера двумя процессами: в одном "host", в другом
-/// "connect 127.0.0.1", затем "say текст". Вывод - в DevConsole на этом же объекте.
+/// Сетевая часть игры: выставляет сессии в Session, разбирает сообщения игры на сервере и у игрока,
+/// консольные команды для проверки двумя процессами: в одном "host", в другом "connect 127.0.0.1", затем "say текст".
+/// Вывод - в DevConsole на этом же объекте.
 ///
 /// Две сессии: сервер этого процесса и соединение игрока. Хост играет как обычный клиент своего сервера
 /// (подключен через ConnectLocal), поэтому код игрока одинаковый у хоста и у подключившихся.
@@ -8,7 +9,6 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 {
     EntityRef<NetworkSession> server;
     EntityRef<NetworkSession> client;
-    uint defaultPort = 27015;
 
     private DevConsole@ m_console;
 
@@ -25,22 +25,31 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 
         /// хендлы на нативные объекты после перезагрузки скриптов null - берем заново здесь
         gameObject.GetComponent(@m_console);
+        UpdateSessions();
     }
 
     void OnDestroy()
     {
         ConsoleCommands::Unregister(this);
+        @Session::server = null;
+        @Session::client = null;
     }
 
     void Update(float dt)
     {
-        NetworkSession@ serverSession = server.get();
-        if (serverSession !is null)
-            UpdateServer(serverSession);
+        UpdateSessions();
 
-        NetworkSession@ clientSession = client.get();
-        if (clientSession !is null)
-            UpdateClient(clientSession);
+        if (Session::server !is null)
+            UpdateServer(Session::server);
+
+        if (Session::client !is null)
+            UpdateClient(Session::client);
+    }
+
+    private void UpdateSessions()
+    {
+        @Session::server = server.get();
+        @Session::client = client.get();
     }
 
     /// Сервер не показывает чат сам: его игрок получает сообщения как клиент
@@ -52,8 +61,14 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
             if (!data.Restore(@message))
                 continue;
 
-            if (cast<ChatMessage>(message) !is null)
+            if (cast<ChatMessage>(message) !is null) {
                 session.SendToOthers(session.GetMessageSender(), data);
+                continue;
+            }
+
+            TimeScaleCommand@ timeScale = cast<TimeScaleCommand>(message);
+            if (timeScale !is null)
+                GameClock::Instance().SetTimeScale(Math::Max(timeScale.scale, 0.0f));
         }
 
         const uint playersCount = session.IsServer() ? session.GetPeersCount() : 0;
@@ -104,97 +119,79 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 
     bool OnConsoleCommand(const String&in command, const String&in arguments, String&out result)
     {
-        NetworkSession@ serverSession = server.get();
-        NetworkSession@ clientSession = client.get();
-
-        if (serverSession is null || clientSession is null) {
-            result = "network sessions are not set on NetworkConsole";
-            return true;
-        }
-
         if (command == "host") {
-            result = ExecuteHost(serverSession, clientSession, arguments);
+            result = ExecuteHost(arguments);
             return true;
         }
 
         if (command == "connect") {
-            result = ExecuteConnect(serverSession, clientSession, arguments);
+            result = ExecuteConnect(arguments);
             return true;
         }
 
         if (command == "disconnect") {
-            if (clientSession.GetRole() == NetworkRole::None && serverSession.GetRole() == NetworkRole::None) {
+            if (!Session::IsStarted()) {
                 result = "not in a game";
                 return true;
             }
 
-            clientSession.Stop();
-            serverSession.Stop();
+            Session::Leave();
             result = "";
             return true;
         }
 
         if (command == "say") {
-            result = ExecuteSay(clientSession, arguments);
+            result = ExecuteSay(arguments);
             return true;
         }
 
         if (command == "net") {
-            result = GetStatus(serverSession, clientSession);
+            result = GetStatus();
             return true;
         }
 
         return false;
     }
 
-    private String ExecuteHost(NetworkSession@ serverSession, NetworkSession@ clientSession, const String&in arguments)
+    private String ExecuteHost(const String&in arguments)
     {
-        if (serverSession.GetRole() != NetworkRole::None || clientSession.GetRole() != NetworkRole::None)
-            return "already in a game, type 'disconnect' first";
-
-        int port = int(defaultPort);
+        int port = int(Session::DEFAULT_PORT);
         if (!arguments.empty()) {
-            port = ParsePort(arguments);
+            port = Session::ParsePort(arguments);
             if (port < 0)
                 return "usage: host [port]";
         }
 
-        if (!serverSession.Host(uint16(port)))
-            return "failed to host, see the log";
-
-        if (!clientSession.ConnectLocal(uint16(port))) {
-            serverSession.Stop();
-            return "failed to join the own server, see the log";
-        }
+        const String error = Session::Host(uint(port));
+        if (!error.empty())
+            return error;
 
         return "hosting on port " + port;
     }
 
-    private String ExecuteConnect(NetworkSession@ serverSession, NetworkSession@ clientSession, const String&in arguments)
+    private String ExecuteConnect(const String&in arguments)
     {
-        if (serverSession.GetRole() != NetworkRole::None || clientSession.GetRole() != NetworkRole::None)
-            return "already in a game, type 'disconnect' first";
-
         const String usage = "usage: connect <address> [port]";
 
         Vector<String> words = arguments.SplitWords();
         if (words.size() == 0 || words.size() > 2)
             return usage;
 
-        int port = int(defaultPort);
+        int port = int(Session::DEFAULT_PORT);
         if (words.size() == 2) {
-            port = ParsePort(words[1]);
+            port = Session::ParsePort(words[1]);
             if (port < 0)
                 return usage;
         }
 
-        if (!clientSession.Connect(words[0], uint16(port)))
-            return "failed to connect, see the log";
+        const String error = Session::Connect(words[0], uint(port));
+        if (!error.empty())
+            return error;
 
         return "connecting to " + words[0] + ":" + port;
     }
 
-    private String ExecuteSay(NetworkSession@ clientSession, const String&in arguments)
+    private String ExecuteSay(const String&in arguments)
     {
         if (arguments.empty())
             return "usage: say <text>";
@@ -203,27 +200,20 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
         message.text = arguments;
 
         SerializedValue data;
-        if (!data.Store(message) || !clientSession.Send(data))
+        if (!Session::IsInGame() || !data.Store(message) || !Session::client.Send(data))
             return "not connected";
 
         return "[chat] (you) " + arguments;
     }
 
-    /// -1 - не номер порта
-    private int ParsePort(const String&in text)
+    private String GetStatus()
     {
-        if (!text.IsInteger())
-            return -1;
+        NetworkSession@ serverSession = Session::server;
+        NetworkSession@ clientSession = Session::client;
 
-        const int port = text.ToInt(-1);
-        if (port < 0 || port > 65535)
-            return -1;
+        if (serverSession is null || clientSession is null)
+            return "network sessions are not set on NetworkConsole";
 
-        return port;
-    }
-
-    private String GetStatus(NetworkSession@ serverSession, NetworkSession@ clientSession)
-    {
         String status;
 
         if (serverSession.IsServer())

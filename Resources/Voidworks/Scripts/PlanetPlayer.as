@@ -43,6 +43,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private float m_verticalSpeed = 0.0f;
     private bool m_isFlying = true;
     private bool m_isInitialized = false;
+    private bool m_isInGame = false;
 
     /// ------------------------------------------ векторная математика ------------------------------------------
 
@@ -104,8 +105,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
     void Awake()
     {
+        /// курсор захватывается только в игре: до нее он нужен меню
         m_cursorLock.SetLockMode(CursorLockMode::PlayMode);
-        m_cursorLock.Lock();
 
         if (gameObject is null)
             return;
@@ -186,7 +187,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         GameClock@ clock = GameClock::Instance();
         /// с нуля (время остановлено) умножением не выйти
         const float current = Math::Max(clock.GetTimeScale(), minTimeScale);
-        clock.SetTimeScale(Math::Clamp(current * Math::Pow(timeScaleStep, float(wheel)), minTimeScale, maxTimeScale));
+        Session::RequestTimeScale(Math::Clamp(current * Math::Pow(timeScaleStep, float(wheel)), minTimeScale, maxTimeScale));
     }
 
     private void TeleportTo(const String&in bodyName, float altitude, float altitudeInRadii)
@@ -307,9 +308,26 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         m_pitch = Math::Clamp(m_pitchSign * Math::Asin(sinPitch) * 57.2957795f, -89.0f, 89.0f);
     }
 
+    /// Без Host или Connect игрок стоит, курсор свободен для меню
+    private bool UpdateInGame()
+    {
+        const bool isInGame = Session::IsInGame();
+        if (isInGame == m_isInGame)
+            return isInGame;
+
+        m_isInGame = isInGame;
+
+        if (isInGame)
+            m_cursorLock.Lock();
+        else
+            m_cursorLock.Unlock();
+
+        return isInGame;
+    }
+
     void Update(float dt)
     {
-        if (gameObject is null)
+        if (gameObject is null || !UpdateInGame())
             return;
 
         if (!m_isInitialized)
@@ -403,7 +421,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
     void FixedUpdate()
     {
-        if (!m_isInitialized || m_isFlying || m_controller is null || gameObject is null)
+        if (!m_isInGame || !m_isInitialized || m_isFlying || m_controller is null || gameObject is null)
             return;
 
         Input@ input = Input::Instance();

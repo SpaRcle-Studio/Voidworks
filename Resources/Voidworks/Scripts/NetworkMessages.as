@@ -10,3 +10,9 @@ class ChatMessage : NetworkMessage
 {
     String text;
 }
+
+/// Клиент просит сервер изменить скорость игрового времени у всех
+class TimeScaleCommand : NetworkMessage
+{
+    float scale = 1.0f;
+}

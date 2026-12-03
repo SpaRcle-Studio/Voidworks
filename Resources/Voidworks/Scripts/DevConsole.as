@@ -319,13 +319,16 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
     {
         GameClock@ clock = GameClock::Instance();
 
-        if (!arguments.empty()) {
-            if (!arguments.IsNumber())
-                return "usage: timescale [x]";
+        if (arguments.empty())
+            return "time scale: " + String::FromFloat(clock.GetTimeScale(), 3);
 
-            clock.SetTimeScale(Math::Clamp(arguments.ToFloat(1.0f), 0.0f, timeScaleMax));
-        }
+        if (!arguments.IsNumber())
+            return "usage: timescale [x]";
 
-        return "time scale: " + String::FromFloat(clock.GetTimeScale(), 3);
+        const float scale = Math::Clamp(arguments.ToFloat(1.0f), 0.0f, timeScaleMax);
+        Session::RequestTimeScale(scale);
+
+        /// в игре скорость меняет сервер - ответ придет позже
+        return "time scale: " + String::FromFloat(scale, 3);
     }
 }

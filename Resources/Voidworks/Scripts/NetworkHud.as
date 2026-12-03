@@ -1,0 +1,137 @@
+/// Отладка сети: пинг, путь ненадежных сообщений, трафик и имитация плохой сети (net_lag, net_loss), затем
+/// кто симулирует общие объекты сцены (владелец NetworkObject) - число объектов у каждого.
+/// Пишет в TextMesh своего объекта, вне игры текст пустой.
+
+class NetworkHud : ScriptBehaviour
+{
+    float updateInterval = 0.25f;
+
+    private TextMesh@ m_text;
+    private float m_timer = 0.0f;
+    private String m_shownText;
+
+    private Vector<uint> m_owners;
+    private Vector<uint> m_counts;
+
+    void Awake()
+    {
+        /// хендлы на нативные объекты после перезагрузки скриптов null - берем заново здесь
+        gameObject.GetComponent(@m_text);
+    }
+
+    void Update(float dt)
+    {
+        m_timer -= dt;
+        if (m_timer > 0.0f)
+            return;
+
+        m_timer = updateInterval;
+
+        const String text = BuildText();
+        if (text == m_shownText || m_text is null)
+            return;
+
+        m_shownText = text;
+        m_text.text = text;
+    }
+
+    private String BuildText()
+    {
+        if (!Session::IsInGame())
+            return "";
+
+        NetworkSession@ session = Session::client;
+        CountOwners(session);
+
+        const uint localPlayer = session.GetLocalPlayer();
+        String text = GetNetworkText(session);
+        text += "\nphysics authority (you are player " + localPlayer + ")";
+
+        if (m_owners.size() == 0)
+            return text + "\nno shared objects";
+
+        for (uint i = 0; i < m_owners.size(); ++i)
+            text += "\n" + GetOwnerName(m_owners[i], localPlayer) + ": " + m_counts[i];
+
+        return text;
+    }
+
+    private String GetNetworkText(NetworkSession@ session)
+    {
+        /// Хост подключен к своему серверу внутри процесса
+        const bool isHost = Session::server !is null && Session::server.IsServer();
+
+        String path = "TCP";
+        if (isHost)
+            path = "local";
+        else if (session.IsUnreliableOverDatagrams())
+            path = "UDP";
+
+        String text = "ping " + String::FromFloat(session.GetRoundTripTime() * 1000.0f, 0) + " ms, states over " + path;
+        text += "\nup " + FormatTraffic(session.GetSentBytesPerSecond(), session.GetSentMessagesPerSecond());
+        text += ", down " + FormatTraffic(session.GetReceivedBytesPerSecond(), session.GetReceivedMessagesPerSecond());
+
+        if (session.GetSimulatedLatency() > 0.0f || session.GetSimulatedJitter() > 0.0f || session.GetSimulatedLossRate() > 0.0f) {
+            text += "\nsimulated: +" + String::FromFloat(session.GetSimulatedLatency() * 2000.0f, 0) + " ms, jitter "
+                + String::FromFloat(session.GetSimulatedJitter() * 1000.0f, 0) + " ms, loss "
+                + String::FromFloat(session.GetSimulatedLossRate() * 100.0f, 1) + "%";
+        }
+
+        if (isHost) {
+            NetworkSession@ server = Session::server;
+            text += "\nserver: up " + FormatTraffic(server.GetSentBytesPerSecond(), server.GetSentMessagesPerSecond());
+            text += ", down " + FormatTraffic(server.GetReceivedBytesPerSecond(), server.GetReceivedMessagesPerSecond());
+        }
+
+        return text;
+    }
+
+    private String FormatTraffic(uint bytes, uint messages)
+    {
+        return String::FromFloat(float(bytes) / 1024.0f, 1) + " KB/s (" + messages + " msg/s)";
+    }
+
+    private void CountOwners(NetworkSession@ session)
+    {
+        m_owners.resize(0);
+        m_counts.resize(0);
+
+        const uint count = session.GetNetworkObjectsCount();
+        for (uint i = 0; i < count; ++i) {
+            NetworkObject@ object = session.GetNetworkObject(i);
+            if (object is null || !object.IsNetworked() || !object.IsSceneObject())
+                continue;
+
+            const uint owner = object.GetOwner();
+
+            bool isFound = false;
+            for (uint j = 0; j < m_owners.size(); ++j) {
+                if (m_owners[j] == owner) {
+                    m_counts[j] = m_counts[j] + 1;
+                    isFound = true;
+                    break;
+                }
+            }
+
+            if (!isFound) {
+                m_owners.pushBack(owner);
+                m_counts.pushBack(1);
+            }
+        }
+    }
+
+    /// 0 - сервер (до первого распределения зон), 0xFFFFFFFF (NetworkObject::NO_OWNER) - никто, объекты стоят
+    private String GetOwnerName(uint owner, uint localPlayer)
+    {
+        if (owner == localPlayer)
+            return "you";
+
+        if (owner == 0)
+            return "server";
+
+        if (owner == 0xFFFFFFFF)
+            return "nobody (frozen)";
+
+        return "player " + owner;
+    }
+}

@@ -1993,19 +1993,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:476.5
+									-f:759.5
 								-v:y
-									-f:192.5
+									-f:513
 							-o:size
 								-v:x
-									-f:953
+									-f:1519
 								-v:y
-									-f:385
+									-f:1026
 							-o:offsetMax
 								-v:x
-									-f:953
+									-f:1519
 								-v:y
-									-f:385
+									-f:1026
 							-o:anchors
 								-o:min
 								-o:max

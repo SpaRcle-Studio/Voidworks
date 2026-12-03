@@ -6,6 +6,9 @@
 /// Awake после нее вызывается снова - поэтому регистрация именно там.
 /// Одно имя могут зарегистрировать несколько обработчиков (погода на каждой планете): выполняет первый,
 /// вернувший true.
+///
+/// Команды запуска - аргументы командной строки "+команда параметры" (например "+connect 127.0.0.1"),
+/// выполняются по порядку в первом кадре, когда все скрипты уже зарегистрировали свои команды.
 
 interface IConsoleCommandHandler
 {
@@ -117,6 +120,8 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isOpen = false;
     /// Окно включается не сразу (SetEnabled применяется позже) - строка активируется, когда станет активной
     private bool m_isWaitingForInput = false;
+    /// Поле-значение переживает перезагрузку скриптов: команды запуска не повторяются
+    private bool m_isLaunchExecuted = false;
 
     void Awake()
     {
@@ -139,6 +144,11 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
 
     void Update(float dt)
     {
+        if (!m_isLaunchExecuted) {
+            m_isLaunchExecuted = true;
+            ExecuteLaunchCommands();
+        }
+
         Input@ keys = Input::Instance();
         UIInputField@ field = input.get();
 
@@ -172,6 +182,30 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
             BrowseHistory(1);
         else if (keys.GetKeyDownRaw(KeyCode::DownArrow))
             BrowseHistory(-1);
+    }
+
+    private void ExecuteLaunchCommands()
+    {
+        Application@ application = ApplicationManager::Instance().GetApplication();
+        if (application is null)
+            return;
+
+        Engine@ engine = application.GetEngine();
+        if (engine is null)
+            return;
+
+        const uint count = engine.GetLaunchCommandsCount();
+        for (uint i = 0; i < count; ++i)
+            ExecuteLine(engine.GetLaunchCommand(i));
+    }
+
+    private void ExecuteLine(const String&in line)
+    {
+        Print("> " + line);
+
+        const String result = ConsoleCommands::Execute(line);
+        if (!result.empty())
+            Print(result);
     }
 
     private void Open()
@@ -219,11 +253,7 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         AddToHistory(line);
-        Print("> " + line);
-
-        const String result = ConsoleCommands::Execute(line);
-        if (!result.empty())
-            Print(result);
+        ExecuteLine(line);
     }
 
     void Print(const String&in text)

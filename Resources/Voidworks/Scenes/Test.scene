@@ -492,19 +492,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:303
+									-f:365
 								-v:y
-									-f:282.5
+									-f:361
 							-o:size
 								-v:x
-									-f:606
+									-f:730
 								-v:y
-									-f:565
+									-f:722
 							-o:offsetMax
 								-v:x
-									-f:606
+									-f:730
 								-v:y
-									-f:565
+									-f:722
 							-o:anchors
 								-o:min
 								-o:max

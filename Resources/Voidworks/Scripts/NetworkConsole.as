@@ -22,6 +22,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
         ConsoleCommands::Register("disconnect", "disconnect", "leave the game, stop the server", this);
         ConsoleCommands::Register("say", "say <text>", "send a message to other players", this);
         ConsoleCommands::Register("net", "net", "network status", this);
+        ConsoleCommands::Register("net_lag", "net_lag <ms> [jitter ms]", "add ping to the connection of this player (0 - off)", this);
+        ConsoleCommands::Register("net_loss", "net_loss <percent>", "lose unreliable messages (object states) in each direction", this);
+        ConsoleCommands::Register("net_zones", "net_zones", "show zone cells by owner and the interest area", this);
 
         /// хендлы на нативные объекты после перезагрузки скриптов null - берем заново здесь
         gameObject.GetComponent(@m_console);
@@ -150,7 +153,82 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
             return true;
         }
 
+        if (command == "net_lag") {
+            result = ExecuteLag(arguments);
+            return true;
+        }
+
+        if (command == "net_loss") {
+            result = ExecuteLoss(arguments);
+            return true;
+        }
+
+        if (command == "net_zones") {
+            result = ExecuteZones();
+            return true;
+        }
+
         return false;
+    }
+
+    /// Задержка сессии - в каждую сторону, поэтому половина добавленного пинга
+    private String ExecuteLag(const String&in arguments)
+    {
+        const String usage = "usage: net_lag <ms> [jitter ms]";
+
+        NetworkSession@ session = Session::client;
+        if (session is null)
+            return "network sessions are not set on NetworkConsole";
+
+        Vector<String> words = arguments.SplitWords();
+        if (words.size() == 0)
+            return GetSimulationStatus(session);
+
+        if (words.size() > 2 || !words[0].IsNumber() || (words.size() == 2 && !words[1].IsNumber()))
+            return usage;
+
+        const float ping = Math::Max(words[0].ToFloat(0.0f), 0.0f) / 1000.0f;
+        const float jitter = words.size() == 2 ? Math::Max(words[1].ToFloat(0.0f), 0.0f) / 1000.0f : session.GetSimulatedJitter();
+
+        session.SetSimulatedNetwork(ping * 0.5f, jitter, session.GetSimulatedLossRate());
+        return GetSimulationStatus(session);
+    }
+
+    private String ExecuteLoss(const String&in arguments)
+    {
+        NetworkSession@ session = Session::client;
+        if (session is null)
+            return "network sessions are not set on NetworkConsole";
+
+        if (arguments.empty())
+            return GetSimulationStatus(session);
+
+        if (!arguments.IsNumber())
+            return "usage: net_loss <percent>";
+
+        const float loss = Math::Clamp(arguments.ToFloat(0.0f), 0.0f, 100.0f) / 100.0f;
+        session.SetSimulatedNetwork(session.GetSimulatedLatency(), session.GetSimulatedJitter(), loss);
+        return GetSimulationStatus(session);
+    }
+
+    private String ExecuteZones()
+    {
+        NetworkSession@ session = Session::client;
+        if (session is null)
+            return "network sessions are not set on NetworkConsole";
+
+        session.SetDrawZones(!session.IsDrawZones());
+        if (!session.IsDrawZones())
+            return "zones are hidden";
+
+        return "zones: green - you simulate, orange - another player, white - server, gray - nobody, magenta - several owners; yellow - your interest area";
+    }
+
+    private String GetSimulationStatus(NetworkSession@ session)
+    {
+        return "simulated network: +" + String::FromFloat(session.GetSimulatedLatency() * 2000.0f, 0) + " ms ping, jitter "
+            + String::FromFloat(session.GetSimulatedJitter() * 1000.0f, 0) + " ms, loss "
+            + String::FromFloat(session.GetSimulatedLossRate() * 100.0f, 1) + "%";
     }
 
     private String ExecuteHost(const String&in arguments)

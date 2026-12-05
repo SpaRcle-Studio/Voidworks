@@ -28,6 +28,8 @@ BUILD_DIRECTORIES = {
 }
 
 WINDOW_WAIT_TIMEOUT = 120.0
+WINDOW_SETTLE_TIME = 3.0
+WINDOW_FIT_TOLERANCE = 2
 
 
 def FindExecutable(engineDirectory, build):
@@ -74,48 +76,115 @@ def FindProcessWindow(processId):
     return found[0] if found else None
 
 
-def TileWindows(processes):
-    """Grid in the work area of the primary monitor, in launch order: host first"""
+def GetGridCells(count):
+    """Grid in the work area of the primary monitor: (x, y, width, height) for each window, host first.
+    The engine is not DPI aware and this script must not be either: a DPI aware SetWindowPos on its window may be
+    ignored with several monitors of different scale. All coordinates here are the engine's scaled ones"""
     import ctypes
     from ctypes import wintypes
 
-    user32 = ctypes.windll.user32
-    windows = {}
-    start = time.time()
-
-    while len(windows) < len(processes) and time.time() - start < WINDOW_WAIT_TIMEOUT:
-        for process in processes:
-            if process.pid not in windows and process.poll() is None:
-                hwnd = FindProcessWindow(process.pid)
-                if hwnd:
-                    windows[process.pid] = hwnd
-        time.sleep(0.5)
-
-    if len(windows) < len(processes):
-        print(f"play_multi.py : found {len(windows)} of {len(processes)} windows, tiling them only")
-
-    if not windows:
-        return
-
     workArea = wintypes.RECT()
     SPI_GETWORKAREA = 0x0030
-    user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(workArea), 0)
+    ctypes.windll.user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(workArea), 0)
 
-    count = len(windows)
     columns = math.ceil(math.sqrt(count))
     rows = math.ceil(count / columns)
     width = (workArea.right - workArea.left) // columns
     height = (workArea.bottom - workArea.top) // rows
 
-    index = 0
-    for process in processes:
-        hwnd = windows.get(process.pid)
-        if not hwnd:
-            continue
-        column = index % columns
-        row = index // columns
-        user32.MoveWindow(hwnd, workArea.left + column * width, workArea.top + row * height, width, height, True)
-        index += 1
+    cells = []
+    for index in range(count):
+        cells.append((workArea.left + (index % columns) * width, workArea.top + (index // columns) * height, width, height))
+    return cells
+
+
+def IsResponsive(hwnd):
+    """The engine handles window messages on the thread that also loads scenes: a busy window is replaced by
+    a system ghost and does not apply its new position"""
+    import ctypes
+
+    result = ctypes.c_size_t()
+    SMTO_ABORTIFHUNG = 0x0002
+    return ctypes.windll.user32.SendMessageTimeoutW(hwnd, 0, 0, 0, SMTO_ABORTIFHUNG, 1000, ctypes.byref(result)) != 0
+
+
+def GetRects(hwnd):
+    """Window rectangle and its visible frame: the window rectangle includes invisible resize borders"""
+    import ctypes
+    from ctypes import wintypes
+
+    outer = wintypes.RECT()
+    ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(outer))
+
+    outerRect = (outer.left, outer.top, outer.right, outer.bottom)
+
+    frame = wintypes.RECT()
+    DWMWA_EXTENDED_FRAME_BOUNDS = 9
+    if ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(frame), ctypes.sizeof(frame)) != 0:
+        return outerRect, outerRect
+
+    # DWM returns physical pixels regardless of DPI awareness
+    topLeft = wintypes.POINT(frame.left, frame.top)
+    bottomRight = wintypes.POINT(frame.right, frame.bottom)
+    user32 = ctypes.windll.user32
+    if not user32.PhysicalToLogicalPointForPerMonitorDPI(hwnd, ctypes.byref(topLeft)) or not user32.PhysicalToLogicalPointForPerMonitorDPI(hwnd, ctypes.byref(bottomRight)):
+        return outerRect, outerRect
+
+    return outerRect, (topLeft.x, topLeft.y, bottomRight.x, bottomRight.y)
+
+
+def IsInCell(visible, cell):
+    x, y, width, height = cell
+    target = (x, y, x + width, y + height)
+    return all(abs(a - b) <= WINDOW_FIT_TOLERANCE for a, b in zip(visible, target))
+
+
+def FitWindow(hwnd, cell, outer, visible):
+    import ctypes
+
+    x, y, width, height = cell
+    left = visible[0] - outer[0]
+    top = visible[1] - outer[1]
+    right = outer[2] - visible[2]
+    bottom = outer[3] - visible[3]
+
+    SWP_NOZORDER = 0x0004
+    SWP_NOACTIVATE = 0x0010
+    ctypes.windll.user32.SetWindowPos(hwnd, None, x - left, y - top, width + left + right, height + top + bottom, SWP_NOZORDER | SWP_NOACTIVATE)
+
+
+def FitWindows(windowed):
+    """The engine places its window by --window-rect itself and does not move it afterwards; here its visible frame
+    is fitted to the cell exactly. A window is done when it stays in its cell for WINDOW_SETTLE_TIME"""
+    pending = {process.pid: (process, cell) for process, cell in windowed}
+    settledSince = {}
+    start = time.time()
+
+    while pending and time.time() - start < WINDOW_WAIT_TIMEOUT:
+        time.sleep(0.5)
+
+        for pid, (process, cell) in list(pending.items()):
+            if process.poll() is not None:
+                del pending[pid]
+                continue
+
+            hwnd = FindProcessWindow(pid)
+            if not hwnd or not IsResponsive(hwnd):
+                settledSince.pop(pid, None)
+                continue
+
+            outer, visible = GetRects(hwnd)
+            if not IsInCell(visible, cell):
+                settledSince.pop(pid, None)
+                FitWindow(hwnd, cell, outer, visible)
+                continue
+
+            now = time.time()
+            if now - settledSince.setdefault(pid, now) >= WINDOW_SETTLE_TIME:
+                del pending[pid]
+
+    if pending:
+        print(f"play_multi.py : {len(pending)} window(s) were not fitted in {WINDOW_WAIT_TIMEOUT:.0f} s, left as the engine placed them")
 
 
 def Main():
@@ -143,25 +212,37 @@ def Main():
         return 1
 
     common = ["--run-scene", arguments.scene] if arguments.scene else []
-    processes = []
 
+    launches = []
     if not arguments.no_host:
         hostCommands = ["+host", str(arguments.port)] + (["+net_zones"] if arguments.zones else [])
-        processes.append(Launch(executable, common + hostCommands))
-
-        if arguments.clients > 0:
-            time.sleep(arguments.host_delay)
+        launches.append((common + hostCommands, True))
 
     clientArguments = common + (["--headless"] if arguments.headless_clients else []) + GetClientCommands(arguments)
-    clients = []
     for _ in range(arguments.clients):
-        clients.append(Launch(executable, clientArguments))
+        launches.append((clientArguments, not arguments.headless_clients))
 
-    processes += clients
+    windowedCount = sum(1 for _, isWindowed in launches if isWindowed)
+    isTiled = not arguments.no_tile and sys.platform == "win32" and windowedCount > 1
+    cells = GetGridCells(windowedCount) if isTiled else []
 
-    windowed = processes if not arguments.headless_clients else [p for p in processes if p not in clients]
-    if not arguments.no_tile and sys.platform == "win32" and len(windowed) > 1:
-        TileWindows(windowed)
+    processes = []
+    windowed = []
+    for index, (launchArguments, isWindowed) in enumerate(launches):
+        if index == 1 and not arguments.no_host:
+            time.sleep(arguments.host_delay)
+
+        cell = cells[len(windowed)] if isTiled and isWindowed else None
+        if cell:
+            launchArguments = ["--window-rect", ",".join(str(value) for value in cell)] + launchArguments
+
+        process = Launch(executable, launchArguments)
+        processes.append(process)
+        if cell:
+            windowed.append((process, cell))
+
+    if windowed:
+        FitWindows(windowed)
 
     print(f"play_multi.py : started {len(processes)} processes, close their windows to stop")
     return 0

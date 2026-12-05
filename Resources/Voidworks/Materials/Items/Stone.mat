@@ -1,0 +1,33 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-o:asset
+		-v:type
+			-s:FileMaterialResource
+		-o:ptr
+			-o:data
+				-v:type
+					-s:MaterialData
+				-o:ptr
+					-o:defaultShader
+						-v:shaderPath
+							-s:Engine/Shaders/standard.srsl
+						-a:uniforms
+							-k:i
+								-o:d
+									-v:id
+										-s:specular
+									-v:type
+										-s:Float
+									-v:value
+										-f:0.3
+						-a:samplers
+							-k:i
+								-o:d
+									-v:id
+										-s:diffuse
+									-v:type
+										-s:Sampler2D
+									-v:value
+										-s:Voidworks/Textures/Nature/Rocks_Diffuse.png

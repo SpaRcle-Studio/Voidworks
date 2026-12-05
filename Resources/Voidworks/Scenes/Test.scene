@@ -147,279 +147,6 @@ use numeric depth: false
 					-s:GameObject
 				-o:ptr
 					-v:entityId
-						-i:7340032000000001030
-					-a:components
-						-k:i
-							-o:d
-								-v:type
-									-s:Rigidbody3D
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001031
-						-k:i
-							-o:d
-								-v:type
-									-s:CollisionShape
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001032
-									-o:rigidbody
-										-v:entityId
-											-i:7340032000000001031
-									-v:type
-										-s:Box3D
-						-k:i
-							-o:d
-								-v:type
-									-s:Mesh3D
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001033
-									-o:material
-										-v:type
-											-s:Material
-										-o:ptr
-											-o:source
-												-v:mode
-													-s:File
-												-v:path
-													-s:Engine/Materials/default.mat
-									-v:meshPath
-										-s:Engine/Models/cube.obj
-						-k:i
-							-o:d
-								-v:type
-									-s:NetworkObject
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001034
-									-v:sceneId
-										-i:-4615580803440914853
-						-k:i
-							-o:d
-								-v:type
-									-s:Behaviour
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001035
-									-v:behaviourName
-										-s:ReplicationProbe
-									-o:data
-										-o:value
-											-v:type
-												-s:int32
-											-v:scriptType
-												-s:int
-											-v:value
-												-i:535
-										-o:m_timer
-											-v:type
-												-s:float
-											-v:scriptType
-												-s:float
-											-v:value
-												-f:1.17795
-					-v:name
-						-s:Box
-					-o:transform
-						-v:type
-							-s:Transform3D
-						-o:ptr
-							-o:translation
-								-v:x
-									-f:-16.1543
-								-v:y
-									-f:0.500511
-								-v:z
-									-f:10.8289
-							-o:quaternion
-								-v:x
-									-f:0.273663
-								-v:y
-									-f:-0.273595
-								-v:z
-									-f:0.65202
-								-v:w
-									-f:-0.652016
-							-o:scale
-								-v:x
-									-f:0.5
-								-v:y
-									-f:0.5
-								-v:z
-									-f:0.5
-		-k:i
-			-o:d
-				-v:type
-					-s:GameObject
-				-o:ptr
-					-v:entityId
-						-i:7340032000000001040
-					-a:components
-						-k:i
-							-o:d
-								-v:type
-									-s:Rigidbody3D
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001041
-						-k:i
-							-o:d
-								-v:type
-									-s:CollisionShape
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001042
-									-o:rigidbody
-										-v:entityId
-											-i:7340032000000001041
-									-v:type
-										-s:Box3D
-						-k:i
-							-o:d
-								-v:type
-									-s:Mesh3D
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001043
-									-o:material
-										-v:type
-											-s:Material
-										-o:ptr
-											-o:source
-												-v:mode
-													-s:File
-												-v:path
-													-s:Engine/Materials/default.mat
-									-v:meshPath
-										-s:Engine/Models/cube.obj
-						-k:i
-							-o:d
-								-v:type
-									-s:NetworkObject
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001044
-									-v:sceneId
-										-i:-5687202921340162163
-					-v:name
-						-s:Box
-					-o:transform
-						-v:type
-							-s:Transform3D
-						-o:ptr
-							-o:translation
-								-v:x
-									-f:-20.0218
-								-v:y
-									-f:0.500848
-								-v:z
-									-f:8.28616
-							-o:quaternion
-								-v:x
-									-f:-1.64971e-05
-								-v:y
-									-f:0.862713
-								-v:z
-									-f:1.99958e-05
-								-v:w
-									-f:0.505694
-							-o:scale
-								-v:x
-									-f:0.5
-								-v:y
-									-f:0.5
-								-v:z
-									-f:0.5
-		-k:i
-			-o:d
-				-v:type
-					-s:GameObject
-				-o:ptr
-					-v:entityId
-						-i:7340032000000001050
-					-a:components
-						-k:i
-							-o:d
-								-v:type
-									-s:Rigidbody3D
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001051
-						-k:i
-							-o:d
-								-v:type
-									-s:CollisionShape
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001052
-									-o:rigidbody
-										-v:entityId
-											-i:7340032000000001051
-									-v:type
-										-s:Box3D
-						-k:i
-							-o:d
-								-v:type
-									-s:Mesh3D
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001053
-									-o:material
-										-v:type
-											-s:Material
-										-o:ptr
-											-o:source
-												-v:mode
-													-s:File
-												-v:path
-													-s:Engine/Materials/default.mat
-									-v:meshPath
-										-s:Engine/Models/cube.obj
-						-k:i
-							-o:d
-								-v:type
-									-s:NetworkObject
-								-o:ptr
-									-v:entityId
-										-i:7340032000000001054
-									-v:sceneId
-										-i:-5824049217370586894
-					-v:name
-						-s:Box
-					-o:transform
-						-v:type
-							-s:Transform3D
-						-o:ptr
-							-o:translation
-								-v:x
-									-f:-27.2599
-								-v:y
-									-f:0.500816
-								-v:z
-									-f:14.7787
-							-o:quaternion
-								-v:x
-									-f:-0.671156
-								-v:y
-									-f:0.222568
-								-v:z
-									-f:0.222647
-								-v:w
-									-f:0.671149
-							-o:scale
-								-v:x
-									-f:0.5
-								-v:y
-									-f:0.5
-								-v:z
-									-f:0.5
-		-k:i
-			-o:d
-				-v:type
-					-s:GameObject
-				-o:ptr
-					-v:entityId
 						-i:7340032000000001060
 					-a:components
 						-k:i
@@ -535,6 +262,28 @@ use numeric depth: false
 						-k:i
 							-o:d
 								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
+										-i:7340032000000001101
+									-v:behaviourName
+										-s:PlayerInventory
+									-o:data
+										-o:camera
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+											-v:entityId
+												-i:7340032000000001070
+										-o:solarSystem
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+						-k:i
+							-o:d
+								-v:type
 									-s:NetworkObject
 								-o:ptr
 									-v:entityId
@@ -615,19 +364,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:659
+									-f:544.5
 								-v:y
-									-f:421
+									-f:286.5
 							-o:size
 								-v:x
-									-f:1318
+									-f:1089
 								-v:y
-									-f:842
+									-f:573
 							-o:offsetMax
 								-v:x
-									-f:1318
+									-f:1089
 								-v:y
-									-f:842
+									-f:573
 							-o:anchors
 								-o:min
 								-o:max
@@ -692,19 +441,8 @@ use numeric depth: false
 							-s:Transform3D
 						-o:ptr
 							-o:translation
-								-v:x
-									-f:-10.5253
 								-v:y
-									-f:0.500508
-								-v:z
-									-f:8.80914
-							-o:quaternion
-								-v:x
-									-f:0.995447
-								-v:y
-									-f:1.19393e-05
-								-v:z
-									-f:-0.0953178
+									-f:0.961556
 							-o:scale
 								-v:x
 									-f:0.5
@@ -718,7 +456,7 @@ use numeric depth: false
 					-s:GameObject
 				-o:ptr
 					-v:entityId
-						-i:2575751906573236760
+						-i:3007203738545363611
 					-a:components
 						-k:i
 							-o:d
@@ -726,19 +464,17 @@ use numeric depth: false
 									-s:Rigidbody3D
 								-o:ptr
 									-v:entityId
-										-i:4503329605665154638
-									-v:isKinematic
-										-b:true
+										-i:2400294907142573011
 						-k:i
 							-o:d
 								-v:type
 									-s:CollisionShape
 								-o:ptr
 									-v:entityId
-										-i:4223053837456746717
+										-i:4414133982505574193
 									-o:rigidbody
 										-v:entityId
-											-i:4503329605665154638
+											-i:2400294907142573011
 									-v:type
 										-s:Box3D
 						-k:i
@@ -747,7 +483,7 @@ use numeric depth: false
 									-s:Mesh3D
 								-o:ptr
 									-v:entityId
-										-i:3213592759531746842
+										-i:4197885880682188257
 									-o:material
 										-v:type
 											-s:Material
@@ -765,9 +501,9 @@ use numeric depth: false
 									-s:NetworkObject
 								-o:ptr
 									-v:entityId
-										-i:3845364536361604626
+										-i:4561428046140468333
 									-v:sceneId
-										-i:-4710392079367258391
+										-i:-5856037918833784541
 					-v:name
 						-s:Box
 					-o:transform
@@ -776,18 +512,9 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:-20.2603
+									-f:1.29131
 								-v:y
-									-f:0.500586
-								-v:z
-									-f:-36.3608
-							-o:quaternion
-								-v:y
-									-f:0.990883
-								-v:z
-									-f:-3.18483e-05
-								-v:w
-									-f:-0.134723
+									-f:0.961556
 							-o:scale
 								-v:x
 									-f:0.5
@@ -801,7 +528,7 @@ use numeric depth: false
 					-s:GameObject
 				-o:ptr
 					-v:entityId
-						-i:2864912860648498161
+						-i:3092923157940939237
 					-a:components
 						-k:i
 							-o:d
@@ -809,19 +536,17 @@ use numeric depth: false
 									-s:Rigidbody3D
 								-o:ptr
 									-v:entityId
-										-i:4274430751425959812
-									-v:isKinematic
-										-b:true
+										-i:4193426225346582905
 						-k:i
 							-o:d
 								-v:type
 									-s:CollisionShape
 								-o:ptr
 									-v:entityId
-										-i:2797482928694436777
+										-i:4560014030708292485
 									-o:rigidbody
 										-v:entityId
-											-i:4274430751425959812
+											-i:4193426225346582905
 									-v:type
 										-s:Box3D
 						-k:i
@@ -830,7 +555,7 @@ use numeric depth: false
 									-s:Mesh3D
 								-o:ptr
 									-v:entityId
-										-i:2744189418216580552
+										-i:4293773928630874724
 									-o:material
 										-v:type
 											-s:Material
@@ -848,9 +573,149 @@ use numeric depth: false
 									-s:NetworkObject
 								-o:ptr
 									-v:entityId
-										-i:4422669668731662758
+										-i:3709071525955582636
 									-v:sceneId
-										-i:-5920722223784630611
+										-i:-4817955234523803258
+					-v:name
+						-s:Box
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+							-o:translation
+								-v:y
+									-f:2.02744
+							-o:scale
+								-v:x
+									-f:0.5
+								-v:y
+									-f:0.5
+								-v:z
+									-f:0.5
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:2852537721513196685
+					-a:components
+						-k:i
+							-o:d
+								-v:type
+									-s:Rigidbody3D
+								-o:ptr
+									-v:entityId
+										-i:2628281480360210280
+						-k:i
+							-o:d
+								-v:type
+									-s:CollisionShape
+								-o:ptr
+									-v:entityId
+										-i:3906800841298696399
+									-o:rigidbody
+										-v:entityId
+											-i:2628281480360210280
+									-v:type
+										-s:Box3D
+						-k:i
+							-o:d
+								-v:type
+									-s:Mesh3D
+								-o:ptr
+									-v:entityId
+										-i:4422000172803613355
+									-o:material
+										-v:type
+											-s:Material
+										-o:ptr
+											-o:source
+												-v:mode
+													-s:File
+												-v:path
+													-s:Engine/Materials/default.mat
+									-v:meshPath
+										-s:Engine/Models/cube.obj
+						-k:i
+							-o:d
+								-v:type
+									-s:NetworkObject
+								-o:ptr
+									-v:entityId
+										-i:2325899679852226012
+									-v:sceneId
+										-i:-5229625101338116867
+					-v:name
+						-s:Box
+					-o:transform
+						-v:type
+							-s:Transform3D
+						-o:ptr
+							-o:translation
+								-v:y
+									-f:3.2776
+							-o:scale
+								-v:x
+									-f:0.5
+								-v:y
+									-f:0.5
+								-v:z
+									-f:0.5
+		-k:i
+			-o:d
+				-v:type
+					-s:GameObject
+				-o:ptr
+					-v:entityId
+						-i:4487306208284460113
+					-a:components
+						-k:i
+							-o:d
+								-v:type
+									-s:Rigidbody3D
+								-o:ptr
+									-v:entityId
+										-i:2558978353077429409
+						-k:i
+							-o:d
+								-v:type
+									-s:CollisionShape
+								-o:ptr
+									-v:entityId
+										-i:2891810807795550895
+									-o:rigidbody
+										-v:entityId
+											-i:2558978353077429409
+									-v:type
+										-s:Box3D
+						-k:i
+							-o:d
+								-v:type
+									-s:Mesh3D
+								-o:ptr
+									-v:entityId
+										-i:4197100721687099074
+									-o:material
+										-v:type
+											-s:Material
+										-o:ptr
+											-o:source
+												-v:mode
+													-s:File
+												-v:path
+													-s:Engine/Materials/default.mat
+									-v:meshPath
+										-s:Engine/Models/cube.obj
+						-k:i
+							-o:d
+								-v:type
+									-s:NetworkObject
+								-o:ptr
+									-v:entityId
+										-i:3150524589049072128
+									-v:sceneId
+										-i:-5512842920097062456
 					-v:name
 						-s:Box
 					-o:transform
@@ -859,20 +724,9 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:1.3786
+									-f:-1.46939
 								-v:y
-									-f:-32.7833
-								-v:z
-									-f:64.6591
-							-o:quaternion
-								-v:x
-									-f:0.993626
-								-v:y
-									-f:0.0200177
-								-v:z
-									-f:-0.0934076
-								-v:w
-									-f:0.0598487
+									-f:0.961556
 							-o:scale
 								-v:x
 									-f:0.5
@@ -880,139 +734,3 @@ use numeric depth: false
 									-f:0.5
 								-v:z
 									-f:0.5
-		-k:i
-			-o:d
-				-v:type
-					-s:GameObject
-				-o:ptr
-					-v:entityId
-						-i:7340032000000000202
-					-v:name
-						-s:Remote Player
-					-v:prefab
-						-s:Voidworks/Prefabs/RemotePlayer.prefab
-					-o:transform
-						-v:type
-							-s:Transform3D
-						-o:ptr
-							-o:translation
-								-v:x
-									-f:-8.17291
-								-v:y
-									-f:1
-								-v:z
-									-f:1.97471
-							-o:quaternion
-								-v:y
-									-f:-0.508282
-								-v:w
-									-f:0.861191
-							-o:scale
-								-v:x
-									-f:0.4
-								-v:y
-									-f:0.45
-								-v:z
-									-f:0.4
-		-k:i
-			-o:d
-				-v:type
-					-s:GameObject
-				-o:ptr
-					-v:entityId
-						-i:2458959052222318196
-					-v:name
-						-s:Remote Player
-					-v:prefab
-						-s:Voidworks/Prefabs/RemotePlayer.prefab
-					-o:transform
-						-v:type
-							-s:Transform3D
-						-o:ptr
-							-o:translation
-								-v:x
-									-f:-5.97543
-								-v:y
-									-f:1
-								-v:z
-									-f:-1.35603
-							-o:quaternion
-								-v:y
-									-f:0.491684
-								-v:w
-									-f:0.870774
-							-o:scale
-								-v:x
-									-f:0.4
-								-v:y
-									-f:0.45
-								-v:z
-									-f:0.4
-		-k:i
-			-o:d
-				-v:type
-					-s:GameObject
-				-o:ptr
-					-v:entityId
-						-i:3459165293184617775
-					-v:name
-						-s:Remote Player
-					-v:prefab
-						-s:Voidworks/Prefabs/RemotePlayer.prefab
-					-o:transform
-						-v:type
-							-s:Transform3D
-						-o:ptr
-							-o:translation
-								-v:x
-									-f:-20.4937
-								-v:y
-									-f:1
-								-v:z
-									-f:4.72552
-							-o:quaternion
-								-v:y
-									-f:0.124461
-								-v:w
-									-f:0.992225
-							-o:scale
-								-v:x
-									-f:0.4
-								-v:y
-									-f:0.45
-								-v:z
-									-f:0.4
-		-k:i
-			-o:d
-				-v:type
-					-s:GameObject
-				-o:ptr
-					-v:entityId
-						-i:2879740444210020816
-					-v:name
-						-s:Remote Player
-					-v:prefab
-						-s:Voidworks/Prefabs/RemotePlayer.prefab
-					-o:transform
-						-v:type
-							-s:Transform3D
-						-o:ptr
-							-o:translation
-								-v:x
-									-f:-15.8205
-								-v:y
-									-f:1
-								-v:z
-									-f:8.48234
-							-o:quaternion
-								-v:y
-									-f:0.999533
-								-v:w
-									-f:-0.0305445
-							-o:scale
-								-v:x
-									-f:0.4
-								-v:y
-									-f:0.45
-								-v:z
-									-f:0.4

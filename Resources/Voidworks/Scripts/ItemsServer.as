@@ -1,0 +1,219 @@
+/// Предметы на сервере: инвентари игроков и предметы, лежащие в мире. Геометрия серверу не нужна: где лечь
+/// предмету, решает выбросивший игрок. Сообщения разбирает NetworkConsole и передает сюда.
+/// Инвентарь привязан к номеру игрока (соединению) и не сохраняется, как и предметы мира.
+
+class ItemsServer
+{
+    /// инвентарь игрока m_players[i] - m_inventories[i]
+    private Vector<uint> m_players;
+    private Vector<Inventory> m_inventories;
+
+    private Vector<WorldItem> m_worldItems;
+    private uint m_nextWorldItemId = 1;
+
+    /// Подписки на предметы мира: игрок m_subscribers[i] получает предметы тела m_subscribedBodies[i]
+    private Vector<uint> m_subscribers;
+    private Vector<String> m_subscribedBodies;
+
+    bool IsEmpty() const
+    {
+        return m_players.size() == 0 && m_worldItems.size() == 0 && m_subscribers.size() == 0;
+    }
+
+    void Clear()
+    {
+        m_players.clear();
+        m_inventories.clear();
+        m_worldItems.clear();
+        m_subscribers.clear();
+        m_subscribedBodies.clear();
+        m_nextWorldItemId = 1;
+    }
+
+    /// false - сообщение не о предметах
+    bool Handle(NetworkSession@ session, uint player, NetworkMessage@ message)
+    {
+        if (cast<InventoryRequest>(message) !is null) {
+            SendInventory(session, player, GetInventory(player));
+            return true;
+        }
+
+        InventoryMoveCommand@ move = cast<InventoryMoveCommand>(message);
+        if (move !is null) {
+            const uint index = GetInventory(player);
+            m_inventories[index].Move(move.from, move.to, move.count);
+            /// и при отказе: игрок уже переложил у себя
+            SendInventory(session, player, index);
+            return true;
+        }
+
+        ItemDropRequest@ drop = cast<ItemDropRequest>(message);
+        if (drop !is null) {
+            Drop(session, player, drop);
+            return true;
+        }
+
+        ItemPickupRequest@ pickup = cast<ItemPickupRequest>(message);
+        if (pickup !is null) {
+            Pickup(session, player, pickup.id);
+            return true;
+        }
+
+        ItemGiveCommand@ give = cast<ItemGiveCommand>(message);
+        if (give !is null) {
+            const uint index = GetInventory(player);
+            m_inventories[index].Add(give.item, give.count);
+            SendInventory(session, player, index);
+            return true;
+        }
+
+        WorldItemsRequest@ request = cast<WorldItemsRequest>(message);
+        if (request !is null) {
+            Subscribe(session, player, request.body);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// ------------------------------------------ инвентари ------------------------------------------
+
+    /// Индекс инвентаря игрока; нового игрока заводит
+    private uint GetInventory(uint player)
+    {
+        for (uint i = 0; i < m_players.size(); ++i) {
+            if (m_players[i] == player)
+                return i;
+        }
+
+        Inventory inventory;
+        inventory.Reset();
+
+        m_players.pushBack(player);
+        m_inventories.pushBack(inventory);
+        return m_players.size() - 1;
+    }
+
+    private void SendInventory(NetworkSession@ session, uint player, uint index)
+    {
+        InventorySnapshot snapshot;
+        snapshot.slots = m_inventories[index].slots;
+
+        SerializedValue data;
+        if (data.Store(snapshot))
+            session.SendTo(player, data);
+    }
+
+    /// ------------------------------------------ предметы мира ------------------------------------------
+
+    private void Drop(NetworkSession@ session, uint player, ItemDropRequest@ request)
+    {
+        const uint index = GetInventory(player);
+        if (!m_inventories[index].IsValidSlot(request.slot))
+            return;
+
+        const String item = m_inventories[index].slots[request.slot].item;
+        const uint count = m_inventories[index].Take(request.slot, request.count);
+        if (count == 0)
+            return;
+
+        WorldItem worldItem;
+        worldItem.id = m_nextWorldItemId++;
+        worldItem.body = request.body;
+        worldItem.item = item;
+        worldItem.count = count;
+        worldItem.position = request.position;
+        worldItem.up = request.up;
+        /// соседние предметы лежат по-разному: шаг поворота не кратен полному обороту
+        worldItem.yaw = float((worldItem.id * 137) % 360);
+        m_worldItems.pushBack(worldItem);
+
+        SendInventory(session, player, index);
+        SendWorldItem(session, worldItem);
+    }
+
+    /// Не поместившееся остается лежать
+    private void Pickup(NetworkSession@ session, uint player, uint id)
+    {
+        int found = -1;
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (m_worldItems[i].id == id) {
+                found = int(i);
+                break;
+            }
+        }
+
+        /// предмет успел подобрать другой игрок
+        if (found < 0)
+            return;
+
+        const uint worldIndex = uint(found);
+        const uint index = GetInventory(player);
+        const uint left = m_inventories[index].Add(m_worldItems[worldIndex].item, m_worldItems[worldIndex].count);
+        if (left == m_worldItems[worldIndex].count)
+            return;
+
+        m_worldItems[worldIndex].count = left;
+        SendInventory(session, player, index);
+        SendWorldItem(session, m_worldItems[worldIndex]);
+
+        if (left == 0)
+            m_worldItems.erase(worldIndex);
+    }
+
+    /// Подписка заменяет прежнюю; предметы, разосланные до нее, приходят набором - его отправка и есть начало подписки
+    private void Subscribe(NetworkSession@ session, uint player, const String&in body)
+    {
+        bool isSubscribed = false;
+        for (uint i = 0; i < m_subscribers.size(); ++i) {
+            if (m_subscribers[i] == player) {
+                m_subscribedBodies[i] = body;
+                isSubscribed = true;
+                break;
+            }
+        }
+
+        if (!isSubscribed) {
+            m_subscribers.pushBack(player);
+            m_subscribedBodies.pushBack(body);
+        }
+
+        WorldItemsSnapshot snapshot;
+        snapshot.body = body;
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (m_worldItems[i].body == body)
+                snapshot.items.pushBack(m_worldItems[i]);
+        }
+
+        SerializedValue data;
+        if (data.Store(snapshot))
+            session.SendTo(player, data);
+    }
+
+    /// Всем подписанным на тело предмета, включая автора изменения: у него предмет меняет только сервер.
+    /// Игрок, которому отправить не удалось, отключился - его подписка больше не нужна
+    private void SendWorldItem(NetworkSession@ session, const WorldItem&in item)
+    {
+        WorldItemUpdate update;
+        update.item = item;
+
+        SerializedValue data;
+        if (!data.Store(update))
+            return;
+
+        for (uint i = 0; i < m_subscribers.size(); ) {
+            if (!(m_subscribedBodies[i] == item.body)) {
+                ++i;
+                continue;
+            }
+
+            if (session.SendTo(m_subscribers[i], data)) {
+                ++i;
+                continue;
+            }
+
+            m_subscribers.erase(i);
+            m_subscribedBodies.erase(i);
+        }
+    }
+}

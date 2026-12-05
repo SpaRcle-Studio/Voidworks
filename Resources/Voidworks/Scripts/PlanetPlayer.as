@@ -5,8 +5,8 @@
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
 /// Появление в игре: все игроки - в одной точке тела spawnBody. Коллизия террейна строится не сразу и только рядом
 /// с игроком, поэтому он висит в точке без гравитации, пока луч вниз не найдет землю, и только тогда ставится на нее.
-/// Чит: 1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
-/// 0 - к Солнцу, в трёх радиусах от центра.
+/// Чит: Ctrl+1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
+/// Ctrl+0 - к Солнцу, в трёх радиусах от центра. Без Ctrl цифры выбирают ячейку инвентаря (PlayerInventory).
 /// Чит: колесо мыши - скорость игрового времени (GameClock), шаг timeScaleStep за щелчок.
 /// Консоль: tp <тело> - то же, что телепорт клавишами.
 class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
@@ -182,6 +182,9 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private void HandleTeleport()
     {
         Input@ input = Input::Instance();
+        if (!input.GetKey(KeyCode::LCtrl))
+            return;
+
         /// высота над радиусом: метры + доля радиуса (газовые гиганты - вид с орбиты)
         if (input.GetKeyDown(KeyCode::_1)) TeleportTo("Mercury", 1500.0f, 0.0f);
         if (input.GetKeyDown(KeyCode::_2)) TeleportTo("Venus", 1500.0f, 0.0f);
@@ -423,23 +426,25 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         m_pitch = Math::Clamp(m_pitchSign * Math::Asin(sinPitch) * 57.2957795f, -89.0f, 89.0f);
     }
 
-    /// Без Host или Connect игрок стоит, курсор свободен для меню
+    /// Без Host или Connect игрок стоит, курсор свободен для меню; в игре курсор свободен, пока открыт инвентарь
     private bool UpdateInGame()
     {
         const bool isInGame = Session::IsInGame();
+
+        if (isInGame && !PlayerItems::IsInventoryOpen())
+            m_cursorLock.Lock();
+        else
+            m_cursorLock.Unlock();
+
         if (isInGame == m_isInGame)
             return isInGame;
 
         m_isInGame = isInGame;
 
-        if (isInGame) {
-            m_cursorLock.Lock();
+        if (isInGame)
             BeginSpawn();
-        }
-        else {
-            m_cursorLock.Unlock();
+        else
             m_isSpawning = false;
-        }
 
         return isInGame;
     }
@@ -477,9 +482,10 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         Transform@ transform = gameObject.GetTransform();
         UpdateUp(transform.GetGlobalTranslation(), view, dt);
 
-        /// ---- обзор: рыскание вокруг "вверх" игрока, тангаж - у камеры. Пока набирается текст (консоль), обзор стоит
+        /// ---- обзор: рыскание вокруг "вверх" игрока, тангаж - у камеры. Пока набирается текст (консоль) или открыт
+        /// инвентарь, обзор стоит
         FVector2 mouseDrag = input.GetMouseDrag();
-        if (input.IsKeyboardCaptured()) {
+        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen()) {
             mouseDrag.x = 0.0f;
             mouseDrag.y = 0.0f;
         }

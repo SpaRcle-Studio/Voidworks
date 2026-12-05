@@ -1,2 +1,3 @@
 /Resources/as.predefined
 /Builds
+/Tools/__pycache__/*.pyc

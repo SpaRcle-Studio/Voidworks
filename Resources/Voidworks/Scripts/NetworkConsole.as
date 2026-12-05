@@ -21,6 +21,8 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
     private Vector<uint> m_terrainPlayers;
     private Vector<String> m_terrainBodies;
 
+    private ItemsServer m_items;
+
     void Awake()
     {
         ConsoleCommands::Register("host", "host [port]", "start a server and join it", this);
@@ -75,6 +77,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
                 continue;
             }
 
+            if (m_items.Handle(session, session.GetMessageSender(), message))
+                continue;
+
             TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);
             if (terrainEdit !is null) {
                 m_terrainEdits.pushBack(terrainEdit);
@@ -99,6 +104,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
             m_terrainBodies.clear();
         }
 
+        if (!session.IsServer() && !m_items.IsEmpty())
+            m_items.Clear();
+
         const uint playersCount = session.IsServer() ? session.GetPeersCount() : 0;
         if (playersCount != m_lastPlayersCount) {
             m_lastPlayersCount = playersCount;
@@ -112,6 +120,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
         while (session.Receive(data)) {
             NetworkMessage@ message;
             if (!data.Restore(@message))
+                continue;
+
+            if (PlayerItems::Handle(message))
                 continue;
 
             TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);

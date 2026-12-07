@@ -1811,6 +1811,16 @@ use numeric depth: false
 									-s:Behaviour
 								-o:ptr
 									-v:entityId
+										-i:7340032000000003200
+									-v:behaviourName
+										-s:PlayerVitals
+									-o:data
+						-k:i
+							-o:d
+								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
 										-i:7340032000000001100
 									-v:behaviourName
 										-s:PlayerInventory

@@ -1,0 +1,40 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-o:asset
+		-v:type
+			-s:FileMaterialResource
+		-o:ptr
+			-o:data
+				-v:type
+					-s:MaterialData
+				-o:ptr
+					-o:defaultShader
+						-v:shaderPath
+							-s:Engine/Shaders/UI/sliced.srsl
+						-a:uniforms
+							-k:i
+								-o:d
+									-v:id
+										-s:color
+									-v:type
+										-s:Vec4
+									-o:value
+										-v:x
+											-f:0.02
+										-v:y
+											-f:0.03
+										-v:z
+											-f:0.05
+										-v:w
+											-f:0.42
+						-a:samplers
+							-k:i
+								-o:d
+									-v:id
+										-s:diffuse
+									-v:type
+										-s:Sampler2D
+									-v:value
+										-s:Engine/Textures/UI/Rounded Filled 512px Border.png

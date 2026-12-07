@@ -133,9 +133,10 @@ class ItemsServer
     }
 
     /// Предметы добычи объекта слоя layer (Harvest.as): каждая выпадающая стопка - в свою точку по кругу
-    void SpawnHarvest(NetworkSession@ session, const String&in body, const String&in layer, const Vector<FVector3>&in positions, const Vector<FVector3>&in ups)
+    void SpawnHarvest(NetworkSession@ session, const String&in body, const String&in layer, const String&in prototype,
+        const Vector<FVector3>&in positions, const Vector<FVector3>&in ups)
     {
-        const int definition = Harvest::Find(layer);
+        const int definition = Harvest::Find(layer, prototype);
         if (definition < 0 || positions.size() == 0 || ups.size() != positions.size())
             return;
 

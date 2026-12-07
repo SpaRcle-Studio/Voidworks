@@ -1,10 +1,24 @@
 /// Объекты поверхности на сервере: наборы измененных областей. Геометрия серверу не нужна: первый набор области
 /// присылает изменивший ее игрок, дальше сервер меняет его сам. Сообщения разбирает NetworkConsole и передает сюда.
 /// Наборы не сохраняются, как и предметы мира.
+/// Добытый объект с regrowth (Harvest.as) сервер возвращает в набор по таймеру и убирает поставленную на его место замену.
+
+/// Добытый объект instance области (x, y, z) тела body, который вернется через timeLeft секунд вместо replacements
+class TerrainObjectsRegrowth
+{
+    String body;
+    int x = 0;
+    int y = 0;
+    int z = 0;
+    TerrainScatterInstance instance;
+    Vector<uint64> replacements;
+    float timeLeft = 0.0f;
+}
 
 class TerrainObjectsServer
 {
     private Vector<TerrainObjectsArea> m_areas;
+    private Vector<TerrainObjectsRegrowth> m_regrowths;
 
     /// Подписки: игрок m_subscribers[i] получает области тела m_subscribedBodies[i]
     private Vector<uint> m_subscribers;
@@ -18,6 +32,7 @@ class TerrainObjectsServer
     void Clear()
     {
         m_areas.clear();
+        m_regrowths.clear();
         m_subscribers.clear();
         m_subscribedBodies.clear();
     }
@@ -38,6 +53,50 @@ class TerrainObjectsServer
         }
 
         return false;
+    }
+
+    void Update(NetworkSession@ session, float dt)
+    {
+        for (uint i = 0; i < m_regrowths.size(); ) {
+            m_regrowths[i].timeLeft -= dt;
+            if (m_regrowths[i].timeLeft > 0.0f) {
+                ++i;
+                continue;
+            }
+
+            Regrow(session, m_regrowths[i]);
+            m_regrowths.erase(i);
+        }
+    }
+
+    /// Число возвращенных объектов
+    uint RegrowAll(NetworkSession@ session)
+    {
+        const uint count = m_regrowths.size();
+        for (uint i = 0; i < m_regrowths.size(); ++i)
+            m_regrowths[i].timeLeft = 0.0f;
+
+        Update(session, 0.0f);
+        return count;
+    }
+
+    private void Regrow(NetworkSession@ session, const TerrainObjectsRegrowth&in regrowth)
+    {
+        const int found = FindArea(regrowth.body, regrowth.x, regrowth.y, regrowth.z);
+        if (found < 0)
+            return;
+
+        const uint index = uint(found);
+        for (uint i = 0; i < regrowth.replacements.size(); ++i) {
+            const int replacement = FindInstance(index, regrowth.replacements[i]);
+            if (replacement >= 0)
+                m_areas[index].instances.erase(uint(replacement));
+        }
+
+        if (FindInstance(index, regrowth.instance.id) < 0)
+            m_areas[index].instances.pushBack(regrowth.instance);
+
+        SendArea(session, m_areas[index]);
     }
 
     private int FindArea(const String&in body, int x, int y, int z)
@@ -63,11 +122,17 @@ class TerrainObjectsServer
             found = int(m_areas.size() - 1);
         }
 
+        const int definition = change.harvestLayer.empty() ? -1 : Harvest::Find(change.harvestLayer, change.harvestPrototype);
+        const float regrowth = definition >= 0 ? Harvest::definitions[uint(definition)].regrowth : 0.0f;
+
         const uint index = uint(found);
         uint removedCount = 0;
         for (uint i = 0; i < change.removed.size(); ++i) {
             const int instance = FindInstance(index, change.removed[i]);
             if (instance >= 0) {
+                if (regrowth > 0.0f)
+                    AddRegrowth(change, m_areas[index].instances[uint(instance)], regrowth);
+
                 m_areas[index].instances.erase(uint(instance));
                 ++removedCount;
             }
@@ -85,9 +150,24 @@ class TerrainObjectsServer
         }
 
         if (!change.harvestLayer.empty())
-            items.SpawnHarvest(session, change.body, change.harvestLayer, change.dropPositions, change.dropUps);
+            items.SpawnHarvest(session, change.body, change.harvestLayer, change.harvestPrototype, change.dropPositions, change.dropUps);
 
         SendArea(session, m_areas[index]);
+    }
+
+    private void AddRegrowth(TerrainObjectsChange@ change, const TerrainScatterInstance&in instance, float time)
+    {
+        TerrainObjectsRegrowth regrowth;
+        regrowth.body = change.body;
+        regrowth.x = change.x;
+        regrowth.y = change.y;
+        regrowth.z = change.z;
+        regrowth.instance = instance;
+        regrowth.timeLeft = time;
+        for (uint i = 0; i < change.added.size(); ++i)
+            regrowth.replacements.pushBack(change.added[i].id);
+
+        m_regrowths.pushBack(regrowth);
     }
 
     private int FindInstance(uint area, uint64 id)

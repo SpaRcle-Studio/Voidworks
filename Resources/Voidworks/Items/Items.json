@@ -3,6 +3,8 @@
         { "id": "stone", "name": "Stone", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Stone.prefab" },
         { "id": "flint", "name": "Flint", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab" },
         { "id": "stick", "name": "Stick", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab" },
-        { "id": "log", "name": "Log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab" }
+        { "id": "log", "name": "Log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab" },
+        { "id": "fiber", "name": "Plant fiber", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Fiber.prefab" },
+        { "id": "berries", "name": "Berries", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab" }
     ]
 }

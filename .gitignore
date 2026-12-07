@@ -1,3 +1,4 @@
 /Resources/as.predefined
 /Builds
 /Tools/__pycache__/*.pyc
+/Tests/Scenarios/__pycache__/*.pyc

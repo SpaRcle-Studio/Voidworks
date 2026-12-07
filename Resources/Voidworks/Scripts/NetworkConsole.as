@@ -34,6 +34,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
         ConsoleCommands::Register("net_lag", "net_lag <ms> [jitter ms]", "add ping to the connection of this player (0 - off)", this);
         ConsoleCommands::Register("net_loss", "net_loss <percent>", "lose unreliable messages (object states) in each direction", this);
         ConsoleCommands::Register("net_zones", "net_zones", "show zone cells by owner and the interest area", this);
+        ConsoleCommands::Register("objects_regrow", "objects_regrow", "server: return all harvested terrain objects now", this);
 
         /// хендлы на нативные объекты после перезагрузки скриптов null - берем заново здесь
         gameObject.GetComponent(@m_console);
@@ -51,8 +52,11 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
     {
         UpdateSessions();
 
-        if (Session::server !is null)
+        if (Session::server !is null) {
             UpdateServer(Session::server);
+            if (Session::server.IsServer())
+                m_terrainObjects.Update(Session::server, dt);
+        }
 
         if (Session::client !is null)
             UpdateClient(Session::client);
@@ -276,6 +280,17 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 
         if (command == "net_zones") {
             result = ExecuteZones();
+            return true;
+        }
+
+        if (command == "objects_regrow") {
+            NetworkSession@ server = Session::server;
+            if (server is null || !server.IsServer()) {
+                result = "only the server regrows objects";
+                return true;
+            }
+
+            result = "regrown " + m_terrainObjects.RegrowAll(server) + " objects";
             return true;
         }
 

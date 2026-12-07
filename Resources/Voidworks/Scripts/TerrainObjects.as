@@ -7,7 +7,8 @@
 /// Игрок подписан на области опорного тела: при входе в игру и смене тела он просит все измененные области.
 /// Вне игры изменения только свои и сбрасываются при входе и выходе.
 /// Добыча (Harvest.as), только в игре: ЛКМ по стволу под прицелом, удар раз в hitInterval, пока кнопка зажата;
-/// после hits ударов объект заменяется прототипом replacement (пнем), предметы выдает сервер.
+/// после hits ударов объект заменяется прототипом replacement (пнем), предметы выдает сервер, он же через regrowth
+/// секунд возвращает объект на место. Объект под прицелом - флаг Automation "harvest.target".
 /// Консоль: objects [радиус [x y z]] - объекты вокруг игрока или точки террейна и контрольная сумма их id, не зависящая от порядка:
 /// у процессов, видящих один набор, она совпадает; objects_hide [радиус] - убрать ближайший объект;
 /// objects_harvest [радиус] - сразу добыть ближайший добываемый объект; objects_goto [радиус] - встать рядом с ним.
@@ -64,6 +65,8 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     private float m_hitTimer = 0.0f;
     /// ЛКМ нажата по объекту и еще не отпущена: после добычи копание не начинается, пока кнопку не отпустят
     private bool m_isHolding = false;
+    /// m_hasTarget, о котором знает Automation (флаг "harvest.target")
+    private bool m_isTargetReported = false;
 
     void Awake()
     {
@@ -95,11 +98,19 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         if (!m_isInGame) {
             ClearTarget();
             m_isHolding = false;
-            return;
+        }
+        else {
+            UpdateSubscription();
+            UpdateHarvest(dt);
         }
 
-        UpdateSubscription();
-        UpdateHarvest(dt);
+        if (m_hasTarget != m_isTargetReported) {
+            m_isTargetReported = m_hasTarget;
+            if (m_hasTarget)
+                Automation::Instance().SetFlag("harvest.target");
+            else
+                Automation::Instance().ClearFlag("harvest.target");
+        }
     }
 
     bool IsHarvesting() const
@@ -210,7 +221,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     /// Меняет область объекта target у себя сразу (target убирается, added ставятся); в игре - отправляет изменение
     /// серверу. Объекты added должны лежать в той же области
     private void ChangeArea(Terrain@ terrain, const TerrainScatterInstance&in target, const Vector<TerrainScatterInstance>&in added,
-        const String&in harvestLayer, const Vector<FVector3>&in dropPositions, const Vector<FVector3>&in dropUps)
+        const String&in harvestLayer, const String&in harvestPrototype, const Vector<FVector3>&in dropPositions, const Vector<FVector3>&in dropUps)
     {
         const int x = GetAreaIndex(target.position.x);
         const int y = GetAreaIndex(target.position.y);
@@ -244,6 +255,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         change.removed.pushBack(target.id);
         change.added = added;
         change.harvestLayer = harvestLayer;
+        change.harvestPrototype = harvestPrototype;
         change.dropPositions = dropPositions;
         change.dropUps = dropUps;
 
@@ -337,12 +349,8 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         bool isFound = false;
         for (uint i = 0; i < nearby.size(); ++i) {
-            const int index = Harvest::Find(terrain.scatter.GetLayerName(nearby[i].layer));
+            const int index = FindDefinition(terrain.scatter, nearby[i]);
             if (index < 0)
-                continue;
-
-            const String prototype = terrain.scatter.GetPrototypeName(nearby[i].layer, nearby[i].prototype);
-            if (prototype == Harvest::definitions[uint(index)].replacement)
                 continue;
 
             const float scale = nearby[i].axisY.Length();
@@ -362,6 +370,17 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         }
 
         return isFound;
+    }
+
+    /// -1 - объект не добывается: нет описания или это уже замена добытого
+    private int FindDefinition(TerrainScatter@ scatter, const TerrainScatterInstance&in instance)
+    {
+        const String prototype = scatter.GetPrototypeName(instance.layer, instance.prototype);
+        const int index = Harvest::Find(scatter.GetLayerName(instance.layer), prototype);
+        if (index < 0 || prototype == Harvest::definitions[uint(index)].replacement)
+            return -1;
+
+        return index;
     }
 
     /// Расстояние по лучу до ствола (отрезок base..base + up * height толщиной radius), -1 - мимо
@@ -396,7 +415,8 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         Vector<FVector3> dropUps;
         FindDropPoints(terrain, target, definition, dropPositions, dropUps);
 
-        ChangeArea(terrain, target, added, definition.layer, dropPositions, dropUps);
+        const String prototype = terrain.scatter.GetPrototypeName(target.layer, target.prototype);
+        ChangeArea(terrain, target, added, definition.layer, prototype, dropPositions, dropUps);
     }
 
     /// -1 - нет прототипа с таким именем
@@ -597,7 +617,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         Vector<TerrainScatterInstance> added;
         Vector<FVector3> noDrops;
-        ChangeArea(terrain, nearby[nearest], added, "", noDrops, noDrops);
+        ChangeArea(terrain, nearby[nearest], added, "", "", noDrops, noDrops);
 
         const String layer = terrain.scatter.GetLayerName(nearby[nearest].layer);
         return "removed '" + layer + "' " + String::ToHex(nearby[nearest].id, 16) + " at "
@@ -615,12 +635,8 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         int nearest = -1;
         for (uint i = 0; i < nearby.size(); ++i) {
-            const int index = Harvest::Find(terrain.scatter.GetLayerName(nearby[i].layer));
+            const int index = FindDefinition(terrain.scatter, nearby[i]);
             if (index < 0)
-                continue;
-
-            const String prototype = terrain.scatter.GetPrototypeName(nearby[i].layer, nearby[i].prototype);
-            if (prototype == Harvest::definitions[uint(index)].replacement)
                 continue;
 
             if (nearest < 0 || (nearby[i].position - player).Length() < (nearby[uint(nearest)].position - player).Length()) {

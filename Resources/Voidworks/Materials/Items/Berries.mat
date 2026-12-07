@@ -1,0 +1,47 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-o:asset
+		-v:type
+			-s:FileMaterialResource
+		-o:ptr
+			-o:data
+				-v:type
+					-s:MaterialData
+				-o:ptr
+					-o:defaultShader
+						-v:shaderPath
+							-s:Engine/Shaders/standard.srsl
+						-a:uniforms
+							-k:i
+								-o:d
+									-v:id
+										-s:color
+									-v:type
+										-s:Vec4
+									-o:value
+										-v:x
+											-f:0.55
+										-v:y
+											-f:0.05
+										-v:z
+											-f:0.12
+										-v:w
+											-f:1
+							-k:i
+								-o:d
+									-v:id
+										-s:specular
+									-v:type
+										-s:Float
+									-v:value
+										-f:0.7
+							-k:i
+								-o:d
+									-v:id
+										-s:roughness
+									-v:type
+										-s:Float
+									-v:value
+										-f:0.3

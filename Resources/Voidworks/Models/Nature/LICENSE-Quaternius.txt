@@ -24,3 +24,4 @@ https://discord.gg/vJqnRUYRfT
 -------------------------------------------------------
 TreeStump.glb - "Tree Stump (Moss)" by Quaternius (Ultimate Nature pack, poly.pizza), CC0 1.0.
 Node transform baked into vertices, texture coordinates generated.
+Voidworks/Models/Items/Hay.glb - "Hay" by Quaternius (poly.pizza), CC0 1.0. Node transform baked into vertices, texture coordinates generated.

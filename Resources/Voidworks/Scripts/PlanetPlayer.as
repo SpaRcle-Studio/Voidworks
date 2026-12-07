@@ -5,6 +5,7 @@
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
 /// Появление в игре: все игроки - в одной точке тела spawnBody. Коллизия террейна строится не сразу и только рядом
 /// с игроком, поэтому он висит в точке без гравитации, пока луч вниз не найдет землю, и только тогда ставится на нее.
+/// Стоящий на земле игрок - флаг Automation "player.spawned" (его ждут внешние тесты).
 /// Чит: Ctrl+1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
 /// Ctrl+0 - к Солнцу, в трёх радиусах от центра. Без Ctrl цифры выбирают ячейку инвентаря (PlayerInventory).
 /// Чит: колесо мыши - скорость игрового времени (GameClock), шаг timeScaleStep за щелчок.
@@ -255,8 +256,10 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     /// Без небесных тел (тестовая сцена) игрок появляется там, где стоит в сцене
     private void BeginSpawn()
     {
-        if (m_system is null || !m_system.SwitchReferenceByName(spawnBody))
+        if (m_system is null || !m_system.SwitchReferenceByName(spawnBody)) {
+            Automation::Instance().SetFlag("player.spawned");
             return;
+        }
 
         m_isSpawning = true;
         m_spawnScanIndex = 0;
@@ -288,6 +291,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             m_isInitialized = true;
             m_isFlying = startFlying;
             ApplyFlyMode();
+            Automation::Instance().SetFlag("player.spawned");
             return;
         }
 
@@ -446,6 +450,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             return isInGame;
 
         m_isInGame = isInGame;
+        Automation::Instance().ClearFlag("player.spawned");
 
         if (isInGame)
             BeginSpawn();

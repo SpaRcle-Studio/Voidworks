@@ -122,8 +122,8 @@ class TerrainObjectsRequest : NetworkMessage
 /// Игрок меняет объекты области: instances - объекты области, как их видит он. Сервер берет их, только если
 /// область еще не менялась, иначе меняет свой набор: изменения разных игроков не затирают друг друга.
 /// Если убираемых объектов у сервера уже нет (их добыл другой игрок), изменение не применяется.
-/// Добыча (Harvest.as): harvestLayer - слой добытого объекта, предметы ложатся в точки dropPositions
-/// с "вверх" dropUps - относительно центра тела, как WorldItem
+/// Добыча (Harvest.as): harvestLayer и harvestPrototype - слой и прототип добытого объекта, предметы ложатся
+/// в точки dropPositions с "вверх" dropUps - относительно центра тела, как WorldItem
 class TerrainObjectsChange : NetworkMessage
 {
     String body;
@@ -134,6 +134,7 @@ class TerrainObjectsChange : NetworkMessage
     Vector<uint64> removed;
     Vector<TerrainScatterInstance> added;
     String harvestLayer;
+    String harvestPrototype;
     Vector<FVector3> dropPositions;
     Vector<FVector3> dropUps;
 }

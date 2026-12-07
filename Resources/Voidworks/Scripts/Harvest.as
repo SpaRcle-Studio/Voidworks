@@ -1,5 +1,6 @@
-/// Добыча из объектов поверхности: описания из Voidworks/Items/Harvest.json по имени слоя TerrainScatter.
-/// Описания одинаковы у всех процессов: игрок по ним находит ствол под прицелом, сервер - что выпадает.
+/// Добыча из объектов поверхности: описания из Voidworks/Items/Harvest.json по имени слоя TerrainScatter
+/// и, если задан, прототипа: описание с прототипом важнее описания всего слоя.
+/// Описания одинаковы у всех процессов: игрок по ним находит ствол под прицелом, сервер - что выпадает и когда отрастает.
 /// trunkRadius и trunkHeight - в единицах модели: умножаются на масштаб объекта.
 
 class HarvestDrop
@@ -11,10 +12,14 @@ class HarvestDrop
 class HarvestDefinition
 {
     String layer;
+    /// пусто - все прототипы слоя
+    String prototype;
     String name;
     uint hits = 1;
     /// прототип того же слоя, который встает на место добытого объекта; пусто - объект исчезает
     String replacement;
+    /// через сколько секунд сервер возвращает добытый объект; 0 - не возвращает
+    float regrowth = 0.0f;
     float trunkRadius = 0.5f;
     float trunkHeight = 3.0f;
     Vector<HarvestDrop> drops;
@@ -47,8 +52,12 @@ namespace Harvest
             definition.name = entry.Has("name") ? String(entry.Get("name").GetString()) : definition.layer;
             const int64 hits = entry.Has("hits") ? entry.Get("hits").GetInt() : 1;
             definition.hits = hits < 1 ? 1 : uint(hits);
+            if (entry.Has("prototype"))
+                definition.prototype = String(entry.Get("prototype").GetString());
             if (entry.Has("replacement"))
                 definition.replacement = String(entry.Get("replacement").GetString());
+            if (entry.Has("regrowth"))
+                definition.regrowth = Math::Max(float(entry.Get("regrowth").GetNumber()), 0.0f);
             if (entry.Has("trunkRadius"))
                 definition.trunkRadius = float(entry.Get("trunkRadius").GetNumber());
             if (entry.Has("trunkHeight"))
@@ -74,17 +83,24 @@ namespace Harvest
         }
     }
 
-    /// -1 - объекты слоя не добываются
-    int Find(const String&in layer)
+    /// -1 - объекты прототипа не добываются
+    int Find(const String&in layer, const String&in prototype)
     {
         if (!isLoaded)
             Load();
 
+        int found = -1;
         for (uint i = 0; i < definitions.size(); ++i) {
-            if (definitions[i].layer == layer)
+            if (!(definitions[i].layer == layer))
+                continue;
+
+            if (definitions[i].prototype == prototype)
                 return int(i);
+
+            if (definitions[i].prototype.empty() && found < 0)
+                found = int(i);
         }
 
-        return -1;
+        return found;
     }
 }

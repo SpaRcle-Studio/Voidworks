@@ -10,6 +10,7 @@
 /// Команды запуска - аргументы командной строки "+команда параметры" (например "+connect 127.0.0.1"),
 /// выполняются по порядку начиная с первого кадра, когда все скрипты уже зарегистрировали свои команды.
 /// "+wait <секунды>" откладывает следующие команды запуска. Их вывод пишется и в лог движка.
+/// Те же команды выполняет внешний клиент движка (console.execute): консоль отвечает на его запросы каждый кадр.
 
 interface IConsoleCommandHandler
 {
@@ -151,6 +152,8 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
         if (!m_isLaunchExecuted)
             ExecuteLaunchCommands(dt);
 
+        ExecuteAutomationRequests();
+
         Input@ keys = Input::Instance();
         UIInputField@ field = input.get();
 
@@ -215,6 +218,20 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
         }
 
         m_isLaunchExecuted = m_launchIndex >= count;
+    }
+
+    /// Запросы console.execute внешнего клиента (Automation движка, --automation-port)
+    private void ExecuteAutomationRequests()
+    {
+        Automation@ automation = Automation::Instance();
+        if (automation is null || !automation.IsEnabled())
+            return;
+
+        uint64 request = automation.TakeConsoleRequest();
+        while (request != 0) {
+            automation.RespondConsole(request, ExecuteLine(automation.GetConsoleRequest(request)));
+            request = automation.TakeConsoleRequest();
+        }
     }
 
     private String ExecuteLine(const String&in line)

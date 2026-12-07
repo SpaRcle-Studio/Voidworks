@@ -89,6 +89,42 @@ class ItemGiveCommand : NetworkMessage
     uint count = 0;
 }
 
+/// Съесть один предмет из ячейки slot; при успехе ответ - ItemConsumed и снимок инвентаря
+class ItemUseRequest : NetworkMessage
+{
+    uint slot = 0;
+}
+
+/// Сервер -> игрок: предмет съеден, потребности меняет сам игрок (PlayerVitals)
+class ItemConsumed : NetworkMessage
+{
+    String item;
+}
+
+/// Выбросить весь инвентарь (смерть): непустые ячейки по порядку ложатся в точки positions по кругу,
+/// положения - как у WorldItem
+class InventoryDropAllRequest : NetworkMessage
+{
+    String body;
+    Vector<FVector3> positions;
+    Vector<FVector3> ups;
+}
+
+/// Изготовить предмет по рецепту recipe (Recipes.as)
+class CraftRequest : NetworkMessage
+{
+    String recipe;
+}
+
+/// ------------------------------------------ сон ------------------------------------------
+
+/// Игрок спит: повторяется, пока он спит (SleepServer считает спящими только недавно приславших),
+/// при пробуждении - один раз с isSleeping false
+class SleepState : NetworkMessage
+{
+    bool isSleeping = false;
+}
+
 /// Игрок подписывается на предметы тела body (его опорного) вместо прежнего тела и просит их все
 class WorldItemsRequest : NetworkMessage
 {

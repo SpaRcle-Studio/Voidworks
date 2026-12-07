@@ -1,5 +1,5 @@
 /// Инвентарь на экране: панель быстрого доступа (всегда в игре), рюкзак (открыт - PlayerInventory::IsOpen),
-/// прицел и подсказка под ним. Ячейки - экземпляры slotPrefab, создаются при первом показе детьми hotbar и backpack.
+/// прицел и подсказка под ним (подбор, добыча, иначе использование выбранного предмета). Ячейки - экземпляры slotPrefab, создаются при первом показе детьми hotbar и backpack.
 /// В открытом рюкзаке: ЛКМ - взять стопку и положить в другую ячейку (на чужой предмет - обмен), ПКМ со взятой
 /// стопкой - положить один предмет, Q - выбросить один предмет из ячейки под курсором (Ctrl+Q - стопку).
 
@@ -44,16 +44,18 @@ class InventoryHud : ScriptBehaviour
 
         m_isHotbarShown = SetShown(hotbar.get(), isShown, m_isHotbarShown);
         m_isBackpackShown = SetShown(backpack.get(), isOpen, m_isBackpackShown);
-        m_isCrosshairShown = SetShown(crosshair.get(), isShown && !isOpen, m_isCrosshairShown);
+        m_isCrosshairShown = SetShown(crosshair.get(), isShown && !isOpen && !Vitals::IsIncapacitated(), m_isCrosshairShown);
 
         if (!isOpen)
             m_picked = -1;
 
         String prompt;
-        if (isShown && !isOpen) {
+        if (isShown && !isOpen && !Vitals::IsIncapacitated()) {
             prompt = inventory.GetPrompt();
             if (prompt.empty())
                 prompt = TerrainObjectsNetwork::GetPrompt();
+            if (prompt.empty())
+                prompt = inventory.GetUsePrompt();
         }
         SetPrompt(prompt);
 

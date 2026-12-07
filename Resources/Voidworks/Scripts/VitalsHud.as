@@ -1,11 +1,13 @@
 /// Шкалы потребностей своего персонажа (PlayerVitals.as) в левом нижнем углу.
-/// Разметка - дочерний объект Panel с подложкой Backdrop; строки Health, Hunger, Thirst, Rest (порядок Vitals) -
-/// экземпляры rowPrefab, создаются при первом показе детьми Panel. В строке - Icon, Label, Value и Track с дочерними
-/// Trail и Fill; ширина Fill и Trail задается правым якорем (доля шкалы).
+/// Разметка - дочерний объект Panel с подложкой Backdrop и строкой состояния Status (PlayerVitals::GetStatus);
+/// строки Health, Hunger, Thirst, Rest, Warmth (порядок Vitals) - экземпляры rowPrefab, создаются при первом показе
+/// детьми Panel. В строке - Icon, Label, Value и Track с дочерними Trail и Fill; ширина Fill и Trail задается правым
+/// якорем (доля шкалы).
 /// Резкая потеря оставляет на месте прежнего значения светлый след, который догоняет шкалу через trailDelay;
 /// резкое пополнение сразу показывает следом новое значение, и шкала плавно дорастает до него.
 /// Панель видна, пока какая-то потребность ниже showBelow, открыт инвентарь или недавно было резкое изменение,
-/// иначе плавно гаснет. Ниже criticalLevel шкала и значок пульсируют, тем чаще, чем меньше значение.
+/// иначе плавно гаснет; непустое состояние тоже показывает панель. Ниже criticalLevel шкала и значок пульсируют,
+/// тем чаще, чем меньше значение.
 
 class VitalsHudRow
 {
@@ -39,6 +41,8 @@ class VitalsHud : ScriptBehaviour
     /// цвет строки - материал <имя строки>.mat отсюда, им красятся Icon и Fill
     String materialsFolder = "Voidworks/Materials/UI/Vitals/";
     float rowSpacing = 28.0f;
+    /// сдвиг столбца строк от центра Panel вниз: сверху место под Status
+    float rowsOffset = -12.0f;
 
     float showBelow = 0.75f;
     float showAfterChange = 4.0f;
@@ -56,7 +60,10 @@ class VitalsHud : ScriptBehaviour
 
     private GameObject@ m_panel;
     private Sprite@ m_backdrop;
+    private TextMesh@ m_status;
     private Vector<VitalsHudRow@> m_rows;
+    private String m_shownStatus = "-";
+    private float m_shownStatusOpacity = -1.0f;
 
     private float m_opacity = 0.0f;
     private float m_shownOpacity = -1.0f;
@@ -98,11 +105,25 @@ class VitalsHud : ScriptBehaviour
         if (m_showTimer > 0.0f)
             isWanted = true;
 
+        const String status = vitals.GetStatus();
+        if (!status.empty())
+            isWanted = true;
+
         const float step = fadeSpeed * dt;
         m_opacity = isWanted ? Math::Min(m_opacity + step, 1.0f) : Math::Max(m_opacity - step, 0.0f);
 
         SetPanelShown(isWanted || m_opacity > 0.0f);
+        SetStatus(status);
         ApplyOpacity();
+    }
+
+    private void SetStatus(const String&in text)
+    {
+        if (text == m_shownStatus || m_status is null)
+            return;
+
+        m_shownStatus = text;
+        m_status.text = text;
     }
 
     /// ------------------------------------------ строки ------------------------------------------
@@ -173,6 +194,8 @@ class VitalsHud : ScriptBehaviour
                 m_backdrop.SetSubtreeOpacity(m_opacity);
         }
 
+        m_shownStatusOpacity = SetOpacity(m_status, m_opacity, m_shownStatusOpacity);
+
         for (uint i = 0; i < m_rows.size(); ++i) {
             VitalsHudRow@ row = m_rows[i];
             const bool isCritical = row.target < criticalLevel;
@@ -237,9 +260,16 @@ class VitalsHud : ScriptBehaviour
         if (backdrop !is null)
             backdrop.GetComponent(@m_backdrop);
 
+        @m_status = null;
+        m_shownStatus = "-";
+        m_shownStatusOpacity = -1.0f;
+        GameObject@ status = m_panel.GetOrCreateChild("Status");
+        if (status !is null)
+            status.GetComponent(@m_status);
+
         m_rows.clear();
         for (uint i = 0; i < Vitals::COUNT; ++i) {
-            const FVector2 position = FVector2(0.0f, rowSpacing * (float(Vitals::COUNT - 1) * 0.5f - float(i)));
+            const FVector2 position = FVector2(0.0f, rowsOffset + rowSpacing * (float(Vitals::COUNT - 1) * 0.5f - float(i)));
             VitalsHudRow@ row = CreateRow(GetRowObject(GetRowName(i), position), i);
             if (row is null) {
                 m_rows.clear();
@@ -256,7 +286,8 @@ class VitalsHud : ScriptBehaviour
         if (vital == Vitals::HEALTH) return "Health";
         if (vital == Vitals::HUNGER) return "Hunger";
         if (vital == Vitals::THIRST) return "Thirst";
-        return "Rest";
+        if (vital == Vitals::REST) return "Rest";
+        return "Warmth";
     }
 
     private String GetCaption(uint vital)
@@ -264,7 +295,8 @@ class VitalsHud : ScriptBehaviour
         if (vital == Vitals::HEALTH) return "HEALTH";
         if (vital == Vitals::HUNGER) return "FOOD";
         if (vital == Vitals::THIRST) return "WATER";
-        return "REST";
+        if (vital == Vitals::REST) return "REST";
+        return "WARMTH";
     }
 
     /// Строка, созданная прежним экземпляром скрипта, находится по имени; иначе создается из префаба
@@ -274,22 +306,24 @@ class VitalsHud : ScriptBehaviour
         if (object !is null) {
             GameObject@ track = object.GetOrCreateChild("Track");
             Sprite@ sprite;
-            if (track !is null && track.GetComponent(@sprite))
-                return object;
-
-            /// GetOrCreateChild создал пустые объекты
-            object.Destroy();
+            if (!(track !is null && track.GetComponent(@sprite))) {
+                /// GetOrCreateChild создал пустые объекты
+                object.Destroy();
+                @object = null;
+            }
         }
 
-        @object = cast<GameObject>(gameObject.GetScene().InstanceFromFile(Path(rowPrefab)));
-        if (object is null)
-            return null;
+        if (object is null) {
+            @object = cast<GameObject>(gameObject.GetScene().InstanceFromFile(Path(rowPrefab)));
+            if (object is null)
+                return null;
 
-        object.SetName(name);
-        object.SetLayer("UI");
-        if (!object.MoveToTree(m_panel)) {
-            object.Destroy();
-            return null;
+            object.SetName(name);
+            object.SetLayer("UI");
+            if (!object.MoveToTree(m_panel)) {
+                object.Destroy();
+                return null;
+            }
         }
 
         TransformRect@ rect = cast<TransformRect>(object.GetTransform());

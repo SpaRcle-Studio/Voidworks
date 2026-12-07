@@ -2,7 +2,8 @@
 /// Инвентарь и предметы мира главные на сервере (ItemsServer.as): перекладывание игрок применяет сразу и отправляет
 /// командой, подбор и выброс - только запросом, результат приходит снимком инвентаря и изменениями предметов мира.
 /// Управление: 1-9 - ячейка панели, E - подобрать, Q - выбросить один предмет (Ctrl+Q - стопку),
-/// Tab - рюкзак (курсор свободен; перекладывание мышью - InventoryHud.as).
+/// R - использовать выбранный предмет (съесть или поставить в мир), Tab - рюкзак (курсор свободен; перекладывание
+/// мышью - InventoryHud.as, изготовление - CraftingHud.as). Пока игрок спит или мертв (PlayerVitals), действий нет.
 /// Консоль: give <предмет> [число].
 
 namespace PlayerItems
@@ -63,6 +64,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         @PlayerItems::local = this;
 
         ConsoleCommands::Register("give", "give <item> [count]", "put items into the inventory", this);
+        ConsoleCommands::Register("craft", "craft <recipe>", "craft an item from the inventory", this);
     }
 
     void OnDestroy()
@@ -138,6 +140,152 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             Session::client.Send(data);
     }
 
+    /// Подсказка использования выбранного предмета, пусто - его нельзя использовать
+    String GetUsePrompt() const
+    {
+        if (m_isOpen || !m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty())
+            return "";
+
+        const String item = m_inventory.slots[m_selected].item;
+        ItemDefinition@ definition = Items::Get(item);
+        if (definition is null)
+            return "";
+
+        if (definition.IsEdible())
+            return "[R] Eat " + definition.name;
+        if (definition.isPlaceable)
+            return "[R] Place " + definition.name;
+        return "";
+    }
+
+    /// Съедобный предмет съедается (результат приходит от сервера), ставящийся - выбрасывается под прицел
+    void Use(uint slot)
+    {
+        if (!m_inventory.IsValidSlot(slot) || m_inventory.slots[slot].IsEmpty())
+            return;
+
+        ItemDefinition@ definition = Items::Get(m_inventory.slots[slot].item);
+        if (definition is null)
+            return;
+
+        if (definition.isPlaceable) {
+            Drop(slot, 1);
+            return;
+        }
+
+        if (!definition.IsEdible())
+            return;
+
+        ItemUseRequest request;
+        request.slot = slot;
+
+        SerializedValue data;
+        if (data.Store(request))
+            Session::client.Send(data);
+    }
+
+    bool CanCraft(const Recipe@ recipe) const
+    {
+        return recipe !is null && recipe.CanCraft(m_inventory);
+    }
+
+    void RequestCraft(const String&in recipe)
+    {
+        CraftRequest request;
+        request.recipe = recipe;
+
+        SerializedValue data;
+        if (data.Store(request))
+            Session::client.Send(data);
+    }
+
+    /// Весь инвентарь ложится на землю вокруг игрока (смерть). Точки - по спирали, каждая опущена лучом на поверхность
+    void DropAll()
+    {
+        if (!m_isSubscribed)
+            return;
+
+        uint stacks = 0;
+        for (uint i = 0; i < m_inventory.slots.size(); ++i) {
+            if (!m_inventory.slots[i].IsEmpty())
+                ++stacks;
+        }
+        if (stacks == 0)
+            return;
+
+        Transform@ transform = gameObject.GetTransform();
+        const FVector3 center = transform.GetGlobalTranslation();
+        const FVector3 up = transform.TransformDirection(FVector3(0.0f, 1.0f, 0.0f));
+        const FVector3 right = transform.TransformDirection(FVector3(1.0f, 0.0f, 0.0f));
+        const FVector3 forward = transform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+        const FVector3 bodyOrigin = GetBodyOrigin();
+
+        InventoryDropAllRequest request;
+        request.body = m_body;
+
+        for (uint i = 0; i < stacks; ++i) {
+            /// золотой угол: соседние стопки не ложатся друг на друга
+            const float angle = float(i) * 2.3999632f;
+            const float radius = 0.6f + 0.35f * Math::Sqrt(float(i));
+            const FVector3 point = center + (right * Math::Cos(angle) + forward * Math::Sin(angle)) * radius;
+
+            FVector3 position;
+            FVector3 normal;
+            if (!CastSurface(point + up * 1.5f, -up, dropDepth + 1.5f, position, normal))
+                continue;
+
+            request.positions.pushBack(position - bodyOrigin);
+            request.ups.pushBack(normal);
+        }
+
+        if (request.positions.size() == 0) {
+            request.positions.pushBack(center - bodyOrigin);
+            request.ups.pushBack(up);
+        }
+
+        SerializedValue data;
+        if (data.Store(request))
+            Session::client.Send(data);
+    }
+
+    /// Сколько градусов добавляют греющие предметы мира (Items.json: heat, heatRadius) в точке
+    float GetHeatAt(const FVector3&in position)
+    {
+        const FVector3 bodyOrigin = GetBodyOrigin();
+        float heat = 0.0f;
+
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
+            if (definition is null || definition.heat <= 0.0f || definition.heatRadius <= 0.0f)
+                continue;
+
+            const float distance = (bodyOrigin + m_worldItems[i].position - position).Length();
+            const float closeness = 1.0f - distance / definition.heatRadius;
+            if (closeness > 0.0f)
+                heat += definition.heat * closeness * closeness * (3.0f - 2.0f * closeness);
+        }
+
+        return heat;
+    }
+
+    /// Во сколько раз быстрее восстанавливается бодрость во сне в точке (Items.json: restBonus, restRadius)
+    float GetRestBonusAt(const FVector3&in position)
+    {
+        const FVector3 bodyOrigin = GetBodyOrigin();
+        float bonus = 1.0f;
+
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
+            if (definition is null || definition.restBonus <= bonus)
+                continue;
+
+            if ((bodyOrigin + m_worldItems[i].position - position).Length() <= definition.restRadius)
+                bonus = definition.restBonus;
+        }
+
+        return bonus;
+    }
+
     /// count 0 - вся стопка
     void Drop(uint slot, uint count)
     {
@@ -174,7 +322,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         UpdateContainer();
 
         Input@ input = Input::Instance();
-        if (input.IsKeyboardCaptured()) {
+        if (input.IsKeyboardCaptured() || Vitals::IsIncapacitated()) {
+            m_isOpen = m_isOpen && !Vitals::IsIncapacitated();
             m_target = -1;
             return;
         }
@@ -200,6 +349,9 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         if (input.GetKeyDown(KeyCode::Q))
             Drop(m_selected, input.GetKey(KeyCode::LCtrl) ? 0 : 1);
+
+        if (input.GetKeyDown(KeyCode::R))
+            Use(m_selected);
     }
 
     /// Вне игры инвентаря нет: при входе он запрашивается заново
@@ -519,6 +671,31 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         Transform@ transform = object.GetTransform();
         transform.SetTranslation(item.position);
         transform.SetQuaternion(GetSurfaceRotation(item.up, item.yaw));
+
+        SpawnEffect(object, item.item);
+    }
+
+    /// Эффект - дочерний объект вида предмета и удаляется вместе с ним
+    private void SpawnEffect(GameObject@ visual, const String&in item)
+    {
+        ItemDefinition@ definition = Items::Get(item);
+        if (definition is null || definition.effect.empty())
+            return;
+
+        GameObject@ effect = cast<GameObject>(gameObject.GetScene().InstanceFromFile(Path(definition.effect)));
+        if (effect is null)
+            return;
+
+        /// слой корня экземпляра не берется из префаба, а прозрачные частицы видны только на этом слое
+        effect.SetLayer("Particles");
+        if (!effect.MoveToTree(visual)) {
+            effect.Destroy();
+            return;
+        }
+
+        Transform@ transform = effect.GetTransform();
+        transform.SetTranslation(FVector3::Zero());
+        transform.SetQuaternion(Quaternion::Identity());
     }
 
     private void DestroyVisual(uint id)
@@ -550,6 +727,11 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
     bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)
     {
+        if (command == "craft") {
+            output = ExecuteCraft(arguments.ToLower());
+            return true;
+        }
+
         if (!(command == "give"))
             return false;
 
@@ -591,5 +773,25 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         output = "given " + count + " " + Items::GetName(item);
         return true;
+    }
+
+    private String ExecuteCraft(const String&in id)
+    {
+        Recipe@ recipe = Recipes::Find(id);
+        if (recipe is null) {
+            String ids;
+            for (uint i = 0; i < Recipes::GetCount(); ++i)
+                ids += (i > 0 ? ", " : "") + Recipes::Get(i).id;
+            return "usage: craft <recipe>; recipes: " + ids;
+        }
+
+        if (!Session::IsInGame())
+            return "not in a game";
+
+        if (!recipe.CanCraft(m_inventory))
+            return "not enough items: " + recipe.DescribeIngredients();
+
+        RequestCraft(recipe.id);
+        return "crafting " + Items::GetName(recipe.result);
     }
 }

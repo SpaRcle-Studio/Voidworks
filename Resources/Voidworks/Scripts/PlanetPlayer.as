@@ -6,6 +6,7 @@
 /// Появление в игре: все игроки - в одной точке тела spawnBody. Коллизия террейна строится не сразу и только рядом
 /// с игроком, поэтому он висит в точке без гравитации, пока луч вниз не найдет землю, и только тогда ставится на нее.
 /// Стоящий на земле игрок - флаг Automation "player.spawned" (его ждут внешние тесты).
+/// Пока игрок спит или мертв (PlayerVitals), управления и обзора нет; после смерти PlayerVitals вызывает Respawn.
 /// Чит: Ctrl+1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
 /// Ctrl+0 - к Солнцу, в трёх радиусах от центра. Без Ctrl цифры выбирают ячейку инвентаря (PlayerInventory).
 /// Чит: колесо мыши - скорость игрового времени (GameClock), шаг timeScaleStep за щелчок.
@@ -43,6 +44,9 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     float spawnScanStep = 60.0f;
     float spawnScanRange = 2000.0f;
     float spawnScanDwell = 1.0f;
+    /// Столько секунд ждет первая точка: после дальнего переноса (возрождение с другой планеты) террейн у точки
+    /// строится с нуля, и сдвиг точки раньше, чем появится коллизия, сбивает ее построение
+    float spawnSettleTime = 15.0f;
 
     float timeScaleStep = 2.0f;
     float minTimeScale = 0.0625f;
@@ -64,6 +68,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isSpawning = false;
     private int m_spawnScanIndex = 0;
     private float m_spawnScanTime = 0.0f;
+    /// высота земли над радиусом тела, найденная прошлым появлением: следующее ищет с нее
+    private float m_spawnGroundAltitude = 0.0f;
 
     /// ------------------------------------------ векторная математика ------------------------------------------
 
@@ -253,6 +259,16 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
     /// ------------------------------------------ появление ------------------------------------------
 
+    /// Заново в точке появления, как при входе в игру (после смерти)
+    void Respawn()
+    {
+        if (!m_isInGame)
+            return;
+
+        Automation::Instance().ClearFlag("player.spawned");
+        BeginSpawn();
+    }
+
     /// Без небесных тел (тестовая сцена) игрок появляется там, где стоит в сцене
     private void BeginSpawn()
     {
@@ -268,6 +284,16 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         /// пока земли нет, игрок без коллизий и гравитации
         m_isFlying = true;
         ApplyFlyMode();
+
+        /// CelestialSystem выбирает опорное тело по наблюдателю: игрок, оставшийся до следующего кадра у прежнего
+        /// тела, вернул бы его опорным
+        UpdateSpawn(0.0f);
+    }
+
+    private bool IsReferenceBody(const String&in name)
+    {
+        CelestialBody@ body = m_system.referenceBody.get();
+        return body !is null && body.GetGameObject().GetName() == name;
     }
 
     /// 0, +step, -step, +2*step, -2*step...
@@ -280,12 +306,17 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
     private void UpdateSpawn(float dt)
     {
+        if (!IsReferenceBody(spawnBody) && !m_system.SwitchReferenceByName(spawnBody))
+            return;
+
         const FVector3 up = Norm(spawnDirection, FVector3(0.0f, 1.0f, 0.0f));
         const float radius = float(m_system.GetReferenceRadius());
-        const FVector3 point = m_system.GetReferenceCenter() + up * (radius + spawnAltitude + GetSpawnScanOffset(m_spawnScanIndex));
+        const FVector3 center = m_system.GetReferenceCenter();
+        const FVector3 point = center + up * (radius + spawnAltitude + m_spawnGroundAltitude + GetSpawnScanOffset(m_spawnScanIndex));
 
         FVector3 ground;
         if (FindGround(point + up * spawnScanStep, -up, spawnScanStep * 2.0f, ground)) {
+            m_spawnGroundAltitude = (ground - center).Length() - radius - spawnAltitude;
             PlaceAt(ground + up * spawnLift, up);
             m_isSpawning = false;
             m_isInitialized = true;
@@ -299,7 +330,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         PlaceAt(point, up);
 
         m_spawnScanTime += dt;
-        if (m_spawnScanTime < spawnScanDwell)
+        if (m_spawnScanTime < (m_spawnScanIndex == 0 ? spawnSettleTime : spawnScanDwell))
             return;
 
         m_spawnScanTime = 0.0f;
@@ -476,14 +507,17 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             ReadBasisFromTransform();
 
         Input@ input = Input::Instance();
+        const bool isIncapacitated = Vitals::IsIncapacitated();
 
-        if (input.GetKeyDown(KeyCode::F)) {
-            m_isFlying = !m_isFlying;
-            ApplyFlyMode();
+        if (!isIncapacitated) {
+            if (input.GetKeyDown(KeyCode::F)) {
+                m_isFlying = !m_isFlying;
+                ApplyFlyMode();
+            }
+
+            HandleTeleport();
+            HandleTimeScale();
         }
-
-        HandleTeleport();
-        HandleTimeScale();
 
         /// Знак тангажа относительно "вверх" зависит от осей камеры - берётся из текущего поворота
         const FVector3 view = GetViewDirection();
@@ -494,9 +528,9 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         UpdateUp(transform.GetGlobalTranslation(), view, dt);
 
         /// ---- обзор: рыскание вокруг "вверх" игрока, тангаж - у камеры. Пока набирается текст (консоль) или открыт
-        /// инвентарь, обзор стоит
+        /// инвентарь, или игрок спит или мертв, обзор стоит
         FVector2 mouseDrag = input.GetMouseDrag();
-        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen()) {
+        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || isIncapacitated) {
             mouseDrag.x = 0.0f;
             mouseDrag.y = 0.0f;
         }
@@ -521,6 +555,9 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     {
         Input@ input = Input::Instance();
         FVector3 direction = FVector3::Zero();
+        if (Vitals::IsIncapacitated())
+            return direction;
+
         const FVector3 right = m_up.Cross(m_forward);
 
         FVector3 forward = m_forward;
@@ -580,7 +617,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         const bool grounded = m_verticalSpeed <= 0.0f && m_controller.IsGrounded();
         if (grounded) {
             m_verticalSpeed = 0.0f;
-            if (input.GetKeyDown(KeyCode::Space))
+            if (input.GetKeyDown(KeyCode::Space) && !Vitals::IsIncapacitated())
                 m_verticalSpeed = jumpSpeed;
         }
 

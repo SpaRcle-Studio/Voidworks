@@ -8,6 +8,25 @@ class ItemDefinition
     uint maxStack = 1;
     /// как предмет выглядит в мире; пусто - не виден, но подбирается
     String prefab;
+    /// эффект (частицы), создается вместе с видом предмета в мире
+    String effect;
+
+    /// съедобный: сколько сытости и воды (доли шкалы) дает один предмет
+    float food = 0.0f;
+    float water = 0.0f;
+    /// ставится в мир использованием (PlayerInventory::Use)
+    bool isPlaceable = false;
+    /// лежащий в мире предмет греет: градусы в центре, к heatRadius метрам спадают до нуля
+    float heat = 0.0f;
+    float heatRadius = 0.0f;
+    /// во сне рядом (в пределах restRadius метров) бодрость восстанавливается в restBonus раз быстрее
+    float restBonus = 1.0f;
+    float restRadius = 0.0f;
+
+    bool IsEdible() const
+    {
+        return food > 0.0f || water > 0.0f;
+    }
 }
 
 namespace Items
@@ -23,6 +42,13 @@ namespace Items
     uint Min(uint a, uint b)
     {
         return a < b ? a : b;
+    }
+
+    float GetFloat(JsonValueView@ entry, const String&in key, float fallback)
+    {
+        if (!entry.Has(key))
+            return fallback;
+        return float(entry.Get(key).GetNumber());
     }
 
     void Load()
@@ -48,6 +74,16 @@ namespace Items
             definition.maxStack = maxStack < 1 ? 1 : uint(maxStack);
             if (entry.Has("prefab"))
                 definition.prefab = String(entry.Get("prefab").GetString());
+            if (entry.Has("effect"))
+                definition.effect = String(entry.Get("effect").GetString());
+
+            definition.food = GetFloat(entry, "food", 0.0f);
+            definition.water = GetFloat(entry, "water", 0.0f);
+            definition.isPlaceable = entry.Has("placeable") && entry.Get("placeable").GetBool();
+            definition.heat = GetFloat(entry, "heat", 0.0f);
+            definition.heatRadius = GetFloat(entry, "heatRadius", 0.0f);
+            definition.restBonus = GetFloat(entry, "restBonus", 1.0f);
+            definition.restRadius = GetFloat(entry, "restRadius", 0.0f);
 
             if (!definition.id.empty())
                 definitions.pushBack(definition);
@@ -94,6 +130,15 @@ namespace Items
         if (index < 0)
             return "";
         return definitions[uint(index)].prefab;
+    }
+
+    /// null - нет такого предмета
+    ItemDefinition@ Get(const String&in id)
+    {
+        const int index = Find(id);
+        if (index < 0)
+            return null;
+        return definitions[uint(index)];
     }
 
     String GetIds()
@@ -174,6 +219,29 @@ class Inventory
         }
 
         return count;
+    }
+
+    uint Count(const String&in item) const
+    {
+        uint count = 0;
+        for (uint i = 0; i < slots.size(); ++i) {
+            if (slots[i].item == item)
+                count += slots[i].count;
+        }
+        return count;
+    }
+
+    /// Все или ничего: false - предметов меньше count
+    bool Remove(const String&in item, uint count)
+    {
+        if (Count(item) < count)
+            return false;
+
+        for (uint i = slots.size(); i > 0 && count > 0; --i) {
+            if (slots[i - 1].item == item)
+                count -= Take(i - 1, count);
+        }
+        return true;
     }
 
     /// count 0 - вся стопка. Возвращает, сколько взято

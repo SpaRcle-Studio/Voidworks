@@ -75,7 +75,7 @@ class TerrainDigger : ScriptBehaviour
             return;
 
         Input@ input = Input::Instance();
-        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || TerrainObjectsNetwork::IsHarvesting())
+        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || TerrainObjectsNetwork::IsHarvesting() || Vitals::IsIncapacitated())
             return;
 
         const bool isDigging = input.GetMouse(MouseCode::MouseLeft);

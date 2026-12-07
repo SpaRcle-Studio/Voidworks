@@ -20,6 +20,19 @@
 ///
 /// Консоль: weather [kind], season [name], time [hour], skip <hours>.
 
+/// Погода у наблюдателя для других скриптов (PlayerVitals): выставляет Weather при каждом пересчете.
+/// isValid false - погоды нет (тело не опорное, сцена без погоды или пересчета еще не было)
+namespace LocalWeather
+{
+    bool isValid = false;
+    /// градусы Цельсия
+    float temperature = 20.0f;
+    float precipitation = 0.0f;
+    /// м/с
+    float wind = 0.0f;
+    bool isSnow = false;
+}
+
 namespace WeatherKind
 {
     const int Clear = 0;
@@ -120,11 +133,11 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     /// запаздывание сезонов за солнцем, градусы года
     float seasonLag = 20.0f;
 
-    float equatorTemperature = 30.0f;
+    float equatorTemperature = 18.0f;
     /// градусов на градус широты
     float latitudeCooling = 0.6f;
     float seasonalAmplitude = 15.0f;
-    float diurnalAmplitude = 4.0f;
+    float diurnalAmplitude = 12.0f;
     /// градусов на метр высоты над радиусом тела
     float lapseRate = 0.0065f;
     /// ниже - осадки идут снегом
@@ -260,6 +273,9 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         ConsoleCommands::Register("season", "season [spring|summer|autumn|winter]", "local season, or skip time to the middle of the given season", this);
         ConsoleCommands::Register("time", "time [hour]", "game and local time, or skip time to the given local hour", this);
         ConsoleCommands::Register("skip", "skip <hours>", "skip local hours (1/24 of the planet day)", this);
+
+        /// LocalWeather сброшена перезагрузкой скриптов - пересчет в первом же кадре
+        m_hasUpdate = false;
     }
 
     void OnDestroy()
@@ -277,6 +293,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     {
         m_isActive = false;
         m_effects.Disable();
+        LocalWeather::isValid = false;
     }
 
     /// При перезагрузке скриптов поля-значения (и m_isInitialized) восстанавливаются, а хендлы - нет
@@ -425,6 +442,12 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         m_layerRadius = GetCloudLayerRadius();
         m_local = EvaluateWeather(direction, time);
         const float temperature = GetTemperature(direction, altitude, time, m_local);
+
+        LocalWeather::isValid = true;
+        LocalWeather::temperature = temperature;
+        LocalWeather::precipitation = m_local.precipitation;
+        LocalWeather::wind = m_local.wind;
+        LocalWeather::isSnow = temperature < snowTemperature;
 
         ApplyClouds(direction, time);
         ApplyFog(temperature);

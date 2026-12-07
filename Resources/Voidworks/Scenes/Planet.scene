@@ -2199,19 +2199,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:544.5
+									-f:855.5
 								-v:y
-									-f:305.5
+									-f:527.5
 							-o:size
 								-v:x
-									-f:1089
+									-f:1711
 								-v:y
-									-f:611
+									-f:1055
 							-o:offsetMax
 								-v:x
-									-f:1089
+									-f:1711
 								-v:y
-									-f:611
+									-f:1055
 							-o:anchors
 								-o:min
 								-o:max

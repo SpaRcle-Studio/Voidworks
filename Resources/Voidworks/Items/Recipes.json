@@ -1,0 +1,12 @@
+{
+    "recipes": [
+        {
+            "id": "campfire", "result": "campfire", "count": 1,
+            "ingredients": [ { "item": "stone", "count": 4 }, { "item": "stick", "count": 3 } ]
+        },
+        {
+            "id": "bedroll", "result": "bedroll", "count": 1,
+            "ingredients": [ { "item": "fiber", "count": 6 }, { "item": "stick", "count": 2 } ]
+        }
+    ]
+}

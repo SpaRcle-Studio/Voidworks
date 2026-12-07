@@ -73,7 +73,57 @@ class ItemsServer
             return true;
         }
 
+        ItemUseRequest@ use = cast<ItemUseRequest>(message);
+        if (use !is null) {
+            Use(session, player, use.slot);
+            return true;
+        }
+
+        InventoryDropAllRequest@ dropAll = cast<InventoryDropAllRequest>(message);
+        if (dropAll !is null) {
+            DropAll(session, player, dropAll);
+            return true;
+        }
+
+        CraftRequest@ craft = cast<CraftRequest>(message);
+        if (craft !is null) {
+            Craft(session, player, craft.recipe);
+            return true;
+        }
+
         return false;
+    }
+
+    private void Use(NetworkSession@ session, uint player, uint slot)
+    {
+        const uint index = GetInventory(player);
+        if (!m_inventories[index].IsValidSlot(slot))
+            return;
+
+        const String item = m_inventories[index].slots[slot].item;
+        ItemDefinition@ definition = Items::Get(item);
+        if (definition is null || !definition.IsEdible() || m_inventories[index].Take(slot, 1) == 0)
+            return;
+
+        SendInventory(session, player, index);
+
+        ItemConsumed consumed;
+        consumed.item = item;
+
+        SerializedValue data;
+        if (data.Store(consumed))
+            session.SendTo(player, data);
+    }
+
+    private void Craft(NetworkSession@ session, uint player, const String&in id)
+    {
+        Recipe@ recipe = Recipes::Find(id);
+        if (recipe is null)
+            return;
+
+        const uint index = GetInventory(player);
+        if (recipe.Craft(m_inventories[index]))
+            SendInventory(session, player, index);
     }
 
     /// ------------------------------------------ инвентари ------------------------------------------
@@ -130,6 +180,38 @@ class ItemsServer
 
         SendInventory(session, player, index);
         SendWorldItem(session, worldItem);
+    }
+
+    private void DropAll(NetworkSession@ session, uint player, InventoryDropAllRequest@ request)
+    {
+        if (request.positions.size() == 0 || request.ups.size() != request.positions.size())
+            return;
+
+        const uint index = GetInventory(player);
+        uint dropped = 0;
+
+        for (uint slot = 0; slot < m_inventories[index].slots.size(); ++slot) {
+            const String item = m_inventories[index].slots[slot].item;
+            const uint count = m_inventories[index].Take(slot, 0);
+            if (count == 0)
+                continue;
+
+            WorldItem worldItem;
+            worldItem.id = m_nextWorldItemId++;
+            worldItem.body = request.body;
+            worldItem.item = item;
+            worldItem.count = count;
+            worldItem.position = request.positions[dropped % request.positions.size()];
+            worldItem.up = request.ups[dropped % request.ups.size()];
+            worldItem.yaw = float((worldItem.id * 137) % 360);
+            m_worldItems.pushBack(worldItem);
+            ++dropped;
+
+            SendWorldItem(session, worldItem);
+        }
+
+        if (dropped > 0)
+            SendInventory(session, player, index);
     }
 
     /// Предметы добычи объекта слоя layer (Harvest.as): каждая выпадающая стопка - в свою точку по кругу

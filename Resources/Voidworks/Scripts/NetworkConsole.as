@@ -23,6 +23,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 
     private ItemsServer m_items;
     private TerrainObjectsServer m_terrainObjects;
+    private SleepServer m_sleep;
 
     void Awake()
     {
@@ -54,8 +55,12 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 
         if (Session::server !is null) {
             UpdateServer(Session::server);
-            if (Session::server.IsServer())
+            if (Session::server.IsServer()) {
                 m_terrainObjects.Update(Session::server, dt);
+                m_sleep.Update(Session::server, dt);
+            }
+            else
+                m_sleep.Clear();
         }
 
         if (Session::client !is null)
@@ -86,6 +91,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
                 continue;
 
             if (m_terrainObjects.Handle(session, session.GetMessageSender(), message, m_items))
+                continue;
+
+            if (m_sleep.Handle(session.GetMessageSender(), message))
                 continue;
 
             TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);
@@ -134,6 +142,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
                 continue;
 
             if (PlayerItems::Handle(message))
+                continue;
+
+            if (Vitals::Handle(message))
                 continue;
 
             if (TerrainObjectsNetwork::Handle(message))

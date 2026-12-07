@@ -5,6 +5,15 @@
         { "id": "stick", "name": "Stick", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab" },
         { "id": "log", "name": "Log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab" },
         { "id": "fiber", "name": "Plant fiber", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Fiber.prefab" },
-        { "id": "berries", "name": "Berries", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab" }
+        { "id": "berries", "name": "Berries", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab", "food": 0.08, "water": 0.08 },
+        {
+            "id": "campfire", "name": "Campfire", "maxStack": 1, "placeable": true,
+            "prefab": "Voidworks/Prefabs/Items/Campfire.prefab", "effect": "Voidworks/Prefabs/Effects/CampfireFire.prefab",
+            "heat": 22, "heatRadius": 5
+        },
+        {
+            "id": "bedroll", "name": "Bedroll", "maxStack": 1, "placeable": true,
+            "prefab": "Voidworks/Prefabs/Items/Bedroll.prefab", "restBonus": 2, "restRadius": 2.5
+        }
     ]
 }

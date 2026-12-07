@@ -14,6 +14,7 @@ import argparse
 import glob
 import math
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -204,6 +205,7 @@ def Main():
     parser.add_argument("--engine", default=DEFAULT_ENGINE_DIRECTORY, help="SREngine directory with the build")
     parser.add_argument("--exe", default="", help="engine executable instead of the newest one in the build")
     parser.add_argument("--no-tile", action="store_true", help="do not arrange windows")
+    parser.add_argument("--commands", default="", help="launch commands for every process after its own: \"+wait 40 +objects 30\"")
     arguments = parser.parse_args()
 
     executable = arguments.exe or FindExecutable(arguments.engine, arguments.build)
@@ -213,12 +215,14 @@ def Main():
 
     common = ["--run-scene", arguments.scene] if arguments.scene else []
 
+    extraCommands = shlex.split(arguments.commands)
+
     launches = []
     if not arguments.no_host:
         hostCommands = ["+host", str(arguments.port)] + (["+net_zones"] if arguments.zones else [])
-        launches.append((common + hostCommands, True))
+        launches.append((common + hostCommands + extraCommands, True))
 
-    clientArguments = common + (["--headless"] if arguments.headless_clients else []) + GetClientCommands(arguments)
+    clientArguments = common + (["--headless"] if arguments.headless_clients else []) + GetClientCommands(arguments) + extraCommands
     for _ in range(arguments.clients):
         launches.append((clientArguments, not arguments.headless_clients))
 

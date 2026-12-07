@@ -172,6 +172,8 @@ use numeric depth: false
 														-o:ptr
 															-v:name
 																-s:Broadleaf trees
+															-v:interactive
+																-b:true
 															-v:spacing
 																-f:10
 															-v:density
@@ -435,6 +437,43 @@ use numeric depth: false
 																							-b:false
 																			-v:scale
 																				-f:3
+																-k:i
+																	-o:d
+																		-v:type
+																			-s:TerrainScatterPrototype
+																		-o:ptr
+																			-v:name
+																				-s:Stump
+																			-v:weight
+																				-f:0
+																			-v:mesh
+																				-s:Voidworks/Models/Nature/TreeStump.glb
+																			-a:parts
+																				-k:i
+																					-o:d
+																						-v:material
+																							-s:Voidworks/Materials/Nature/Bark.mat
+																				-k:i
+																					-o:d
+																						-v:meshId
+																							-i:1
+																						-v:material
+																							-s:Voidworks/Materials/Nature/Moss.mat
+																			-a:lods
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:120
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:300
+																						-v:simplifyRatio
+																							-f:0.5
+																						-v:castShadows
+																							-b:false
+																			-v:scale
+																				-f:2.4
 												-k:i
 													-o:d
 														-v:type
@@ -442,6 +481,8 @@ use numeric depth: false
 														-o:ptr
 															-v:name
 																-s:Pines
+															-v:interactive
+																-b:true
 															-v:spacing
 																-f:10
 															-v:density
@@ -707,6 +748,41 @@ use numeric depth: false
 																							-b:false
 																			-v:scale
 																				-f:1.2
+																-k:i
+																	-o:d
+																		-v:type
+																			-s:TerrainScatterPrototype
+																		-o:ptr
+																			-v:name
+																				-s:Stump
+																			-v:weight
+																				-f:0
+																			-v:mesh
+																				-s:Voidworks/Models/Nature/TreeStump.glb
+																			-a:parts
+																				-k:i
+																					-o:d
+																						-v:material
+																							-s:Voidworks/Materials/Nature/Bark.mat
+																				-k:i
+																					-o:d
+																						-v:meshId
+																							-i:1
+																						-v:material
+																							-s:Voidworks/Materials/Nature/Moss.mat
+																			-a:lods
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:120
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:300
+																						-v:simplifyRatio
+																							-f:0.5
+																						-v:castShadows
+																							-b:false
 												-k:i
 													-o:d
 														-v:type
@@ -714,6 +790,8 @@ use numeric depth: false
 														-o:ptr
 															-v:name
 																-s:Dead trees
+															-v:interactive
+																-b:true
 															-v:spacing
 																-f:40
 															-v:density
@@ -825,6 +903,43 @@ use numeric depth: false
 																							-f:0.12
 																						-v:castShadows
 																							-b:false
+																-k:i
+																	-o:d
+																		-v:type
+																			-s:TerrainScatterPrototype
+																		-o:ptr
+																			-v:name
+																				-s:Stump
+																			-v:weight
+																				-f:0
+																			-v:mesh
+																				-s:Voidworks/Models/Nature/TreeStump.glb
+																			-a:parts
+																				-k:i
+																					-o:d
+																						-v:material
+																							-s:Voidworks/Materials/Nature/DeadBark.mat
+																				-k:i
+																					-o:d
+																						-v:meshId
+																							-i:1
+																						-v:material
+																							-s:Voidworks/Materials/Nature/Moss.mat
+																			-a:lods
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:120
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:300
+																						-v:simplifyRatio
+																							-f:0.5
+																						-v:castShadows
+																							-b:false
+																			-v:scale
+																				-f:0.9
 												-k:i
 													-o:d
 														-v:type
@@ -832,6 +947,8 @@ use numeric depth: false
 														-o:ptr
 															-v:name
 																-s:Bushes
+															-v:interactive
+																-b:true
 															-v:spacing
 																-f:4
 															-v:density
@@ -983,6 +1100,8 @@ use numeric depth: false
 														-o:ptr
 															-v:name
 																-s:Rocks
+															-v:interactive
+																-b:true
 															-v:spacing
 																-f:7
 															-v:density
@@ -1713,6 +1832,59 @@ use numeric depth: false
 						-k:i
 							-o:d
 								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
+										-i:7340032000000001102
+									-v:behaviourName
+										-s:TerrainObjects
+									-o:data
+										-o:solarSystem
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+											-v:entityId
+												-i:6686999761925215857
+										-o:camera
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+											-v:entityId
+												-i:3195570113849221453
+										-o:m_target
+											-v:type
+												-s:TerrainScatterInstance
+											-v:scriptType
+												-s:TerrainScatterInstance
+						-k:i
+							-o:d
+								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
+										-i:7340032000000001103
+									-v:behaviourName
+										-s:TerrainDigger
+									-o:data
+										-o:camera
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+											-v:entityId
+												-i:3195570113849221453
+										-o:solarSystem
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+											-v:entityId
+												-i:6686999761925215857
+						-k:i
+							-o:d
+								-v:type
 									-s:NetworkObject
 								-o:ptr
 									-v:entityId
@@ -2017,19 +2189,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:659
+									-f:544.5
 								-v:y
-									-f:421
+									-f:305.5
 							-o:size
 								-v:x
-									-f:1318
+									-f:1089
 								-v:y
-									-f:842
+									-f:611
 							-o:offsetMax
 								-v:x
-									-f:1318
+									-f:1089
 								-v:y
-									-f:842
+									-f:611
 							-o:anchors
 								-o:min
 								-o:max

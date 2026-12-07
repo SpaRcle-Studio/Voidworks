@@ -8,7 +8,8 @@
 /// вернувший true.
 ///
 /// Команды запуска - аргументы командной строки "+команда параметры" (например "+connect 127.0.0.1"),
-/// выполняются по порядку в первом кадре, когда все скрипты уже зарегистрировали свои команды.
+/// выполняются по порядку начиная с первого кадра, когда все скрипты уже зарегистрировали свои команды.
+/// "+wait <секунды>" откладывает следующие команды запуска. Их вывод пишется и в лог движка.
 
 interface IConsoleCommandHandler
 {
@@ -122,6 +123,9 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isWaitingForInput = false;
     /// Поле-значение переживает перезагрузку скриптов: команды запуска не повторяются
     private bool m_isLaunchExecuted = false;
+    /// следующая команда запуска и время до нее (wait)
+    private uint m_launchIndex = 0;
+    private float m_launchDelay = 0.0f;
 
     void Awake()
     {
@@ -144,10 +148,8 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
 
     void Update(float dt)
     {
-        if (!m_isLaunchExecuted) {
-            m_isLaunchExecuted = true;
-            ExecuteLaunchCommands();
-        }
+        if (!m_isLaunchExecuted)
+            ExecuteLaunchCommands(dt);
 
         Input@ keys = Input::Instance();
         UIInputField@ field = input.get();
@@ -184,7 +186,7 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
             BrowseHistory(-1);
     }
 
-    private void ExecuteLaunchCommands()
+    private void ExecuteLaunchCommands(float dt)
     {
         Application@ application = ApplicationManager::Instance().GetApplication();
         if (application is null)
@@ -194,18 +196,36 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
         if (engine is null)
             return;
 
+        m_launchDelay -= dt;
+
         const uint count = engine.GetLaunchCommandsCount();
-        for (uint i = 0; i < count; ++i)
-            ExecuteLine(engine.GetLaunchCommand(i));
+        while (m_launchIndex < count && m_launchDelay <= 0.0f) {
+            const String line = engine.GetLaunchCommand(m_launchIndex);
+            ++m_launchIndex;
+
+            Vector<String> words = line.SplitWords();
+            if (words.size() > 0 && words[0].ToLower() == "wait") {
+                m_launchDelay = words.size() > 1 ? Math::Max(words[1].ToFloat(0.0f), 0.0f) : 0.0f;
+                Debug::Instance().Log("DevConsole : launch command '" + line + "'");
+                continue;
+            }
+
+            const String result = ExecuteLine(line);
+            Debug::Instance().Log("DevConsole : launch command '" + line + "' -> " + result);
+        }
+
+        m_isLaunchExecuted = m_launchIndex >= count;
     }
 
-    private void ExecuteLine(const String&in line)
+    private String ExecuteLine(const String&in line)
     {
         Print("> " + line);
 
         const String result = ConsoleCommands::Execute(line);
         if (!result.empty())
             Print(result);
+
+        return result;
     }
 
     private void Open()

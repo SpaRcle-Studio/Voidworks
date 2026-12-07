@@ -49,7 +49,13 @@ class InventoryHud : ScriptBehaviour
         if (!isOpen)
             m_picked = -1;
 
-        SetPrompt(isShown && !isOpen ? inventory.GetPrompt() : "");
+        String prompt;
+        if (isShown && !isOpen) {
+            prompt = inventory.GetPrompt();
+            if (prompt.empty())
+                prompt = TerrainObjectsNetwork::GetPrompt();
+        }
+        SetPrompt(prompt);
 
         if (!isShown || !EnsureSlots())
             return;

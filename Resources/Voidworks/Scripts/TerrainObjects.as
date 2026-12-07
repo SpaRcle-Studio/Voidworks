@@ -1,0 +1,694 @@
+/// Объекты поверхности опорного тела (деревья, кусты, камни) - слои TerrainScatter с флагом interactive.
+/// Их находит TerrainScatter::FindInstances в координатах террейна. Пока область никто не менял, объекты у каждого
+/// игрока из своей генерации; измененные области общие: их наборы хранит сервер (TerrainObjectsServer.as),
+/// у игрока они заменяют генерацию через TerrainScatter::SetOverride.
+/// Свое изменение игрок применяет сразу и отправляет серверу вместе с объектами области, как видит их он;
+/// ответ сервера - набор области, который заменяет свой.
+/// Игрок подписан на области опорного тела: при входе в игру и смене тела он просит все измененные области.
+/// Вне игры изменения только свои и сбрасываются при входе и выходе.
+/// Добыча (Harvest.as), только в игре: ЛКМ по стволу под прицелом, удар раз в hitInterval, пока кнопка зажата;
+/// после hits ударов объект заменяется прототипом replacement (пнем), предметы выдает сервер.
+/// Консоль: objects [радиус [x y z]] - объекты вокруг игрока или точки террейна и контрольная сумма их id, не зависящая от порядка:
+/// у процессов, видящих один набор, она совпадает; objects_hide [радиус] - убрать ближайший объект;
+/// objects_harvest [радиус] - сразу добыть ближайший добываемый объект; objects_goto [радиус] - встать рядом с ним.
+
+namespace TerrainObjectsNetwork
+{
+    /// Сторона области, м: у всех игроков одна, иначе их области не совпадут
+    const float AREA_SIZE = 32.0f;
+
+    /// id объекта, встающего на место добытого: отличается от id добытого и у всех одинаков
+    const uint64 REPLACEMENT_ID_SALT = 0x9E3779B97F4A7C15;
+
+    /// Выставляет TerrainObjects каждый кадр: глобальные переменные сбрасываются при перезагрузке скриптов
+    TerrainObjects@ local;
+
+    bool Handle(NetworkMessage@ message)
+    {
+        return local !is null && local.Handle(message);
+    }
+
+    /// ЛКМ занята добычей: копание (TerrainDigger) ее не берет
+    bool IsHarvesting()
+    {
+        return local !is null && local.IsHarvesting();
+    }
+
+    String GetPrompt()
+    {
+        return local !is null ? local.GetPrompt() : "";
+    }
+}
+
+class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
+{
+    EntityRef<GameObject> solarSystem;
+    EntityRef<GameObject> camera;
+
+    /// дальность удара от камеры, м
+    float reach = 3.5f;
+    float hitInterval = 0.5f;
+
+    private CelestialSystem@ m_system;
+
+    private bool m_isInGame = false;
+    /// тело, на области которого подписан игрок; m_isSubscribed - запрос отправлен
+    private String m_body;
+    private bool m_isSubscribed = false;
+
+    /// объект под прицелом и его описание в Harvest::definitions
+    private bool m_hasTarget = false;
+    private TerrainScatterInstance m_target;
+    private int m_targetDefinition = -1;
+    private uint m_hits = 0;
+    private float m_hitTimer = 0.0f;
+    /// ЛКМ нажата по объекту и еще не отпущена: после добычи копание не начинается, пока кнопку не отпустят
+    private bool m_isHolding = false;
+
+    void Awake()
+    {
+        GameObject@ systemObject = solarSystem.get();
+        if (systemObject !is null)
+            systemObject.GetComponent(@m_system);
+
+        @TerrainObjectsNetwork::local = this;
+
+        ConsoleCommands::Register("objects", "objects [radius [x y z]]", "terrain objects around the player or a terrain point and the checksum of their ids", this);
+        ConsoleCommands::Register("objects_hide", "objects_hide [radius]", "remove the nearest terrain object", this);
+        ConsoleCommands::Register("objects_harvest", "objects_harvest [radius]", "harvest the nearest harvestable terrain object at once", this);
+        ConsoleCommands::Register("objects_goto", "objects_goto [radius]", "move to the nearest harvestable terrain object", this);
+    }
+
+    void OnDestroy()
+    {
+        ConsoleCommands::Unregister(this);
+
+        if (TerrainObjectsNetwork::local is this)
+            @TerrainObjectsNetwork::local = null;
+    }
+
+    void Update(float dt)
+    {
+        @TerrainObjectsNetwork::local = this;
+
+        UpdateInGame();
+        if (!m_isInGame) {
+            ClearTarget();
+            m_isHolding = false;
+            return;
+        }
+
+        UpdateSubscription();
+        UpdateHarvest(dt);
+    }
+
+    bool IsHarvesting() const
+    {
+        return m_hasTarget || m_isHolding;
+    }
+
+    String GetPrompt() const
+    {
+        if (!m_hasTarget || m_targetDefinition < 0)
+            return "";
+
+        const uint index = uint(m_targetDefinition);
+        if (m_hits == 0)
+            return "[LMB] " + Harvest::definitions[index].name;
+
+        return "[LMB] " + Harvest::definitions[index].name + " " + m_hits + "/" + Harvest::definitions[index].hits;
+    }
+
+    private void UpdateInGame()
+    {
+        const bool isInGame = Session::IsInGame();
+        if (isInGame == m_isInGame)
+            return;
+
+        m_isInGame = isInGame;
+        m_body = "";
+        m_isSubscribed = false;
+
+        Terrain@ terrain = GetTerrain();
+        if (terrain !is null && terrain.scatter !is null)
+            terrain.scatter.ClearOverrides();
+    }
+
+    private void UpdateSubscription()
+    {
+        const String body = GetBodyName();
+        if (body.empty() || (m_isSubscribed && body == m_body))
+            return;
+
+        TerrainObjectsRequest request;
+        request.body = body;
+
+        SerializedValue data;
+        if (!data.Store(request) || !Session::client.Send(data))
+            return;
+
+        m_body = body;
+        m_isSubscribed = true;
+    }
+
+    bool Handle(NetworkMessage@ message)
+    {
+        TerrainObjectsSnapshot@ snapshot = cast<TerrainObjectsSnapshot>(message);
+        if (snapshot !is null) {
+            /// набор тела, с которого игрок уже улетел, не нужен
+            Terrain@ terrain = snapshot.body == m_body ? GetTerrain() : null;
+            if (terrain !is null && terrain.scatter !is null) {
+                terrain.scatter.ClearOverrides();
+                for (uint i = 0; i < snapshot.areas.size(); ++i)
+                    ApplyArea(terrain, snapshot.areas[i]);
+            }
+            return true;
+        }
+
+        TerrainObjectsArea@ area = cast<TerrainObjectsArea>(message);
+        if (area !is null) {
+            Terrain@ terrain = area.body == m_body ? GetTerrain() : null;
+            if (terrain !is null && terrain.scatter !is null)
+                ApplyArea(terrain, area);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// ------------------------------------------ области ------------------------------------------
+
+    private void ApplyArea(Terrain@ terrain, const TerrainObjectsArea&in area)
+    {
+        const FVector3 areaMin = GetAreaMin(area.x, area.y, area.z);
+        terrain.scatter.SetOverride(areaMin, areaMin + GetAreaExtent(), area.instances);
+    }
+
+    private FVector3 GetAreaExtent()
+    {
+        const float size = TerrainObjectsNetwork::AREA_SIZE;
+        return FVector3(size, size, size);
+    }
+
+    private FVector3 GetAreaMin(int x, int y, int z)
+    {
+        const float size = TerrainObjectsNetwork::AREA_SIZE;
+        return FVector3(float(x) * size, float(y) * size, float(z) * size);
+    }
+
+    private int GetAreaIndex(float coordinate)
+    {
+        return int(Floor(coordinate / TerrainObjectsNetwork::AREA_SIZE));
+    }
+
+    private float Floor(float value)
+    {
+        const float truncated = float(int(value));
+        return truncated > value ? truncated - 1.0f : truncated;
+    }
+
+    /// Меняет область объекта target у себя сразу (target убирается, added ставятся); в игре - отправляет изменение
+    /// серверу. Объекты added должны лежать в той же области
+    private void ChangeArea(Terrain@ terrain, const TerrainScatterInstance&in target, const Vector<TerrainScatterInstance>&in added,
+        const String&in harvestLayer, const Vector<FVector3>&in dropPositions, const Vector<FVector3>&in dropUps)
+    {
+        const int x = GetAreaIndex(target.position.x);
+        const int y = GetAreaIndex(target.position.y);
+        const int z = GetAreaIndex(target.position.z);
+        const FVector3 areaMin = GetAreaMin(x, y, z);
+        const FVector3 areaMax = areaMin + GetAreaExtent();
+
+        Vector<TerrainScatterInstance> area;
+        terrain.scatter.FindInstances(area, areaMin, areaMax);
+
+        Vector<TerrainScatterInstance> changed;
+        for (uint i = 0; i < area.size(); ++i) {
+            if (area[i].id != target.id)
+                changed.pushBack(area[i]);
+        }
+
+        for (uint i = 0; i < added.size(); ++i)
+            changed.pushBack(added[i]);
+
+        terrain.scatter.SetOverride(areaMin, areaMax, changed);
+
+        if (!m_isInGame || !m_isSubscribed)
+            return;
+
+        TerrainObjectsChange change;
+        change.body = m_body;
+        change.x = x;
+        change.y = y;
+        change.z = z;
+        change.instances = area;
+        change.removed.pushBack(target.id);
+        change.added = added;
+        change.harvestLayer = harvestLayer;
+        change.dropPositions = dropPositions;
+        change.dropUps = dropUps;
+
+        SerializedValue data;
+        if (data.Store(change))
+            Session::client.Send(data);
+    }
+
+    /// ------------------------------------------ добыча ------------------------------------------
+
+    private void ClearTarget()
+    {
+        m_hasTarget = false;
+        m_targetDefinition = -1;
+        m_hits = 0;
+        m_hitTimer = 0.0f;
+    }
+
+    private void UpdateHarvest(float dt)
+    {
+        Input@ input = Input::Instance();
+        const bool isPressed = input.GetMouse(MouseCode::MouseLeft);
+        if (!isPressed)
+            m_isHolding = false;
+
+        Terrain@ terrain = GetTerrain();
+        if (!m_isSubscribed || terrain is null || terrain.scatter is null || input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen()) {
+            ClearTarget();
+            return;
+        }
+
+        TerrainScatterInstance target;
+        int definition = -1;
+        if (!FindTarget(terrain, target, definition)) {
+            ClearTarget();
+            return;
+        }
+
+        if (!m_hasTarget || m_target.id != target.id) {
+            m_hits = 0;
+            m_hitTimer = 0.0f;
+        }
+
+        m_hasTarget = true;
+        m_target = target;
+        m_targetDefinition = definition;
+
+        if (!isPressed) {
+            m_hitTimer = 0.0f;
+            return;
+        }
+
+        m_isHolding = true;
+
+        m_hitTimer -= dt;
+        if (m_hitTimer > 0.0f)
+            return;
+
+        m_hitTimer = hitInterval;
+        ++m_hits;
+
+        if (m_hits >= Harvest::definitions[uint(definition)].hits) {
+            HarvestObject(terrain, target, Harvest::definitions[uint(definition)]);
+            ClearTarget();
+        }
+    }
+
+    /// Ближайший по лучу взгляда ствол добываемого объекта; ствол - отрезок от основания вдоль оси Y объекта
+    private bool FindTarget(Terrain@ terrain, TerrainScatterInstance&out target, int&out definition)
+    {
+        GameObject@ cameraObject = camera.get();
+        if (cameraObject is null)
+            return false;
+
+        Transform@ cameraTransform = cameraObject.GetTransform();
+        const FVector3 worldOrigin = cameraTransform.GetGlobalTranslation();
+        const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+        const FVector3 origin = terrain.ToTerrainSpace(worldOrigin);
+
+        /// за склоном ствол не виден; ствол сам уходит в землю, поэтому запас за точкой попадания
+        float limit = reach;
+        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(worldOrigin, direction, reach, LayerMask());
+        if (hit !is null && hit.hasValue())
+            limit = Math::Min(limit, hit.get().distance + 1.0f);
+
+        const float searchSize = reach + 4.0f;
+        const FVector3 extent = FVector3(searchSize, searchSize, searchSize);
+
+        Vector<TerrainScatterInstance> nearby;
+        terrain.scatter.FindInstances(nearby, origin - extent, origin + extent);
+
+        bool isFound = false;
+        for (uint i = 0; i < nearby.size(); ++i) {
+            const int index = Harvest::Find(terrain.scatter.GetLayerName(nearby[i].layer));
+            if (index < 0)
+                continue;
+
+            const String prototype = terrain.scatter.GetPrototypeName(nearby[i].layer, nearby[i].prototype);
+            if (prototype == Harvest::definitions[uint(index)].replacement)
+                continue;
+
+            const float scale = nearby[i].axisY.Length();
+            if (scale <= 0.0f)
+                continue;
+
+            const FVector3 up = nearby[i].axisY * (1.0f / scale);
+            const float along = CastTrunk(origin, direction, limit, nearby[i].position, up,
+                Harvest::definitions[uint(index)].trunkHeight * scale, Harvest::definitions[uint(index)].trunkRadius * scale);
+            if (along < 0.0f)
+                continue;
+
+            limit = along;
+            target = nearby[i];
+            definition = index;
+            isFound = true;
+        }
+
+        return isFound;
+    }
+
+    /// Расстояние по лучу до ствола (отрезок base..base + up * height толщиной radius), -1 - мимо
+    private float CastTrunk(const FVector3&in origin, const FVector3&in direction, float length,
+        const FVector3&in base, const FVector3&in up, float height, float radius)
+    {
+        const FVector3 offset = origin - base;
+        const float b = direction.Dot(up);
+        const float c = direction.Dot(offset);
+        const float f = up.Dot(offset);
+        const float denominator = 1.0f - b * b;
+
+        float s = denominator > 0.0001f ? Math::Clamp((b * f - c) / denominator, 0.0f, length) : 0.0f;
+        const float t = Math::Clamp(b * s + f, 0.0f, height);
+        s = Math::Clamp(t * b - c, 0.0f, length);
+
+        const FVector3 closest = origin + direction * s - (base + up * t);
+        return closest.Length() <= radius ? s : -1.0f;
+    }
+
+    private void HarvestObject(Terrain@ terrain, const TerrainScatterInstance&in target, const HarvestDefinition&in definition)
+    {
+        Vector<TerrainScatterInstance> added;
+        const int replacement = FindPrototype(terrain.scatter, target.layer, definition.replacement);
+        if (replacement >= 0) {
+            TerrainScatterInstance instance = terrain.scatter.ChangePrototype(target, replacement);
+            instance.id = target.id ^ TerrainObjectsNetwork::REPLACEMENT_ID_SALT;
+            added.pushBack(instance);
+        }
+
+        Vector<FVector3> dropPositions;
+        Vector<FVector3> dropUps;
+        FindDropPoints(terrain, target, definition, dropPositions, dropUps);
+
+        ChangeArea(terrain, target, added, definition.layer, dropPositions, dropUps);
+    }
+
+    /// -1 - нет прототипа с таким именем
+    private int FindPrototype(TerrainScatter@ scatter, int layer, const String&in name)
+    {
+        if (name.empty())
+            return -1;
+
+        int index = 0;
+        String prototype = scatter.GetPrototypeName(layer, index);
+        while (!prototype.empty()) {
+            if (prototype == name)
+                return index;
+
+            ++index;
+            prototype = scatter.GetPrototypeName(layer, index);
+        }
+
+        return -1;
+    }
+
+    /// Точки на земле вокруг ствола со стороны игрока, относительно центра тела (как WorldItem)
+    private void FindDropPoints(Terrain@ terrain, const TerrainScatterInstance&in target, const HarvestDefinition&in definition,
+        Vector<FVector3>&out positions, Vector<FVector3>&out ups)
+    {
+        PlayerInventory@ inventory = PlayerItems::local;
+        if (m_system is null || inventory is null)
+            return;
+
+        const FVector3 terrainOrigin = FVector3::Zero() - terrain.ToTerrainSpace(FVector3::Zero());
+        const FVector3 base = terrainOrigin + target.position;
+        const float scale = target.axisY.Length();
+        const FVector3 up = target.axisY * (1.0f / scale);
+
+        FVector3 side = gameObject.GetTransform().GetGlobalTranslation() - base;
+        side = side - up * side.Dot(up);
+        if (side.Length() < 0.01f)
+            side = target.axisX;
+        side = side.Normalized();
+        const FVector3 across = up.Cross(side);
+
+        const float distance = definition.trunkRadius * scale + 0.8f;
+        const FVector3 bodyCenter = m_system.GetReferenceCenter();
+
+        for (int i = -1; i <= 1; ++i) {
+            const FVector3 point = base + (side + across * (float(i) * 0.6f)).Normalized() * distance;
+
+            FVector3 position;
+            FVector3 normal;
+            if (!inventory.CastSurface(point + up * 3.0f, -up, 6.0f, position, normal))
+                continue;
+
+            positions.pushBack(position - bodyCenter);
+            ups.pushBack(normal);
+        }
+    }
+
+    /// ------------------------------------------ тело ------------------------------------------
+
+    private String GetBodyName()
+    {
+        if (m_system is null)
+            return "";
+
+        CelestialBody@ body = m_system.referenceBody.get();
+        if (body is null)
+            return "";
+
+        return body.GetGameObject().GetName();
+    }
+
+    private Terrain@ GetTerrain()
+    {
+        if (m_system is null)
+            return null;
+
+        CelestialBody@ body = m_system.referenceBody.get();
+        if (body is null)
+            return null;
+
+        GameObject@ surface = body.surface.get();
+        if (surface is null)
+            return null;
+
+        Terrain@ terrain;
+        if (!surface.GetComponent(@terrain))
+            return null;
+
+        return terrain;
+    }
+
+    /// ------------------------------------------ команды ------------------------------------------
+
+    bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)
+    {
+        if (command == "objects") {
+            output = ExecuteObjects(arguments);
+            return true;
+        }
+
+        if (command == "objects_hide") {
+            output = ExecuteHide(arguments);
+            return true;
+        }
+
+        if (command == "objects_harvest") {
+            output = ExecuteHarvest(arguments);
+            return true;
+        }
+
+        if (command == "objects_goto") {
+            output = ExecuteGoto(arguments);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// -1 - не число
+    private float ParseRadius(const String&in arguments)
+    {
+        if (arguments.empty())
+            return 30.0f;
+
+        if (!arguments.IsNumber())
+            return -1.0f;
+
+        return Math::Max(arguments.ToFloat(30.0f), 1.0f);
+    }
+
+    /// Центр - игрок или точка x y z в координатах террейна: у разных игроков объекты сравниваются в одной области
+    private String ExecuteObjects(const String&in arguments)
+    {
+        const String usage = "usage: objects [radius [x y z]]";
+
+        Vector<String> words = arguments.SplitWords();
+        if (words.size() != 0 && words.size() != 1 && words.size() != 4)
+            return usage;
+
+        const float radius = ParseRadius(words.size() > 0 ? words[0] : "");
+        if (radius < 0.0f)
+            return usage;
+
+        Terrain@ terrain = GetTerrain();
+        if (terrain is null || terrain.scatter is null)
+            return "no terrain with objects under the player";
+
+        const FVector3 player = terrain.ToTerrainSpace(gameObject.GetTransform().GetGlobalTranslation());
+
+        FVector3 center = player;
+        if (words.size() == 4) {
+            if (!words[1].IsNumber() || !words[2].IsNumber() || !words[3].IsNumber())
+                return usage;
+            center = FVector3(words[1].ToFloat(0.0f), words[2].ToFloat(0.0f), words[3].ToFloat(0.0f));
+        }
+
+        const FVector3 extent = FVector3(radius, radius, radius);
+
+        Vector<TerrainScatterInstance> instances;
+        terrain.scatter.FindInstances(instances, center - extent, center + extent);
+
+        uint64 sum = 0;
+        uint64 mixed = 0;
+        for (uint i = 0; i < instances.size(); ++i) {
+            sum += instances[i].id;
+            mixed ^= instances[i].id;
+        }
+
+        return "objects within " + String::FromFloat(radius, 0) + " m: " + instances.size()
+            + ", checksum " + String::ToHex(sum, 16) + "-" + String::ToHex(mixed, 16)
+            + "; player at " + String::FromFloat(player.x, 1) + " " + String::FromFloat(player.y, 1) + " " + String::FromFloat(player.z, 1)
+            + "; world items " + (PlayerItems::local !is null ? PlayerItems::local.GetWorldItemsCount() : 0);
+    }
+
+    private String ExecuteHide(const String&in arguments)
+    {
+        const float radius = ParseRadius(arguments);
+        if (radius < 0.0f)
+            return "usage: objects_hide [radius]";
+
+        Terrain@ terrain = GetTerrain();
+        if (terrain is null || terrain.scatter is null)
+            return "no terrain with objects under the player";
+
+        const FVector3 player = terrain.ToTerrainSpace(gameObject.GetTransform().GetGlobalTranslation());
+        const FVector3 searchExtent = FVector3(radius, radius, radius);
+
+        Vector<TerrainScatterInstance> nearby;
+        terrain.scatter.FindInstances(nearby, player - searchExtent, player + searchExtent);
+        if (nearby.size() == 0)
+            return "no objects nearby";
+
+        uint nearest = 0;
+        for (uint i = 1; i < nearby.size(); ++i) {
+            if ((nearby[i].position - player).Length() < (nearby[nearest].position - player).Length())
+                nearest = i;
+        }
+
+        Vector<TerrainScatterInstance> added;
+        Vector<FVector3> noDrops;
+        ChangeArea(terrain, nearby[nearest], added, "", noDrops, noDrops);
+
+        const String layer = terrain.scatter.GetLayerName(nearby[nearest].layer);
+        return "removed '" + layer + "' " + String::ToHex(nearby[nearest].id, 16) + " at "
+            + String::FromFloat((nearby[nearest].position - player).Length(), 1) + " m";
+    }
+
+    /// Ближайший к игроку добываемый объект в кубе со стороной 2 * radius
+    private bool FindNearestHarvestable(Terrain@ terrain, float radius, TerrainScatterInstance&out target, int&out definition)
+    {
+        const FVector3 player = terrain.ToTerrainSpace(gameObject.GetTransform().GetGlobalTranslation());
+        const FVector3 searchExtent = FVector3(radius, radius, radius);
+
+        Vector<TerrainScatterInstance> nearby;
+        terrain.scatter.FindInstances(nearby, player - searchExtent, player + searchExtent);
+
+        int nearest = -1;
+        for (uint i = 0; i < nearby.size(); ++i) {
+            const int index = Harvest::Find(terrain.scatter.GetLayerName(nearby[i].layer));
+            if (index < 0)
+                continue;
+
+            const String prototype = terrain.scatter.GetPrototypeName(nearby[i].layer, nearby[i].prototype);
+            if (prototype == Harvest::definitions[uint(index)].replacement)
+                continue;
+
+            if (nearest < 0 || (nearby[i].position - player).Length() < (nearby[uint(nearest)].position - player).Length()) {
+                nearest = int(i);
+                definition = index;
+            }
+        }
+
+        if (nearest < 0)
+            return false;
+
+        target = nearby[uint(nearest)];
+        return true;
+    }
+
+    private String ExecuteHarvest(const String&in arguments)
+    {
+        const float radius = ParseRadius(arguments);
+        if (radius < 0.0f)
+            return "usage: objects_harvest [radius]";
+
+        if (!m_isInGame)
+            return "not in a game";
+
+        Terrain@ terrain = GetTerrain();
+        if (terrain is null || terrain.scatter is null)
+            return "no terrain with objects under the player";
+
+        TerrainScatterInstance target;
+        int definition = -1;
+        if (!FindNearestHarvestable(terrain, radius, target, definition))
+            return "nothing to harvest nearby";
+
+        HarvestObject(terrain, target, Harvest::definitions[uint(definition)]);
+
+        const FVector3 player = terrain.ToTerrainSpace(gameObject.GetTransform().GetGlobalTranslation());
+        return "harvested '" + Harvest::definitions[uint(definition)].layer + "' " + String::ToHex(target.id, 16) + " at "
+            + String::FromFloat((target.position - player).Length(), 1) + " m";
+    }
+
+    /// Игрок встает в нескольких метрах от ствола ближайшего добываемого объекта
+    private String ExecuteGoto(const String&in arguments)
+    {
+        const float radius = ParseRadius(arguments);
+        if (radius < 0.0f)
+            return "usage: objects_goto [radius]";
+
+        Terrain@ terrain = GetTerrain();
+        if (terrain is null || terrain.scatter is null)
+            return "no terrain with objects under the player";
+
+        TerrainScatterInstance target;
+        int definition = -1;
+        if (!FindNearestHarvestable(terrain, radius, target, definition))
+            return "nothing to harvest nearby";
+
+        const float scale = target.axisY.Length();
+        const FVector3 up = target.axisY * (1.0f / scale);
+        const FVector3 side = target.axisX.Normalized();
+        const FVector3 terrainOrigin = FVector3::Zero() - terrain.ToTerrainSpace(FVector3::Zero());
+        const float distance = Harvest::definitions[uint(definition)].trunkRadius * scale + 2.0f;
+
+        PlanetPlayer@ player;
+        if (!gameObject.GetComponent(@player))
+            return "no PlanetPlayer on the player";
+
+        player.PlaceInFlight(terrainOrigin + target.position + side * distance + up * 1.5f, up);
+
+        return "moved to '" + Harvest::definitions[uint(definition)].layer + "' " + String::ToHex(target.id, 16);
+    }
+}

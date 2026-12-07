@@ -22,6 +22,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
     private Vector<String> m_terrainBodies;
 
     private ItemsServer m_items;
+    private TerrainObjectsServer m_terrainObjects;
 
     void Awake()
     {
@@ -80,6 +81,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
             if (m_items.Handle(session, session.GetMessageSender(), message))
                 continue;
 
+            if (m_terrainObjects.Handle(session, session.GetMessageSender(), message, m_items))
+                continue;
+
             TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);
             if (terrainEdit !is null) {
                 m_terrainEdits.pushBack(terrainEdit);
@@ -107,6 +111,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
         if (!session.IsServer() && !m_items.IsEmpty())
             m_items.Clear();
 
+        if (!session.IsServer() && !m_terrainObjects.IsEmpty())
+            m_terrainObjects.Clear();
+
         const uint playersCount = session.IsServer() ? session.GetPeersCount() : 0;
         if (playersCount != m_lastPlayersCount) {
             m_lastPlayersCount = playersCount;
@@ -123,6 +130,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
                 continue;
 
             if (PlayerItems::Handle(message))
+                continue;
+
+            if (TerrainObjectsNetwork::Handle(message))
                 continue;
 
             TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);

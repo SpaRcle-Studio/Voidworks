@@ -20,3 +20,7 @@ https://www.patreon.com/quaternius
 -------------------------------------------------------
 Join the Discord Server:
 https://discord.gg/vJqnRUYRfT
+
+-------------------------------------------------------
+TreeStump.glb - "Tree Stump (Moss)" by Quaternius (Ultimate Nature pack, poly.pizza), CC0 1.0.
+Node transform baked into vertices, texture coordinates generated.

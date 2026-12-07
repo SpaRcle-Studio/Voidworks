@@ -132,6 +132,29 @@ class ItemsServer
         SendWorldItem(session, worldItem);
     }
 
+    /// Предметы добычи объекта слоя layer (Harvest.as): каждая выпадающая стопка - в свою точку по кругу
+    void SpawnHarvest(NetworkSession@ session, const String&in body, const String&in layer, const Vector<FVector3>&in positions, const Vector<FVector3>&in ups)
+    {
+        const int definition = Harvest::Find(layer);
+        if (definition < 0 || positions.size() == 0 || ups.size() != positions.size())
+            return;
+
+        const Vector<HarvestDrop> drops = Harvest::definitions[uint(definition)].drops;
+        for (uint i = 0; i < drops.size(); ++i) {
+            WorldItem worldItem;
+            worldItem.id = m_nextWorldItemId++;
+            worldItem.body = body;
+            worldItem.item = drops[i].item;
+            worldItem.count = drops[i].count;
+            worldItem.position = positions[i % positions.size()];
+            worldItem.up = ups[i % ups.size()];
+            worldItem.yaw = float((worldItem.id * 137) % 360);
+            m_worldItems.pushBack(worldItem);
+
+            SendWorldItem(session, worldItem);
+        }
+    }
+
     /// Не поместившееся остается лежать
     private void Pickup(NetworkSession@ session, uint player, uint id)
     {

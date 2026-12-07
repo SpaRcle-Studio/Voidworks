@@ -366,17 +366,17 @@ use numeric depth: false
 								-v:x
 									-f:544.5
 								-v:y
-									-f:286.5
+									-f:305.5
 							-o:size
 								-v:x
 									-f:1089
 								-v:y
-									-f:573
+									-f:611
 							-o:offsetMax
 								-v:x
 									-f:1089
 								-v:y
-									-f:573
+									-f:611
 							-o:anchors
 								-o:min
 								-o:max

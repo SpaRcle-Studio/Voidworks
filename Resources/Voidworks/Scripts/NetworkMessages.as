@@ -107,3 +107,50 @@ class WorldItemUpdate : NetworkMessage
 {
     WorldItem item;
 }
+
+/// ------------------------------------------ объекты поверхности ------------------------------------------
+/// Деревья, кусты, камни (TerrainObjects.as). Область - ячейка (x, y, z) сетки TerrainObjectsNetwork::AREA_SIZE
+/// в координатах террейна тела. Пока область никто не менял, ее объекты у каждого игрока из своей генерации
+/// и по сети не передаются. Сервер (TerrainObjectsServer.as) хранит объекты только измененных областей.
+
+/// Игрок подписывается на объекты тела body (его опорного) вместо прежнего тела и просит все измененные области
+class TerrainObjectsRequest : NetworkMessage
+{
+    String body;
+}
+
+/// Игрок меняет объекты области: instances - объекты области, как их видит он. Сервер берет их, только если
+/// область еще не менялась, иначе меняет свой набор: изменения разных игроков не затирают друг друга.
+/// Если убираемых объектов у сервера уже нет (их добыл другой игрок), изменение не применяется.
+/// Добыча (Harvest.as): harvestLayer - слой добытого объекта, предметы ложатся в точки dropPositions
+/// с "вверх" dropUps - относительно центра тела, как WorldItem
+class TerrainObjectsChange : NetworkMessage
+{
+    String body;
+    int x = 0;
+    int y = 0;
+    int z = 0;
+    Vector<TerrainScatterInstance> instances;
+    Vector<uint64> removed;
+    Vector<TerrainScatterInstance> added;
+    String harvestLayer;
+    Vector<FVector3> dropPositions;
+    Vector<FVector3> dropUps;
+}
+
+/// Объекты измененной области: сервер -> игроки, подписанные на тело, включая автора изменения
+class TerrainObjectsArea : NetworkMessage
+{
+    String body;
+    int x = 0;
+    int y = 0;
+    int z = 0;
+    Vector<TerrainScatterInstance> instances;
+}
+
+/// Ответ сервера на TerrainObjectsRequest: все измененные области тела body
+class TerrainObjectsSnapshot : NetworkMessage
+{
+    String body;
+    Vector<TerrainObjectsArea> areas;
+}

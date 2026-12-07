@@ -224,7 +224,13 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 toStar = m_system.GetReferenceStarDirection();
         const FVector3 direction = Norm(toStar + FVector3(0.0f, 0.4f, 0.0f), FVector3(1.0f, 0.0f, 0.0f));
 
-        PlaceAt(center + direction * (radius * (1.0f + altitudeInRadii) + altitude), direction);
+        PlaceInFlight(center + direction * (radius * (1.0f + altitudeInRadii) + altitude), direction);
+    }
+
+    /// В полете: с включенным контроллером позиция вернулась бы к его собственной
+    void PlaceInFlight(const FVector3&in position, const FVector3&in up)
+    {
+        PlaceAt(position, up);
 
         m_isFlying = true;
         ApplyFlyMode();

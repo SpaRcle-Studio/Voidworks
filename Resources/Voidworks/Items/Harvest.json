@@ -1,0 +1,24 @@
+{
+    "objects": [
+        {
+            "layer": "Broadleaf trees", "name": "Tree", "hits": 5, "replacement": "Stump",
+            "trunkRadius": 0.45, "trunkHeight": 4.0,
+            "drops": [ { "item": "log", "count": 3 }, { "item": "stick", "count": 2 } ]
+        },
+        {
+            "layer": "Pines", "name": "Pine", "hits": 5, "replacement": "Stump",
+            "trunkRadius": 0.45, "trunkHeight": 5.0,
+            "drops": [ { "item": "log", "count": 2 }, { "item": "stick", "count": 3 } ]
+        },
+        {
+            "layer": "Dead trees", "name": "Dead tree", "hits": 3, "replacement": "Stump",
+            "trunkRadius": 0.5, "trunkHeight": 5.0,
+            "drops": [ { "item": "log", "count": 1 }, { "item": "stick", "count": 4 } ]
+        },
+        {
+            "layer": "Rocks", "name": "Rock", "hits": 6,
+            "trunkRadius": 1.4, "trunkHeight": 1.8,
+            "drops": [ { "item": "stone", "count": 3 }, { "item": "flint", "count": 1 } ]
+        }
+    ]
+}

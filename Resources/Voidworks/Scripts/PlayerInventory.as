@@ -85,6 +85,11 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return m_selected;
     }
 
+    uint GetWorldItemsCount() const
+    {
+        return m_worldItems.size();
+    }
+
     uint GetSlotsCount() const
     {
         return m_inventory.slots.size();
@@ -416,7 +421,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     }
 
     /// Первое попадание не в сетевой объект: свой и чужие персонажи - сетевые объекты
-    private bool CastSurface(const FVector3&in origin, const FVector3&in direction, float length, FVector3&out position, FVector3&out normal)
+    bool CastSurface(const FVector3&in origin, const FVector3&in direction, float length, FVector3&out position, FVector3&out normal)
     {
         FVector3 start = origin;
         float remaining = length;

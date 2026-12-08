@@ -43,6 +43,8 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     private String m_subscribedBody;
     private bool m_isSynced = false;
     private float m_cooldown = 0.0f;
+    /// правки, применённые к террейнам с последнего сброса их тела, в порядке применения
+    private Vector<TerrainEditCommand> m_appliedEdits;
 
     private CelestialSystem@ m_system;
 
@@ -219,22 +221,60 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         deformation.shape = TerrainDeformationShape::Sphere;
         deformation.isAdditive = edit.isAdditive;
         terrain.AddLocalDeformation(deformation);
+
+        m_appliedEdits.pushBack(edit);
     }
 
     /// Правки тела, пришедшие до набора, в нем уже есть: сервер добавляет правку в журнал до того, как разослать,
     /// а набор отправляет в момент подписки
     void ApplySnapshot(const TerrainEditsSnapshot&in snapshot)
     {
-        Terrain@ terrain = FindTerrain(snapshot.body);
-        if (terrain !is null)
-            terrain.ClearDeformations();
+        /// Террейн выключенного тела хранит правки: при возвращении применяется только то, чего у него ещё нет
+        int applied = CountAppliedPrefix(snapshot);
+        if (applied < 0) {
+            Terrain@ terrain = FindTerrain(snapshot.body);
+            if (terrain !is null)
+                terrain.ClearDeformations();
 
-        for (uint i = 0; i < snapshot.edits.size(); ++i)
+            for (int i = int(m_appliedEdits.size()) - 1; i >= 0; --i) {
+                if (m_appliedEdits[i].body == snapshot.body)
+                    m_appliedEdits.erase(i);
+            }
+            applied = 0;
+        }
+
+        for (uint i = uint(applied); i < snapshot.edits.size(); ++i)
             Apply(snapshot.edits[i]);
 
         /// набор тела, с которого игрок уже улетел, не открывает копание на новом
         if (snapshot.body == m_subscribedBody)
             m_isSynced = true;
+    }
+
+    /// Сколько первых правок набора уже применено к террейну в том же порядке; -1 - применённое расходится с набором
+    /// или не известно: после перезагрузки скриптов список пуст, а правки остались в террейне
+    private int CountAppliedPrefix(const TerrainEditsSnapshot&in snapshot)
+    {
+        uint count = 0;
+        for (uint i = 0; i < m_appliedEdits.size(); ++i) {
+            if (!(m_appliedEdits[i].body == snapshot.body))
+                continue;
+
+            if (count >= snapshot.edits.size() || !IsSameEdit(m_appliedEdits[i], snapshot.edits[count]))
+                return -1;
+
+            ++count;
+        }
+
+        if (count == 0)
+            return -1;
+        return int(count);
+    }
+
+    private bool IsSameEdit(const TerrainEditCommand&in left, const TerrainEditCommand&in right)
+    {
+        return left.position.x == right.position.x && left.position.y == right.position.y && left.position.z == right.position.z &&
+            left.radius == right.radius && left.strength == right.strength && left.isAdditive == right.isAdditive;
     }
 
     private Terrain@ FindTerrain(const String&in bodyName)

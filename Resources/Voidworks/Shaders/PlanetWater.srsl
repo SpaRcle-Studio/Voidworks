@@ -1,0 +1,85 @@
+/// Водоёмы планеты: озеро - чаша в рельефе с уровнем чуть ниже рельефа в её центре. Общий для плотности (вырезает
+/// чашу), компьюта уровня воды (PlanetWaterQuery.srsl) и поверхности воды (PlanetWaterSurface.srsl).
+/// Подключающий файл объявляет vec4 planetShape, planetSeed и planetLake и подключает PlanetShape.srsl.
+/// planetLake: xyz - направление на центр озера от центра планеты, w - радиус чаши (м), 0 - озера нет.
+
+#ifndef VOIDWORKS_PLANET_WATER_SRSL
+#define VOIDWORKS_PLANET_WATER_SRSL
+
+/// глубина озера в центре, насколько уровень ниже рельефа в центре, высота и ширина берега над уровнем (м)
+[[const]] float PLANET_LAKE_DEPTH = 4.0;
+[[const]] float PLANET_LAKE_LEVEL_DROP = 0.5;
+[[const]] float PLANET_LAKE_BANK_HEIGHT = 1.5;
+[[const]] float PLANET_LAKE_BANK_WIDTH = 10.0;
+
+bool planetHasLake() {
+    return planetLake.w > 0.0;
+}
+
+/// Расстояние по поверхности (м) от направления up до центра озера. По хорде: у центра она точнее дуги через acos
+float planetLakeDistance(vec3 up) {
+    return length(up - normalize(planetLake.xyz)) * planetShape.x;
+}
+
+/// Уровень озера над planetShape.x: рельеф в центре со всеми октавами, одинаковый на всех LOD
+float planetLakeLevel() {
+    return surfaceHeight(normalize(planetLake.xyz) * planetShape.x, 1.0) - PLANET_LAKE_LEVEL_DROP;
+}
+
+/// Кромка воды - на склоне берега, где он уже выше уровня
+float planetLakeWaterRadius() {
+    return planetLake.w + PLANET_LAKE_BANK_WIDTH * 0.5;
+}
+
+/// Высота рельефа с чашей озера. height - высота без озера в направлении up
+float planetLakeCarve(vec3 up, float height) {
+    if (!planetHasLake()) {
+        return height;
+    }
+
+    float distance = planetLakeDistance(up);
+    float bankEnd = planetLake.w + PLANET_LAKE_BANK_WIDTH;
+    float outer = bankEnd + planetLake.w + 20.0;
+    if (distance > outer) {
+        return height;
+    }
+
+    float level = planetLakeLevel();
+    float shaped = level;
+    if (distance < planetLake.w) {
+        float t = distance / planetLake.w;
+        shaped = level - PLANET_LAKE_DEPTH * (1.0 - t * t);
+    }
+    else {
+        shaped = level + PLANET_LAKE_BANK_HEIGHT * smoothstep(planetLake.w, bankEnd, distance);
+    }
+
+    return mix(shaped, height, smoothstep(bankEnd, outer, distance));
+}
+
+/// Радиус поверхности воды в направлении up (м от центра планеты). Вне озера - тот же уровень: поверхность
+/// там не видна, но остаётся гладкой
+float planetWaterLevel(vec3 up) {
+    if (planetHasLake()) {
+        return planetShape.x + planetLakeLevel();
+    }
+    return planetShape.x;
+}
+
+/// > 0, где есть водоём. Без шума - вызывается на каждый пиксель поверхности
+float planetWaterMask(vec3 up) {
+    if (planetHasLake() && planetLakeDistance(up) < planetLakeWaterRadius()) {
+        return 1.0;
+    }
+    return 0.0;
+}
+
+/// 0..1: дно и берег озера - песок
+float planetLakeSand(vec3 up) {
+    if (!planetHasLake()) {
+        return 0.0;
+    }
+    return 1.0 - smoothstep(planetLakeWaterRadius(), planetLake.w + PLANET_LAKE_BANK_WIDTH * 1.5, planetLakeDistance(up));
+}
+
+#endif

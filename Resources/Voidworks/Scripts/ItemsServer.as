@@ -33,6 +33,8 @@ class ItemsServer
     /// false - сообщение не о предметах
     bool Handle(NetworkSession@ session, uint player, NetworkMessage@ message)
     {
+        RemoveBurnedAway(session);
+
         if (cast<InventoryRequest>(message) !is null) {
             SendInventory(session, player, GetInventory(player));
             return true;
@@ -88,6 +90,21 @@ class ItemsServer
         CraftRequest@ craft = cast<CraftRequest>(message);
         if (craft !is null) {
             Craft(session, player, craft.recipe);
+            return true;
+        }
+
+        ItemFuelRequest@ fuel = cast<ItemFuelRequest>(message);
+        if (fuel !is null) {
+            AddFuel(session, player, fuel);
+            return true;
+        }
+
+        ItemBurnRequest@ burn = cast<ItemBurnRequest>(message);
+        if (burn !is null) {
+            const uint index = GetInventory(player);
+            if (m_inventories[index].IsValidSlot(burn.slot) && m_inventories[index].slots[burn.slot].item == burn.item
+                && m_inventories[index].Take(burn.slot, burn.count > 0 ? burn.count : 1) > 0)
+                SendInventory(session, player, index);
             return true;
         }
 
@@ -163,7 +180,9 @@ class ItemsServer
             return;
 
         const String item = m_inventories[index].slots[request.slot].item;
-        const uint count = m_inventories[index].Take(request.slot, request.count);
+        ItemDefinition@ definition = Items::Get(item);
+        const bool isPlaced = request.isPlaced && definition !is null && definition.isPlaceable;
+        const uint count = m_inventories[index].Take(request.slot, isPlaced ? 1 : request.count);
         if (count == 0)
             return;
 
@@ -176,6 +195,9 @@ class ItemsServer
         worldItem.up = request.up;
         /// соседние предметы лежат по-разному: шаг поворота не кратен полному обороту
         worldItem.yaw = float((worldItem.id * 137) % 360);
+        worldItem.isPlaced = isPlaced;
+        if (isPlaced && definition.IsBurnable())
+            worldItem.burnUntil = GameClock::Instance().GetTime() + double(definition.burnTime);
         m_worldItems.pushBack(worldItem);
 
         SendInventory(session, player, index);
@@ -254,6 +276,10 @@ class ItemsServer
             return;
 
         const uint worldIndex = uint(found);
+        ItemDefinition@ definition = Items::Get(m_worldItems[worldIndex].item);
+        if (m_worldItems[worldIndex].isPlaced && definition !is null && definition.IsBurnable())
+            return;
+
         const uint index = GetInventory(player);
         const uint left = m_inventories[index].Add(m_worldItems[worldIndex].item, m_worldItems[worldIndex].count);
         if (left == m_worldItems[worldIndex].count)
@@ -265,6 +291,61 @@ class ItemsServer
 
         if (left == 0)
             m_worldItems.erase(worldIndex);
+    }
+
+    /// Топливо продлевает горение от текущего момента (погасший разгорается снова), не дальше maxBurnTime вперед;
+    /// полный огонь топливо не берет
+    private void AddFuel(NetworkSession@ session, uint player, ItemFuelRequest@ request)
+    {
+        int found = -1;
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (m_worldItems[i].id == request.id) {
+                found = int(i);
+                break;
+            }
+        }
+        if (found < 0)
+            return;
+
+        const uint worldIndex = uint(found);
+        ItemDefinition@ target = Items::Get(m_worldItems[worldIndex].item);
+        if (!m_worldItems[worldIndex].isPlaced || target is null || !target.IsBurnable() || target.burnsAway)
+            return;
+
+        const uint index = GetInventory(player);
+        if (!m_inventories[index].IsValidSlot(request.slot))
+            return;
+
+        ItemDefinition@ fuel = Items::Get(m_inventories[index].slots[request.slot].item);
+        if (fuel is null || fuel.fuel <= 0.0f)
+            return;
+
+        const double now = GameClock::Instance().GetTime();
+        const double previous = m_worldItems[worldIndex].burnUntil;
+        const double start = previous > now ? previous : now;
+        const double limit = now + double(target.GetMaxBurnTime());
+        if (start >= limit - 1.0 || m_inventories[index].Take(request.slot, 1) == 0)
+            return;
+
+        const double burnUntil = start + double(fuel.fuel);
+        m_worldItems[worldIndex].burnUntil = burnUntil < limit ? burnUntil : limit;
+
+        SendInventory(session, player, index);
+        SendWorldItem(session, m_worldItems[worldIndex]);
+    }
+
+    /// Сгоревшие предметы с burnsAway: игроки их уже не показывают, сервер убирает и рассылает удаление
+    private void RemoveBurnedAway(NetworkSession@ session)
+    {
+        const double now = GameClock::Instance().GetTime();
+        for (uint i = m_worldItems.size(); i > 0; --i) {
+            if (!Items::IsBurnedAway(m_worldItems[i - 1], now))
+                continue;
+
+            m_worldItems[i - 1].count = 0;
+            SendWorldItem(session, m_worldItems[i - 1]);
+            m_worldItems.erase(i - 1);
+        }
     }
 
     /// Подписка заменяет прежнюю; предметы, разосланные до нее, приходят набором - его отправка и есть начало подписки

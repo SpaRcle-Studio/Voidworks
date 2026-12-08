@@ -55,6 +55,8 @@ class InventoryHud : ScriptBehaviour
             if (prompt.empty())
                 prompt = TerrainObjectsNetwork::GetPrompt();
             if (prompt.empty())
+                prompt = Vitals::GetPrompt();
+            if (prompt.empty())
                 prompt = inventory.GetUsePrompt();
         }
         SetPrompt(prompt);

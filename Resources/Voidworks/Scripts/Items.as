@@ -8,15 +8,20 @@ class ItemDefinition
     uint maxStack = 1;
     /// как предмет выглядит в мире; пусто - не виден, но подбирается
     String prefab;
-    /// эффект (частицы), создается вместе с видом предмета в мире
+    /// вид выброшенного (не поставленного) предмета; пусто - prefab
+    String droppedPrefab;
+    /// пока предмет горит: эффект (частицы) и дополнительный вид без слоя частиц - дочерние объекты вида
     String effect;
+    String litPrefab;
 
     /// съедобный: сколько сытости и воды (доли шкалы) дает один предмет
     float food = 0.0f;
     float water = 0.0f;
-    /// ставится в мир использованием (PlayerInventory::Use)
+    /// ставится в мир использованием (PlayerInventory::Use); heat и restBonus действуют только у поставленного
     bool isPlaceable = false;
-    /// лежащий в мире предмет греет: градусы в центре, к heatRadius метрам спадают до нуля
+    /// на сколько метров взгляд может пройти мимо поставленного предмета, чтобы его выбрать; 0 - как у мелких
+    float pickRadius = 0.0f;
+    /// поставленный предмет греет: градусы в центре, к heatRadius метрам спадают до нуля
     float heat = 0.0f;
     float heatRadius = 0.0f;
     /// во сне рядом (в пределах restRadius метров) бодрость восстанавливается в restBonus раз быстрее
@@ -26,9 +31,29 @@ class ItemDefinition
     bool isHoldable = false;
     float heldHeat = 0.0f;
 
+    /// Горение, секунды игрового времени. Поставленный предмет горит burnTime, топливо продлевает до maxBurnTime;
+    /// погасший работает (греет) снова только после топлива, а с burnsAway исчезает. Горящий не подбирается.
+    float burnTime = 0.0f;
+    float maxBurnTime = 0.0f;
+    bool burnsAway = false;
+    /// предмет - топливо: на сколько секунд продлевает горение
+    float fuel = 0.0f;
+    /// предмет в руке сгорает за heldBurnTime секунд (одна штука из стопки)
+    float heldBurnTime = 0.0f;
+
     bool IsEdible() const
     {
         return food > 0.0f || water > 0.0f;
+    }
+
+    bool IsBurnable() const
+    {
+        return burnTime > 0.0f;
+    }
+
+    float GetMaxBurnTime() const
+    {
+        return maxBurnTime > burnTime ? maxBurnTime : burnTime;
     }
 }
 
@@ -77,18 +102,28 @@ namespace Items
             definition.maxStack = maxStack < 1 ? 1 : uint(maxStack);
             if (entry.Has("prefab"))
                 definition.prefab = String(entry.Get("prefab").GetString());
+            if (entry.Has("droppedPrefab"))
+                definition.droppedPrefab = String(entry.Get("droppedPrefab").GetString());
             if (entry.Has("effect"))
                 definition.effect = String(entry.Get("effect").GetString());
+            if (entry.Has("litPrefab"))
+                definition.litPrefab = String(entry.Get("litPrefab").GetString());
 
             definition.food = GetFloat(entry, "food", 0.0f);
             definition.water = GetFloat(entry, "water", 0.0f);
             definition.isPlaceable = entry.Has("placeable") && entry.Get("placeable").GetBool();
+            definition.pickRadius = GetFloat(entry, "pickRadius", 0.0f);
             definition.heat = GetFloat(entry, "heat", 0.0f);
             definition.heatRadius = GetFloat(entry, "heatRadius", 0.0f);
             definition.restBonus = GetFloat(entry, "restBonus", 1.0f);
             definition.restRadius = GetFloat(entry, "restRadius", 0.0f);
             definition.isHoldable = entry.Has("holdable") && entry.Get("holdable").GetBool();
             definition.heldHeat = GetFloat(entry, "heldHeat", 0.0f);
+            definition.burnTime = GetFloat(entry, "burnTime", 0.0f);
+            definition.maxBurnTime = GetFloat(entry, "maxBurnTime", 0.0f);
+            definition.burnsAway = entry.Has("burnsAway") && entry.Get("burnsAway").GetBool();
+            definition.fuel = GetFloat(entry, "fuel", 0.0f);
+            definition.heldBurnTime = GetFloat(entry, "heldBurnTime", 0.0f);
 
             if (!definition.id.empty())
                 definitions.pushBack(definition);
@@ -146,40 +181,84 @@ namespace Items
         return definitions[uint(index)];
     }
 
-    /// Вид предмета (prefab) с эффектом (effect) дочерним объектом, в дереве parent. null - у предмета нет вида
-    GameObject@ Instantiate(Scene@ scene, const String&in id, GameObject@ parent)
+    /// Вид предмета в дереве parent: поставленного (isPlaced) - prefab, выброшенного - droppedPrefab или prefab.
+    /// У горящего (isLit) - еще effect и litPrefab дочерними объектами. null - у предмета нет вида
+    GameObject@ Instantiate(Scene@ scene, const String&in id, GameObject@ parent, bool isPlaced, bool isLit)
     {
         ItemDefinition@ definition = Get(id);
-        if (scene is null || definition is null || definition.prefab.empty())
+        if (scene is null || definition is null)
             return null;
 
-        GameObject@ object = cast<GameObject>(scene.InstanceFromFile(Path(definition.prefab)));
+        const String prefab = !isPlaced && !definition.droppedPrefab.empty() ? definition.droppedPrefab : definition.prefab;
+        GameObject@ object = InstanceChild(scene, prefab, parent, "");
+        if (object is null || !isLit)
+            return object;
+
+        /// слой корня экземпляра не берется из префаба, а прозрачные частицы видны только на этом слое
+        InstanceChild(scene, definition.effect, object, "Particles");
+        InstanceChild(scene, definition.litPrefab, object, "");
+        return object;
+    }
+
+    /// Экземпляр prefab в начале координат parent; layer пусто - слой по умолчанию
+    GameObject@ InstanceChild(Scene@ scene, const String&in prefab, GameObject@ parent, const String&in layer)
+    {
+        if (prefab.empty())
+            return null;
+
+        GameObject@ object = cast<GameObject>(scene.InstanceFromFile(Path(prefab)));
         if (object is null)
             return null;
+
+        if (!layer.empty())
+            object.SetLayer(layer);
 
         if (!object.MoveToTree(parent)) {
             object.Destroy();
             return null;
         }
 
-        if (definition.effect.empty())
-            return object;
-
-        GameObject@ effect = cast<GameObject>(scene.InstanceFromFile(Path(definition.effect)));
-        if (effect is null)
-            return object;
-
-        /// слой корня экземпляра не берется из префаба, а прозрачные частицы видны только на этом слое
-        effect.SetLayer("Particles");
-        if (!effect.MoveToTree(object)) {
-            effect.Destroy();
-            return object;
-        }
-
-        Transform@ transform = effect.GetTransform();
+        Transform@ transform = object.GetTransform();
         transform.SetTranslation(FVector3::Zero());
         transform.SetQuaternion(Quaternion::Identity());
         return object;
+    }
+
+    /// Горит: поставлен, горючий и топливо не кончилось
+    bool IsBurning(const WorldItem&in item, double now)
+    {
+        return item.isPlaced && now < item.burnUntil;
+    }
+
+    /// Поставленный предмет действует (греет, ускоряет сон): негорючий - всегда, горючий - пока горит
+    bool IsWorking(const WorldItem&in item, double now)
+    {
+        if (!item.isPlaced)
+            return false;
+
+        ItemDefinition@ definition = Get(item.item);
+        return definition !is null && (!definition.IsBurnable() || now < item.burnUntil);
+    }
+
+    /// Сгорел и исчез (burnsAway): сервер убирает его при следующем сообщении, игроки уже не видят
+    bool IsBurnedAway(const WorldItem&in item, double now)
+    {
+        if (!item.isPlaced || now < item.burnUntil)
+            return false;
+
+        ItemDefinition@ definition = Get(item.item);
+        return definition !is null && definition.IsBurnable() && definition.burnsAway;
+    }
+
+    /// Доля оставшегося топлива поставленного горючего предмета, 0..1
+    float GetFuelLevel(const WorldItem&in item, double now)
+    {
+        ItemDefinition@ definition = Get(item.item);
+        if (definition is null || !definition.IsBurnable() || now >= item.burnUntil)
+            return 0.0f;
+
+        const float level = float(item.burnUntil - now) / definition.GetMaxBurnTime();
+        return level > 1.0f ? 1.0f : level;
     }
 
     String GetIds()
@@ -350,4 +429,8 @@ class WorldItem
     FVector3 up = FVector3(0.0f, 1.0f, 0.0f);
     /// поворот вокруг up, градусы
     float yaw = 0.0f;
+    /// поставлен использованием (постройка), а не выброшен
+    bool isPlaced = false;
+    /// игровое время (GameClock), когда погаснет; у негорючих 0
+    double burnUntil = 0.0;
 }

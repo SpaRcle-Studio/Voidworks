@@ -2,8 +2,10 @@
 /// Инвентарь и предметы мира главные на сервере (ItemsServer.as): перекладывание игрок применяет сразу и отправляет
 /// командой, подбор и выброс - только запросом, результат приходит снимком инвентаря и изменениями предметов мира.
 /// Управление: 1-9 - ячейка панели, E - подобрать, Q - выбросить один предмет (Ctrl+Q - стопку),
-/// R - использовать выбранный предмет (съесть или поставить в мир), Tab - рюкзак (курсор свободен; перекладывание
-/// мышью - InventoryHud.as, изготовление - CraftingHud.as). Выбранный предмет с holdable игрок держит в руке (HeldItem.as).
+/// R - использовать выбранный предмет (съесть или поставить в мир; под прицелом поставленный огонь, а выбрано
+/// топливо - подкинуть), Tab - рюкзак (курсор свободен; перекладывание мышью - InventoryHud.as, изготовление -
+/// CraftingHud.as). Выбранный предмет с holdable игрок держит в руке (HeldItem.as), горящий в руке прогорает.
+/// Поставленный предмет - постройка: греет, ускоряет сон, горит (Items.json); выброшенный только лежит.
 /// Пока игрок спит или мертв (PlayerVitals), действий нет.
 /// Консоль: give <предмет> [число].
 
@@ -11,6 +13,11 @@ namespace PlayerItems
 {
     /// Выставляет PlayerInventory каждый кадр: глобальные переменные сбрасываются при перезагрузке скриптов
     PlayerInventory@ local;
+
+    /// вид предмета мира: нет (сгорел), обычный, горящий
+    const int VISUAL_NONE = 0;
+    const int VISUAL_UNLIT = 1;
+    const int VISUAL_LIT = 2;
 
     bool IsInventoryOpen()
     {
@@ -47,8 +54,15 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     private String m_body;
     private bool m_isSubscribed = false;
     private Vector<WorldItem> m_worldItems;
+    /// вид m_worldItems[i] (GetVisualState): пересоздается, когда огонь гаснет или разгорается
+    private Vector<int> m_visualStates;
     /// индекс в m_worldItems предмета, на который смотрит игрок; -1 - нет
     private int m_target = -1;
+
+    /// предмет в руке прогорает: сколько секунд игрового времени уже горит m_burningItem
+    private String m_burningItem;
+    private float m_heldBurned = 0.0f;
+    private double m_lastGameTime = -1.0;
 
     /// Вид предметов мира - дети контейнера с именами GetVisualName. Контейнер стоит в центре опорного тела
     private GameObject@ m_container;
@@ -119,10 +133,86 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return "";
 
         const WorldItem item = m_worldItems[uint(m_target)];
+        ItemDefinition@ definition = Items::Get(item.item);
+        if (definition !is null && item.isPlaced && definition.IsBurnable())
+            return GetFirePrompt(item, definition);
+
         String text = "[E] " + Items::GetName(item.item);
         if (item.count > 1)
             text += " x" + item.count;
         return text;
+    }
+
+    bool HasTarget() const
+    {
+        return m_target >= 0;
+    }
+
+    /// Расстояние до воды под прицелом (WaterSystem опорного тела) не дальше reach и не за поверхностью; -1 - воды нет
+    float GetWaterDistance()
+    {
+        GameObject@ cameraObject = camera.get();
+        WaterSystem@ water = GetWaterSystem();
+        if (cameraObject is null || water is null)
+            return -1.0f;
+
+        Transform@ cameraTransform = cameraObject.GetTransform();
+        const FVector3 origin = cameraTransform.GetGlobalTranslation();
+        const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+
+        float limit = reach;
+        FVector3 position;
+        FVector3 normal;
+        if (CastSurface(origin, direction, reach, position, normal))
+            limit = (position - origin).Length() + 0.05f;
+
+        return water.RayCast(origin, direction, limit);
+    }
+
+    private WaterSystem@ GetWaterSystem()
+    {
+        if (m_system is null)
+            return null;
+
+        CelestialBody@ body = m_system.referenceBody.get();
+        if (body is null)
+            return null;
+
+        GameObject@ surface = body.surface.get();
+        if (surface is null)
+            return null;
+
+        WaterSystem@ water;
+        if (!surface.GetComponent(@water))
+            return null;
+        return water;
+    }
+
+    /// Горящий не подбирается: вместо [E] - запас топлива и [R], если выбрано топливо
+    private String GetFirePrompt(const WorldItem&in item, ItemDefinition@ definition) const
+    {
+        const float level = Items::GetFuelLevel(item, GameClock::Instance().GetTime());
+        String text = definition.name + (level > 0.0f ? ": " + FormatPercent(level) : ": burned out");
+
+        ItemDefinition@ fuel = GetSelectedFuel();
+        if (fuel !is null && !definition.burnsAway)
+            text = "[R] Add " + fuel.name + "  -  " + text;
+        return text;
+    }
+
+    private String FormatPercent(float level) const
+    {
+        return "" + int(level * 100.0f + 0.5f) + "%";
+    }
+
+    /// null - выбранный в панели предмет не топливо
+    private ItemDefinition@ GetSelectedFuel() const
+    {
+        if (!m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty())
+            return null;
+
+        ItemDefinition@ definition = Items::Get(m_inventory.slots[m_selected].item);
+        return definition !is null && definition.fuel > 0.0f ? definition : null;
     }
 
     /// count 0 - вся стопка
@@ -176,14 +266,26 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (definition is null)
             return "";
 
+        String fuel;
+        if (definition.heldBurnTime > 0.0f && item == GetHeldItem())
+            fuel = "  -  " + FormatPercent(GetHeldFuelLevel(definition));
+
         if (definition.IsEdible())
             return "[R] Eat " + definition.name;
         if (definition.isPlaceable)
-            return "[R] Place " + definition.name;
+            return "[R] Place " + definition.name + fuel;
         return "";
     }
 
-    /// Съедобный предмет съедается (результат приходит от сервера), ставящийся - выбрасывается под прицел
+    /// Доля несгоревшего у предмета в руке: прогорает m_burningItem, сменился - начнет с полного
+    private float GetHeldFuelLevel(ItemDefinition@ definition) const
+    {
+        if (!(definition.id == m_burningItem))
+            return 1.0f;
+        return Math::Clamp(1.0f - m_heldBurned / definition.heldBurnTime, 0.0f, 1.0f);
+    }
+
+    /// Съедобный предмет съедается (результат приходит от сервера), ставящийся - ставится под прицел
     void Use(uint slot)
     {
         if (!m_inventory.IsValidSlot(slot) || m_inventory.slots[slot].IsEmpty())
@@ -194,7 +296,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         if (definition.isPlaceable) {
-            Drop(slot, 1);
+            Drop(slot, 1, true);
             return;
         }
 
@@ -273,13 +375,17 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             Session::client.Send(data);
     }
 
-    /// Сколько градусов добавляют греющие предметы мира (Items.json: heat, heatRadius) в точке
+    /// Сколько градусов добавляют греющие поставленные предметы (Items.json: heat, heatRadius) в точке
     float GetHeatAt(const FVector3&in position)
     {
         const FVector3 bodyOrigin = GetBodyOrigin();
+        const double now = GameClock::Instance().GetTime();
         float heat = 0.0f;
 
         for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (!Items::IsWorking(m_worldItems[i], now))
+                continue;
+
             ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
             if (definition is null || definition.heat <= 0.0f || definition.heatRadius <= 0.0f)
                 continue;
@@ -297,9 +403,13 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     float GetRestBonusAt(const FVector3&in position)
     {
         const FVector3 bodyOrigin = GetBodyOrigin();
+        const double now = GameClock::Instance().GetTime();
         float bonus = 1.0f;
 
         for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (!Items::IsWorking(m_worldItems[i], now))
+                continue;
+
             ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
             if (definition is null || definition.restBonus <= bonus)
                 continue;
@@ -311,8 +421,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return bonus;
     }
 
-    /// count 0 - вся стопка
-    void Drop(uint slot, uint count)
+    /// count 0 - вся стопка; isPlaced - поставить один предмет
+    void Drop(uint slot, uint count, bool isPlaced = false)
     {
         if (!m_isSubscribed || !m_inventory.IsValidSlot(slot) || m_inventory.slots[slot].IsEmpty())
             return;
@@ -328,6 +438,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         request.body = m_body;
         request.position = position - GetBodyOrigin();
         request.up = up;
+        request.isPlaced = isPlaced;
 
         SerializedValue data;
         if (data.Store(request))
@@ -345,6 +456,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         UpdateSubscription();
         UpdateContainer();
+
+        const double now = GameClock::Instance().GetTime();
+        UpdateVisualStates(now);
+        UpdateHeldBurn(now);
 
         Input@ input = Input::Instance();
         if (input.IsKeyboardCaptured() || Vitals::IsIncapacitated()) {
@@ -367,16 +482,70 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        UpdateTarget();
+        UpdateTarget(now);
 
-        if (input.GetKeyDown(KeyCode::E) && m_target >= 0)
+        ItemDefinition@ target = null;
+        if (m_target >= 0)
+            @target = Items::Get(m_worldItems[uint(m_target)].item);
+        const bool isTargetFire = target !is null && m_worldItems[uint(m_target)].isPlaced && target.IsBurnable();
+
+        if (input.GetKeyDown(KeyCode::E) && m_target >= 0 && !isTargetFire)
             RequestPickup(m_worldItems[uint(m_target)].id);
 
         if (input.GetKeyDown(KeyCode::Q))
             Drop(m_selected, input.GetKey(KeyCode::LCtrl) ? 0 : 1);
 
-        if (input.GetKeyDown(KeyCode::R))
-            Use(m_selected);
+        if (input.GetKeyDown(KeyCode::R)) {
+            if (isTargetFire && !target.burnsAway && GetSelectedFuel() !is null)
+                RequestFuel(m_worldItems[uint(m_target)].id, m_selected);
+            else
+                Use(m_selected);
+        }
+    }
+
+    /// Предмет в руке сгорает за heldBurnTime игрового времени: сгоревшие штуки убирает сервер.
+    /// Прогресс сбрасывается, только когда в руке другой горящий предмет
+    private void UpdateHeldBurn(double now)
+    {
+        const float elapsed = m_lastGameTime >= 0.0 && now > m_lastGameTime ? float(now - m_lastGameTime) : 0.0f;
+        m_lastGameTime = now;
+
+        const String item = GetHeldItem();
+        ItemDefinition@ definition = Items::Get(item);
+        if (definition is null || definition.heldBurnTime <= 0.0f)
+            return;
+
+        if (!(item == m_burningItem)) {
+            m_burningItem = item;
+            m_heldBurned = 0.0f;
+        }
+
+        m_heldBurned += elapsed;
+        if (m_heldBurned < definition.heldBurnTime)
+            return;
+
+        const uint count = uint(m_heldBurned / definition.heldBurnTime);
+        m_heldBurned -= float(count) * definition.heldBurnTime;
+
+        ItemBurnRequest request;
+        request.slot = m_selected;
+        request.item = item;
+        request.count = count;
+
+        SerializedValue data;
+        if (data.Store(request))
+            Session::client.Send(data);
+    }
+
+    private void RequestFuel(uint id, uint slot)
+    {
+        ItemFuelRequest request;
+        request.id = id;
+        request.slot = slot;
+
+        SerializedValue data;
+        if (data.Store(request))
+            Session::client.Send(data);
     }
 
     /// Вне игры инвентаря нет: при входе он запрашивается заново
@@ -458,6 +627,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         InventorySnapshot@ inventory = cast<InventorySnapshot>(message);
         if (inventory !is null) {
             m_inventory.slots = inventory.slots;
+
+            /// предметы, пришедшие уже мертвому (запрос в пути в момент смерти, выдача), выпадают так же
+            if (Vitals::local !is null && Vitals::local.IsDead())
+                DropAll();
             return true;
         }
 
@@ -500,28 +673,33 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
+        /// число и топливо; вид, если огонь разгорелся, пересоздаст UpdateVisualStates
         if (item.count > 0) {
             m_worldItems[uint(index)].count = item.count;
+            m_worldItems[uint(index)].burnUntil = item.burnUntil;
             return;
         }
 
-        DestroyVisual(item.id);
+        DestroyVisual(uint(index));
         m_worldItems.erase(uint(index));
+        m_visualStates.erase(uint(index));
         m_target = -1;
     }
 
     private void AddWorldItem(const WorldItem&in item)
     {
         m_worldItems.pushBack(item);
-        SpawnVisual(item);
+        m_visualStates.pushBack(PlayerItems::VISUAL_NONE);
+        SpawnVisual(m_worldItems.size() - 1, GameClock::Instance().GetTime());
     }
 
     private void ClearWorldItems()
     {
         for (uint i = 0; i < m_worldItems.size(); ++i)
-            DestroyVisual(m_worldItems[i].id);
+            DestroyVisual(i);
 
         m_worldItems.clear();
+        m_visualStates.clear();
         m_target = -1;
     }
 
@@ -536,7 +714,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     }
 
     /// Предмет за стеной или в земле не выбирается: дальше поверхности под прицелом - только на pickRadius
-    private void UpdateTarget()
+    private void UpdateTarget(double now)
     {
         m_target = -1;
         if (m_worldItems.size() == 0)
@@ -550,24 +728,37 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 origin = cameraTransform.GetGlobalTranslation();
         const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
 
-        float limit = reach;
+        float surface = reach;
         Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(origin, direction, reach, LayerMask());
         if (hit !is null && hit.hasValue())
-            limit = Math::Min(limit, hit.get().distance + pickRadius);
+            surface = hit.get().distance;
 
+        float limit = reach;
         const FVector3 bodyOrigin = GetBodyOrigin();
         for (uint i = 0; i < m_worldItems.size(); ++i) {
-            const FVector3 offset = bodyOrigin + m_worldItems[i].position - origin;
-            const float along = offset.Dot(direction);
-            if (along <= 0.0f || along > limit)
+            if (Items::IsBurnedAway(m_worldItems[i], now))
                 continue;
 
-            if ((offset - direction * along).Length() > pickRadius)
+            const float radius = GetPickRadius(m_worldItems[i]);
+            const FVector3 offset = bodyOrigin + m_worldItems[i].position - origin;
+            const float along = offset.Dot(direction);
+            if (along <= 0.0f || along > limit || along > surface + radius)
+                continue;
+
+            if ((offset - direction * along).Length() > radius)
                 continue;
 
             limit = along;
             m_target = int(i);
         }
+    }
+
+    private float GetPickRadius(const WorldItem&in item) const
+    {
+        ItemDefinition@ definition = Items::Get(item.item);
+        if (!item.isPlaced || definition is null || definition.pickRadius <= 0.0f)
+            return pickRadius;
+        return definition.pickRadius;
     }
 
     private bool FindDropPoint(FVector3&out position, FVector3&out up)
@@ -670,16 +861,38 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         m_container.GetTransform().SetGlobalTranslation(GetBodyOrigin());
 
+        const double now = GameClock::Instance().GetTime();
         for (uint i = 0; i < m_worldItems.size(); ++i)
-            SpawnVisual(m_worldItems[i]);
+            SpawnVisual(i, now);
     }
 
-    private void SpawnVisual(const WorldItem&in item)
+    private int GetVisualState(const WorldItem&in item, double now) const
     {
-        if (m_container is null)
+        if (Items::IsBurnedAway(item, now))
+            return PlayerItems::VISUAL_NONE;
+        return Items::IsBurning(item, now) ? PlayerItems::VISUAL_LIT : PlayerItems::VISUAL_UNLIT;
+    }
+
+    private void UpdateVisualStates(double now)
+    {
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (GetVisualState(m_worldItems[i], now) == m_visualStates[i])
+                continue;
+
+            DestroyVisual(i);
+            SpawnVisual(i, now);
+        }
+    }
+
+    private void SpawnVisual(uint index, double now)
+    {
+        const WorldItem item = m_worldItems[index];
+        m_visualStates[index] = GetVisualState(item, now);
+        if (m_container is null || m_visualStates[index] == PlayerItems::VISUAL_NONE)
             return;
 
-        GameObject@ object = Items::Instantiate(gameObject.GetScene(), item.item, m_container);
+        const bool isLit = m_visualStates[index] == PlayerItems::VISUAL_LIT;
+        GameObject@ object = Items::Instantiate(gameObject.GetScene(), item.item, m_container, item.isPlaced, isLit);
         if (object is null)
             return;
 
@@ -690,12 +903,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         transform.SetQuaternion(GetSurfaceRotation(item.up, item.yaw));
     }
 
-    private void DestroyVisual(uint id)
+    private void DestroyVisual(uint index)
     {
-        if (m_container is null)
+        if (m_container is null || m_visualStates[index] == PlayerItems::VISUAL_NONE)
             return;
 
-        GameObject@ object = m_container.GetOrCreateChild(GetVisualName(id));
+        GameObject@ object = m_container.GetOrCreateChild(GetVisualName(m_worldItems[index].id));
         if (object !is null)
             object.Destroy();
     }

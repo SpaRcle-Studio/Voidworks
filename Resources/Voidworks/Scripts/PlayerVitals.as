@@ -4,7 +4,7 @@
 /// Сытость, вода и бодрость убывают со временем; опустевшая потребность отнимает здоровье,
 /// при сытости и воде не ниже wellFedLevel и тепле не ниже половины здоровье восстанавливается.
 /// Еда: съеденный предмет (ItemConsumed от сервера) прибавляет сытость и воду из Items.json.
-/// Вода: под осадками без укрытия сверху вода понемногу прибывает.
+/// Вода: под осадками без укрытия сверху вода понемногу прибывает; E на водоёме под прицелом (WaterSystem) - глоток.
 /// Тепло: ощущаемая температура - местная погода (LocalWeather) минус намокание и ветер плюс жар костров
 /// (PlayerInventory::GetHeatAt) и факела в руке (GetHeldHeat). Ниже comfortTemperature тепло убывает пропорционально разнице, выше - возвращается;
 /// выше hotTemperature быстрее убывает вода. Без погоды (сцена без небесных тел) температура комфортная.
@@ -51,6 +51,11 @@ namespace Vitals
     bool IsIncapacitated()
     {
         return local !is null && (local.IsSleeping() || local.IsDead());
+    }
+
+    String GetPrompt()
+    {
+        return local !is null ? local.GetPrompt() : "";
     }
 
     bool Handle(NetworkMessage@ message)
@@ -103,6 +108,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
     /// доля воды в секунду под сильными осадками
     float rainDrinkRate = 0.01f;
+    /// доля воды за глоток из водоёма (E)
+    float drinkAmount = 0.1f;
     /// слабее - не пьется и не мокнет
     float rainStart = 0.15f;
     float shelterCheckInterval = 0.5f;
@@ -317,7 +324,13 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private void HandleInput()
     {
         Input@ input = Input::Instance();
-        if (input.IsKeyboardCaptured() || !input.GetKeyDown(KeyCode::Z))
+        if (input.IsKeyboardCaptured())
+            return;
+
+        if (input.GetKeyDown(KeyCode::E) && CanDrink())
+            Drink();
+
+        if (!input.GetKeyDown(KeyCode::Z))
             return;
 
         if (m_isSleeping) {
@@ -337,6 +350,32 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
         m_isSleeping = true;
         m_sleepRepeatTimer = 0.0f;
+    }
+
+    /// Вода под прицелом, и предмет под прицелом её не заслоняет (E - подбор)
+    private bool CanDrink()
+    {
+        PlayerInventory@ inventory = PlayerItems::local;
+        if (m_isDead || m_isSleeping || inventory is null || inventory.IsOpen() || inventory.HasTarget())
+            return false;
+        return inventory.GetWaterDistance() >= 0.0f;
+    }
+
+    private void Drink()
+    {
+        if (m_thirst >= 0.999f) {
+            Notify("Not thirsty");
+            return;
+        }
+
+        Add(Vitals::THIRST, drinkAmount);
+        Notify("Drinking");
+    }
+
+    /// Подсказка под прицелом, пусто - нет
+    String GetPrompt()
+    {
+        return CanDrink() ? "[E] Drink" : "";
     }
 
     private void UpdateEnvironment(float dt)

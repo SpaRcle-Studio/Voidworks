@@ -1,0 +1,132 @@
+/// Рельеф планеты: шум и высота поверхности. Общий для плотности (PlanetDensity.srsl), уровня воды (PlanetWater.srsl)
+/// и шейдеров, которым нужна форма поверхности. Подключающий файл объявляет vec4 planetShape и planetSeed
+/// (см. PlanetDensity.srsl).
+
+#ifndef VOIDWORKS_PLANET_SHAPE_SRSL
+#define VOIDWORKS_PLANET_SHAPE_SRSL
+
+/// ------------------------------------------ шум ------------------------------------------
+/// Хеш по перестановке mod 289 в float - точный для любых координат (int-перестановка переполнялась бы на планете)
+
+float mod289(float x) {
+    return x - floor(x * (1.0 / 289.0)) * 289.0;
+}
+
+vec3 mod289v(vec3 x) {
+    return x - floor(x * (1.0 / 289.0)) * 289.0;
+}
+
+float permute289(float x) {
+    return mod289(((x * 34.0) + 10.0) * x);
+}
+
+float hashCell(vec3 c) {
+    return permute289(permute289(permute289(c.x) + c.y) + c.z);
+}
+
+vec3 gradientOf(float h) {
+    vec3 g = vec3(fract(h * 0.0347), fract(h * 0.1563), fract(h * 0.2791)) * 2.0 - vec3(1.0);
+    return normalize(g + vec3(0.0001));
+}
+
+float smootherStep(float t) {
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+/// Градиентный шум, примерно [-1, 1]
+float gradientNoise(vec3 p) {
+    vec3 cell = floor(p);
+    vec3 f = p - cell;
+    vec3 c = mod289v(cell);
+    vec3 c1 = mod289v(cell + vec3(1.0));
+
+    float n000 = dot(gradientOf(hashCell(vec3(c.x, c.y, c.z))), f - vec3(0.0, 0.0, 0.0));
+    float n100 = dot(gradientOf(hashCell(vec3(c1.x, c.y, c.z))), f - vec3(1.0, 0.0, 0.0));
+    float n010 = dot(gradientOf(hashCell(vec3(c.x, c1.y, c.z))), f - vec3(0.0, 1.0, 0.0));
+    float n110 = dot(gradientOf(hashCell(vec3(c1.x, c1.y, c.z))), f - vec3(1.0, 1.0, 0.0));
+    float n001 = dot(gradientOf(hashCell(vec3(c.x, c.y, c1.z))), f - vec3(0.0, 0.0, 1.0));
+    float n101 = dot(gradientOf(hashCell(vec3(c1.x, c.y, c1.z))), f - vec3(1.0, 0.0, 1.0));
+    float n011 = dot(gradientOf(hashCell(vec3(c.x, c1.y, c1.z))), f - vec3(0.0, 1.0, 1.0));
+    float n111 = dot(gradientOf(hashCell(vec3(c1.x, c1.y, c1.z))), f - vec3(1.0, 1.0, 1.0));
+
+    vec3 u = vec3(smootherStep(f.x), smootherStep(f.y), smootherStep(f.z));
+
+    float nx00 = mix(n000, n100, u.x);
+    float nx10 = mix(n010, n110, u.x);
+    float nx01 = mix(n001, n101, u.x);
+    float nx11 = mix(n011, n111, u.x);
+    float nxy0 = mix(nx00, nx10, u.y);
+    float nxy1 = mix(nx01, nx11, u.y);
+
+    return mix(nxy0, nxy1, u.z) * 1.6;
+}
+
+/// Сколько октав шума с базовой длиной волны wavelength (м) различимо на сетке с шагом lodMeters.
+/// Октавы мельче двух вокселей LOD не видны (дают только алиасинг), а стоят дороже всего
+int octavesFor(float wavelength, int maxOctaves, float lodMeters) {
+    int count = 0;
+    float w = wavelength;
+    for (int i = 0; i < maxOctaves; i++) {
+        if (w < lodMeters * 2.0) {
+            break;
+        }
+        count += 1;
+        w *= 0.5;
+    }
+    return count;
+}
+
+/// Нормировка - по полному числу октав maxOctaves: отброшенные мелкие октавы не должны менять масштаб рельефа между LOD
+float fbm(vec3 p, int octaves, int maxOctaves) {
+    float sum = 0.0;
+    float amplitude = 0.5;
+    for (int i = 0; i < octaves; i++) {
+        sum += gradientNoise(p) * amplitude;
+        p = p * 2.03 + vec3(19.1, 7.3, 11.7);
+        amplitude *= 0.5;
+    }
+    return sum / (1.0 - pow(0.5, float(maxOctaves)));
+}
+
+/// Хребты: [0, 1], острые гребни
+float ridgedFbm(vec3 p, int octaves, int maxOctaves) {
+    float sum = 0.0;
+    float amplitude = 0.5;
+    float weight = 1.0;
+    for (int i = 0; i < octaves; i++) {
+        float n = 1.0 - abs(gradientNoise(p));
+        n = n * n * weight;
+        weight = clamp(n * 1.5, 0.0, 1.0);
+        sum += n * amplitude;
+        p = p * 2.07 + vec3(5.7, 31.3, 3.1);
+        amplitude *= 0.5;
+    }
+    return sum / (1.0 - pow(0.5, float(maxOctaves)));
+}
+
+/// ------------------------------------------ рельеф ------------------------------------------
+
+/// Высота поверхности над радиусом planetShape.x в точке сферы q (м, относительно центра, |q| = радиус).
+/// lodMeters - шаг сетки вокселей: октавы мельче него не считаются
+float surfaceHeight(vec3 q, float lodMeters) {
+    vec3 s = q + planetSeed.xyz * 1000.0;
+
+    /// материки и низины
+    float continents = fbm(s / 7000.0, octavesFor(7000.0, 4, lodMeters), 4);
+    float base = continents * 350.0;
+
+    /// горные районы: маска + хребты
+    float mountainMask = smoothstep(0.05, 0.45, fbm(s / 9000.0 + vec3(3.1, 1.7, 8.3), octavesFor(9000.0, 3, lodMeters), 3));
+    float mountains = 0.0;
+    if (mountainMask > 0.0) {
+        mountains = ridgedFbm(s / 2600.0, octavesFor(2600.0, 6, lodMeters), 6) * 1600.0 * mountainMask;
+    }
+
+    /// холмы и мелкий рельеф
+    float hills = fbm(s / 650.0, octavesFor(650.0, 4, lodMeters), 4) * 70.0;
+    float detail = fbm(s / 45.0, octavesFor(45.0, 3, lodMeters), 3) * 2.5;
+
+    return (base + mountains + hills + detail) * planetShape.y;
+}
+
+#endif

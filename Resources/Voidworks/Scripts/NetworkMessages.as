@@ -66,7 +66,7 @@ class InventoryMoveCommand : NetworkMessage
     uint count = 0;
 }
 
-/// Выбросить предметы из ячейки slot; положение - как у WorldItem
+/// Выбросить предметы из ячейки slot; положение - как у WorldItem. isPlaced - поставить один (Items.json: placeable)
 class ItemDropRequest : NetworkMessage
 {
     uint slot = 0;
@@ -74,6 +74,22 @@ class ItemDropRequest : NetworkMessage
     String body;
     FVector3 position;
     FVector3 up;
+    bool isPlaced = false;
+}
+
+/// Подкинуть один предмет-топливо из ячейки slot в горючий поставленный предмет мира id
+class ItemFuelRequest : NetworkMessage
+{
+    uint id = 0;
+    uint slot = 0;
+}
+
+/// Предмет item в руке сгорел: убрать count штук из ячейки slot
+class ItemBurnRequest : NetworkMessage
+{
+    uint slot = 0;
+    String item;
+    uint count = 0;
 }
 
 /// Подобрать предмет мира id - сколько поместится в инвентарь

@@ -39,7 +39,7 @@ class HeldItem : ScriptBehaviour
             return;
 
         GameObject@ parent = GetAnchor();
-        @m_visual = Items::Instantiate(gameObject.GetScene(), item, parent);
+        @m_visual = Items::Instantiate(gameObject.GetScene(), item, parent, true, true);
         if (m_visual is null)
             return;
 

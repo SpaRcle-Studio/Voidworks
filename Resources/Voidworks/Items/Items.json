@@ -2,14 +2,15 @@
     "items": [
         { "id": "stone", "name": "Stone", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Stone.prefab" },
         { "id": "flint", "name": "Flint", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab" },
-        { "id": "stick", "name": "Stick", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab" },
-        { "id": "log", "name": "Log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab" },
+        { "id": "stick", "name": "Stick", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab", "fuel": 240 },
+        { "id": "log", "name": "Log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab", "fuel": 900 },
         { "id": "fiber", "name": "Plant fiber", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Fiber.prefab" },
         { "id": "berries", "name": "Berries", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab", "food": 0.08, "water": 0.08 },
         {
             "id": "campfire", "name": "Campfire", "maxStack": 1, "placeable": true,
             "prefab": "Voidworks/Prefabs/Items/Campfire.prefab", "effect": "Voidworks/Prefabs/Effects/CampfireFire.prefab",
-            "heat": 22, "heatRadius": 5
+            "litPrefab": "Voidworks/Prefabs/Items/CampfireEmbers.prefab",
+            "heat": 22, "heatRadius": 5, "burnTime": 1200, "maxBurnTime": 2700, "pickRadius": 0.6
         },
         {
             "id": "bedroll", "name": "Bedroll", "maxStack": 1, "placeable": true,
@@ -17,8 +18,9 @@
         },
         {
             "id": "torch", "name": "Torch", "maxStack": 4, "placeable": true, "holdable": true,
-            "prefab": "Voidworks/Prefabs/Items/Torch.prefab", "effect": "Voidworks/Prefabs/Effects/TorchFire.prefab",
-            "heat": 5, "heatRadius": 2, "heldHeat": 3
+            "prefab": "Voidworks/Prefabs/Items/Torch.prefab", "droppedPrefab": "Voidworks/Prefabs/Items/TorchDropped.prefab",
+            "effect": "Voidworks/Prefabs/Effects/TorchFire.prefab",
+            "heat": 5, "heatRadius": 2, "heldHeat": 3, "burnTime": 900, "burnsAway": true, "heldBurnTime": 900
         }
     ]
 }

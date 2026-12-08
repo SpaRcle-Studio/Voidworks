@@ -1,0 +1,49 @@
+/// Уровень воды для WaterSystem (waterShader): глубина точки сетки террейна под поверхностью водоёма в метрах,
+/// -1e6 - водоёма нет. Константы - те же, что у PlanetDensity.srsl (выставляет TerrainChunkDataMarchingCubesGenerator).
+
+ShaderType Compute;
+
+[[ssbo(values)]] float[] values;
+
+/// Набор push-констант повторяет PlanetDensity.srsl: при другом числе скаляров раскладка блока на CPU
+/// расходится с GLSL (ассерт "Push constants size is too big")
+[[const], [uniform]] int densityCountAxis = 0;
+[[const], [uniform]] float isoLevel = 1.0;
+[[const], [uniform]] ivec3 chunkCoord = ivec3(0, 0, 0);
+[[const], [uniform]] int lodScale = 1;
+[[const], [uniform]] int hasDensityOffsets = 0;
+[[const], [uniform]] vec3 voxelSize = vec3(1.0, 1.0, 1.0);
+[[const], [uniform]] vec4 terrainUp = vec4(0.0, 0.0, 0.0, 1.0);
+
+[[const], [uniform]] vec4 planetShape = vec4(20000.0, 1.0, 1.0, 600.0);
+[[const], [uniform]] vec4 planetSeed = vec4(17.0, 113.0, 59.0, 0.0);
+[[const], [uniform]] vec4 planetLake = vec4(0.0, 0.0, 0.0, 0.0);
+
+#include <Voidworks/Shaders/PlanetShape.srsl>
+#include <Voidworks/Shaders/PlanetWater.srsl>
+
+[[THREADS(8, 8, 8)]]
+void compute() {
+    ivec3 voxelPos = ivec3(GLOBAL_INVOCATION_ID.xyz);
+
+    if (any(greaterThanEqual(voxelPos, ivec3(densityCountAxis)))) {
+       return;
+    }
+
+    int index = voxelPos.x
+             + voxelPos.y * densityCountAxis
+             + voxelPos.z * densityCountAxis * densityCountAxis;
+
+    ivec3 densityPoint = chunkCoord * ivec3(densityCountAxis - 2) + ivec3(1) + (voxelPos - ivec3(1)) * ivec3(lodScale);
+    vec3 p = (vec3(densityPoint) - vec3(0.5)) * voxelSize - terrainUp.xyz;
+
+    float radius = length(p);
+    vec3 up = p / max(radius, 0.001);
+
+    float depth = -1000000.0 + isoLevel * 0.0 + float(hasDensityOffsets) * 0.0;
+    if (planetWaterMask(up) > 0.0) {
+        depth = planetWaterLevel(up) - radius;
+    }
+
+    values[index] = depth;
+}

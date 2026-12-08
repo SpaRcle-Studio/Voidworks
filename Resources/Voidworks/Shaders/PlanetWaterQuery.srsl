@@ -1,5 +1,6 @@
-/// Уровень воды для WaterSystem (waterShader): глубина точки сетки террейна под поверхностью водоёма в метрах,
-/// -1e6 - водоёма нет. Константы - те же, что у PlanetDensity.srsl (выставляет TerrainChunkDataMarchingCubesGenerator).
+/// Уровень воды для WaterSystem (waterShader), на точку сетки террейна два значения: глубина под поверхностью
+/// водоёма в метрах (-1e6 - водоёма нет) и 1, если точка внутри водоёма (0 - вне его, вода сюда только заливается).
+/// Константы - те же, что у PlanetDensity.srsl (выставляет TerrainChunkDataMarchingCubesGenerator).
 
 ShaderType Compute;
 
@@ -40,10 +41,13 @@ void compute() {
     float radius = length(p);
     vec3 up = p / max(radius, 0.001);
 
+    vec3 water = planetWater(up);
+
     float depth = -1000000.0 + isoLevel * 0.0 + float(hasDensityOffsets) * 0.0;
-    if (planetWaterMask(up) > 0.0) {
-        depth = planetWaterLevel(up) - radius;
+    if (water.z > 0.0) {
+        depth = planetShape.x + water.x - radius;
     }
 
-    values[index] = depth;
+    values[index * 2] = depth;
+    values[index * 2 + 1] = water.y;
 }

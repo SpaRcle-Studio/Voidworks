@@ -11,6 +11,10 @@
         {
             "id": "torch", "result": "torch", "count": 1,
             "ingredients": [ { "item": "stick", "count": 1 }, { "item": "fiber", "count": 2 } ]
+        },
+        {
+            "id": "flask", "result": "flask", "count": 1,
+            "ingredients": [ { "item": "log", "count": 1 }, { "item": "fiber", "count": 2 } ]
         }
     ]
 }

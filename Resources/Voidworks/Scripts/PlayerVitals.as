@@ -5,7 +5,9 @@
 /// при сытости и воде не ниже wellFedLevel и тепле не ниже половины здоровье восстанавливается.
 /// Еда: съеденный предмет (ItemConsumed от сервера) прибавляет сытость и воду из Items.json.
 /// Вода: под осадками без укрытия сверху вода понемногу прибывает; E на водоёме под прицелом (WaterSystem) - глоток.
-/// Тепло: ощущаемая температура - местная погода (LocalWeather) минус намокание и ветер плюс жар костров
+/// Воздух: с головой (камерой) под водой запас воздуха кончается за breathDuration реальных секунд, дальше тонущий
+/// теряет здоровье; над водой запас быстро восстанавливается. Шкалы нет - только строка состояния.
+/// Тепло: ощущаемая температура - местная погода (LocalWeather) минус намокание (осадки, вода) и ветер плюс жар костров
 /// (PlayerInventory::GetHeatAt) и факела в руке (GetHeldHeat). Ниже comfortTemperature тепло убывает пропорционально разнице, выше - возвращается;
 /// выше hotTemperature быстрее убывает вода. Без погоды (сцена без небесных тел) температура комфортная.
 /// Сон (Z): бодрость восстанавливается за sleepDuration секунд, рядом с лежанкой быстрее, сытость и вода убывают
@@ -98,8 +100,14 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     float coldLossPerDegree = 0.0003f;
     /// доля тепла в секунду в комфорте, у огня быстрее
     float warmingRate = 0.01f;
-    /// на сколько градусов холоднее под сильными осадками без укрытия
+    /// на сколько градусов холоднее под сильными осадками без укрытия и в воде
     float wetChill = 6.0f;
+    float waterChill = 8.0f;
+    /// реальные секунды: запас воздуха под водой и его восстановление над водой
+    float breathDuration = 30.0f;
+    float breathRecovery = 4.0f;
+    /// доля здоровья в реальную секунду без воздуха
+    float drowningDamage = 0.05f;
     /// градусов за каждый м/с ветра сверх windCalm
     float windChill = 0.5f;
     float windCalm = 3.0f;
@@ -145,6 +153,9 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isSheltered = false;
     private float m_shelterTimer = 0.0f;
     private bool m_isDrinkingRain = false;
+    private bool m_isInWater = false;
+    private bool m_isHeadUnderwater = false;
+    private float m_breath = 1.0f;
 
     /// временное сообщение строки состояния
     private String m_notice;
@@ -222,6 +233,11 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         if (m_isDead || m_isSleeping)
             return "";
 
+        if (m_isHeadUnderwater && m_breath <= 0.0f)
+            return "Drowning - swim up!";
+        if (m_isHeadUnderwater && m_breath < 0.35f)
+            return "Out of air";
+
         if (m_noticeTimer > 0.0f)
             return m_notice;
 
@@ -284,6 +300,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
         HandleInput();
         UpdateEnvironment(dt);
+        UpdateBreath(dt);
         Simulate(gameDt);
         UpdateSleepState(dt);
 
@@ -356,7 +373,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private bool CanDrink()
     {
         PlayerInventory@ inventory = PlayerItems::local;
-        if (m_isDead || m_isSleeping || inventory is null || inventory.IsOpen() || inventory.HasTarget())
+        if (m_isDead || m_isSleeping || m_isHeadUnderwater || inventory is null || inventory.IsOpen() || inventory.HasTarget())
             return false;
         return inventory.GetWaterDistance() >= 0.0f;
     }
@@ -392,8 +409,12 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         m_heat = inventory !is null ? inventory.GetHeatAt(position) + inventory.GetHeldHeat() : 0.0f;
         m_restBonus = inventory !is null && m_isSleeping ? inventory.GetRestBonusAt(position) : 1.0f;
 
+        WaterSystem@ water = m_player !is null ? m_player.GetWater() : null;
+        m_isInWater = m_player !is null && m_player.IsInWater();
+        m_isHeadUnderwater = water !is null && water.IsCameraUnderwater();
+
         if (!LocalWeather::isValid) {
-            m_feltTemperature = comfortTemperature + m_heat;
+            m_feltTemperature = comfortTemperature + m_heat - (m_isInWater ? waterChill : 0.0f);
             m_isDrinkingRain = false;
             return;
         }
@@ -402,10 +423,25 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         float felt = LocalWeather::temperature;
         if (isWet)
             felt -= wetChill * LocalWeather::precipitation;
+        if (m_isInWater)
+            felt -= waterChill;
         felt -= windChill * Math::Max(LocalWeather::wind - windCalm, 0.0f);
         m_feltTemperature = felt + m_heat;
 
         m_isDrinkingRain = isWet;
+    }
+
+    /// Реальное время: задержать дыхание нельзя ускорением игровых часов
+    private void UpdateBreath(float dt)
+    {
+        if (!m_isHeadUnderwater) {
+            m_breath = Math::Min(m_breath + dt / breathRecovery, 1.0f);
+            return;
+        }
+
+        m_breath = Math::Max(m_breath - dt / breathDuration, 0.0f);
+        if (m_breath <= 0.0f)
+            m_health = Math::Max(m_health - drowningDamage * dt, 0.0f);
     }
 
     /// Луч вверх от головы: попадание не в сетевой объект (персонажи) - над игроком крыша, скала или крона
@@ -556,6 +592,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         m_health = 1.0f;
         m_rest = 1.0f;
         m_warmth = 1.0f;
+        m_breath = 1.0f;
         m_hunger = Math::Max(m_hunger, level);
         m_thirst = Math::Max(m_thirst, level);
     }
@@ -612,6 +649,10 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             text += " (fire +" + String::FromFloat(m_heat, 1) + ")";
         if (m_isSheltered)
             text += ", sheltered";
+        if (m_isInWater)
+            text += ", in water";
+        if (m_breath < 1.0f)
+            text += ", air " + int(m_breath * 100.0f + 0.5f);
         if (m_isSleeping)
             text += ", sleeping";
         if (m_isDead)

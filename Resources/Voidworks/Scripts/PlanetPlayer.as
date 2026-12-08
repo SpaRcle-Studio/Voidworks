@@ -1,5 +1,8 @@
 /// Игрок на сферической планете.
 /// Ходьба: CharacterController, ось капсулы и "вверх" - против гравитации GravityField планеты.
+/// Плавание: центр игрока глубже swimDepth под поверхностью воды (WaterSystem опорного тела) - гравитации нет, движение
+/// по взгляду камеры, Space/C - вверх/вниз; без команды вниз вода выталкивает центр к floatDepth (голова над водой).
+/// Space, стоя на дне у поверхности, - прыжок на берег.
 /// Полёт (F): без гравитации и коллизий, Shift - ускорение, Ctrl - ещё быстрее (для облёта планеты),
 /// Alt - перелёты между планетами (множители перемножаются).
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
@@ -20,6 +23,12 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     float walkSpeed = 5.0f;
     float runSpeed = 12.0f;
     float jumpSpeed = 6.0f;
+    float swimSpeed = 2.5f;
+    float swimSprintSpeed = 4.5f;
+    /// глубина центра игрока (м), с которой он плывёт; выходит из воды на 0.15 м мельче
+    float swimDepth = 0.4f;
+    /// камера на 0.7 м выше центра: ближе к воде ближняя плоскость при взгляде вниз режет поверхность
+    float floatDepth = 0.3f;
     float flySpeed = 30.0f;
     float flyBoost = 15.0f;
     float flyTurboBoost = 300.0f;
@@ -63,6 +72,10 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private float m_pitchSign = -1.0f;
     private float m_verticalSpeed = 0.0f;
     private bool m_isFlying = true;
+    private bool m_isSwimming = false;
+    private bool m_isInWater = false;
+    /// после прыжка из воды игрок не плывёт, пока не вылетит из неё
+    private float m_swimBlockTime = 0.0f;
     private bool m_isInitialized = false;
     private bool m_isInGame = false;
     private bool m_isSpawning = false;
@@ -597,10 +610,70 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         transform.SetGlobalTranslation(transform.GetGlobalTranslation() + direction * (speed * dt));
     }
 
+    /// Центр игрока в воде (по прошлому шагу физики)
+    bool IsInWater() const
+    {
+        return m_isInWater;
+    }
+
+    bool IsSwimming() const
+    {
+        return m_isSwimming;
+    }
+
+    /// Вода опорного тела, null - её нет
+    WaterSystem@ GetWater()
+    {
+        return PlanetWater::Find(m_system);
+    }
+
+    /// Глубина центра игрока под поверхностью воды; ниже нуля - над водой или воды нет
+    private float UpdateWaterState(const FVector3&in position, float dt)
+    {
+        WaterSystem@ water = PlanetWater::Find(m_system);
+        float depth = -1.0f;
+        if (water !is null && water.IsUnderwater(position))
+            depth = water.GetDepthAt(position);
+
+        m_isInWater = depth > 0.0f;
+        m_swimBlockTime -= dt;
+        m_isSwimming = m_swimBlockTime <= 0.0f && (m_isSwimming ? depth > swimDepth - 0.15f : depth > swimDepth);
+        return depth;
+    }
+
+    private void Swim(float depth, float dt)
+    {
+        Input@ input = Input::Instance();
+        const float speed = input.GetKey(KeyCode::LShift) ? swimSprintSpeed : swimSpeed;
+
+        FVector3 velocity = GetInputDirection(true) * speed;
+        const float vertical = velocity.Dot(m_up);
+
+        /// У поверхности вверх не всплыть: голова и так над водой
+        if (depth < floatDepth && vertical > 0.0f)
+            velocity -= m_up * vertical;
+
+        /// Ныряние (взгляд или C вниз) не выталкивается
+        if (vertical > -0.2f * speed)
+            velocity += m_up * Math::Clamp((depth - floatDepth) * 2.0f, -1.0f, 1.5f);
+
+        m_verticalSpeed = 0.0f;
+        if (input.GetKeyDown(KeyCode::Space) && !Vitals::IsIncapacitated() && m_controller.IsGrounded() && depth < floatDepth + 0.4f) {
+            m_isSwimming = false;
+            m_swimBlockTime = 0.6f;
+            m_verticalSpeed = jumpSpeed;
+        }
+
+        m_controller.Move(velocity * dt, minMoveDistance, dt);
+    }
+
     void FixedUpdate()
     {
-        if (!m_isInGame || !m_isInitialized || m_isFlying || m_controller is null || gameObject is null)
+        if (!m_isInGame || !m_isInitialized || m_isFlying || m_controller is null || gameObject is null) {
+            m_isSwimming = false;
+            m_isInWater = false;
             return;
+        }
 
         Input@ input = Input::Instance();
         const float dt = Time::Instance().FixedDeltaTime();
@@ -609,6 +682,12 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         const float gravity = GetGravity(position).Length();
 
         m_controller.SetUpDirection(m_up);
+
+        const float waterDepth = UpdateWaterState(position, dt);
+        if (m_isSwimming) {
+            Swim(waterDepth, dt);
+            return;
+        }
 
         const float speed = input.GetKey(KeyCode::LShift) ? runSpeed : walkSpeed;
         FVector3 displacement = GetInputDirection(false) * (speed * dt);

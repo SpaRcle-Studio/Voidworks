@@ -117,6 +117,13 @@ class ItemConsumed : NetworkMessage
     String item;
 }
 
+/// Наполнить у воды один предмет ячейки slot (Items.json: filledItem). Воду под прицелом проверяет игрок:
+/// у сервера нет террейна
+class ItemFillRequest : NetworkMessage
+{
+    uint slot = 0;
+}
+
 /// Выбросить весь инвентарь (смерть): непустые ячейки по порядку ложатся в точки positions по кругу,
 /// положения - как у WorldItem
 class InventoryDropAllRequest : NetworkMessage

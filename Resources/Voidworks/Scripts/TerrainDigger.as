@@ -6,6 +6,8 @@
 /// Правки остальных тел у игрока остаются с последнего посещения и обновятся при возвращении.
 /// Копать можно только после набора правок опорного тела.
 /// Террейн - поверхность опорного тела CelestialSystem: включена только она, поэтому луч попадает в нее.
+/// Консоль: dig <вперёд> <вправо> <вниз> [радиус] [раз] [fill] - кисть в точке со сдвигом в метрах от камеры по горизонту
+/// (как копание мышью, вместе с отправкой серверу); fill - насыпать.
 
 namespace TerrainEdits
 {
@@ -25,7 +27,7 @@ namespace TerrainEdits
     }
 }
 
-class TerrainDigger : ScriptBehaviour
+class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 {
     EntityRef<GameObject> camera;
     EntityRef<GameObject> solarSystem;
@@ -51,11 +53,66 @@ class TerrainDigger : ScriptBehaviour
             systemObject.GetComponent(@m_system);
 
         @TerrainEdits::digger = this;
+        ConsoleCommands::Register("dig", "dig <forward> <right> <down> [radius] [times] [fill]", "dig or fill terrain at an offset from the camera", this);
     }
 
     void OnDestroy()
     {
+        ConsoleCommands::Unregister(this);
         @TerrainEdits::digger = null;
+    }
+
+    bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)
+    {
+        if (!(command == "dig"))
+            return false;
+
+        Vector<String> words = arguments.SplitWords();
+        if (words.size() < 3) {
+            output = "usage: dig <forward> <right> <down> [radius] [times] [fill]";
+            return true;
+        }
+
+        GameObject@ cameraObject = camera.get();
+        CelestialBody@ body = m_system !is null ? m_system.referenceBody.get() : null;
+        Terrain@ terrain = body !is null ? FindTerrain(body) : null;
+        if (cameraObject is null || terrain is null || !m_isSynced) {
+            output = "no terrain to dig";
+            return true;
+        }
+
+        Transform@ cameraTransform = cameraObject.GetTransform();
+        const FVector3 origin = cameraTransform.GetGlobalTranslation();
+        const FVector3 up = terrain.GetUpDirection(origin);
+        FVector3 forward = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+        forward = forward - up * forward.Dot(up);
+        forward = forward / forward.Length();
+        const FVector3 right = up.Cross(forward);
+
+        const FVector3 point = origin + forward * words[0].ToFloat(0.0f) + right * words[1].ToFloat(0.0f) - up * words[2].ToFloat(0.0f);
+        const float brush = words.size() > 3 ? words[3].ToFloat(radius) : radius;
+        const int times = words.size() > 4 ? int(words[4].ToFloat(1.0f)) : 1;
+        const bool isAdditive = words.size() > 5 && words[5] == "fill";
+
+        for (int i = 0; i < times; ++i) {
+            TerrainEditCommand edit;
+            edit.body = body.GetGameObject().GetName();
+            edit.position = terrain.ToTerrainSpace(point);
+            edit.radius = brush;
+            edit.strength = strength;
+            edit.isAdditive = isAdditive;
+
+            Apply(edit);
+
+            SerializedValue data;
+            if (data.Store(edit))
+                Session::client.Send(data);
+        }
+
+        const FVector3 local = terrain.ToTerrainSpace(point);
+        output = (isAdditive ? "filled" : "dug") + " " + times + "x r " + brush + " at " + String::FromFloat(local.x, 1) + " "
+            + String::FromFloat(local.y, 1) + " " + String::FromFloat(local.z, 1);
+        return true;
     }
 
     void Update(float dt)

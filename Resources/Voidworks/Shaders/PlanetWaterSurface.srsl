@@ -1,4 +1,4 @@
-/// Поверхность воды планеты: материал Voidworks/Materials/Water.mat у WaterSystem. Параметры рельефа и озера -
+/// Поверхность воды планеты: материал Voidworks/Materials/Water.mat у WaterSystem. Параметры рельефа и водоёмов -
 /// densityParameters террейна, их передаёт WaterSystem через ShaderGlobals.
 
 [[uniform(SHARED)]] vec4 planetShape;
@@ -8,12 +8,9 @@
 #include <Voidworks/Shaders/PlanetShape.srsl>
 #include <Voidworks/Shaders/PlanetWater.srsl>
 
-float waterSurfaceLevel(vec3 position) {
-    return planetWaterLevel(normalize(position));
-}
-
-float waterSurfaceMask(vec3 position) {
-    return planetWaterMask(normalize(position));
+vec2 waterSurface(vec3 position) {
+    vec3 water = planetWater(normalize(position));
+    return vec2(planetShape.x + water.x, water.y);
 }
 
 #include <Engine/Shaders/Water/water-surface.srsl>

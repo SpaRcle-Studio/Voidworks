@@ -171,21 +171,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
     private WaterSystem@ GetWaterSystem()
     {
-        if (m_system is null)
-            return null;
-
-        CelestialBody@ body = m_system.referenceBody.get();
-        if (body is null)
-            return null;
-
-        GameObject@ surface = body.surface.get();
-        if (surface is null)
-            return null;
-
-        WaterSystem@ water;
-        if (!surface.GetComponent(@water))
-            return null;
-        return water;
+        return PlanetWater::Find(m_system);
     }
 
     /// Горящий не подбирается: вместо [E] - запас топлива и [R], если выбрано топливо
@@ -256,7 +242,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     }
 
     /// Подсказка использования выбранного предмета, пусто - его нельзя использовать
-    String GetUsePrompt() const
+    String GetUsePrompt()
     {
         if (m_isOpen || !m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty())
             return "";
@@ -270,8 +256,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (definition.heldBurnTime > 0.0f && item == GetHeldItem())
             fuel = "  -  " + FormatPercent(GetHeldFuelLevel(definition));
 
+        if (!definition.filledItem.empty())
+            return GetWaterDistance() >= 0.0f ? "[R] Fill " + definition.name : "";
         if (definition.IsEdible())
-            return "[R] Eat " + definition.name;
+            return (definition.food > 0.0f ? "[R] Eat " : "[R] Drink ") + definition.name;
         if (definition.isPlaceable)
             return "[R] Place " + definition.name + fuel;
         return "";
@@ -285,7 +273,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return Math::Clamp(1.0f - m_heldBurned / definition.heldBurnTime, 0.0f, 1.0f);
     }
 
-    /// Съедобный предмет съедается (результат приходит от сервера), ставящийся - ставится под прицел
+    /// Съедобный предмет съедается (результат приходит от сервера), ставящийся - ставится под прицел,
+    /// наполняемый (фляга) - наполняется, если под прицелом вода
     void Use(uint slot)
     {
         if (!m_inventory.IsValidSlot(slot) || m_inventory.slots[slot].IsEmpty())
@@ -297,6 +286,18 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         if (definition.isPlaceable) {
             Drop(slot, 1, true);
+            return;
+        }
+
+        if (!definition.filledItem.empty()) {
+            if (GetWaterDistance() >= 0.0f) {
+                ItemFillRequest fill;
+                fill.slot = slot;
+
+                SerializedValue fillData;
+                if (fillData.Store(fill))
+                    Session::client.Send(fillData);
+            }
             return;
         }
 

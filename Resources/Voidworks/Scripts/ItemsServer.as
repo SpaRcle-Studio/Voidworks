@@ -81,6 +81,12 @@ class ItemsServer
             return true;
         }
 
+        ItemFillRequest@ fill = cast<ItemFillRequest>(message);
+        if (fill !is null) {
+            Fill(session, player, fill.slot);
+            return true;
+        }
+
         InventoryDropAllRequest@ dropAll = cast<InventoryDropAllRequest>(message);
         if (dropAll !is null) {
             DropAll(session, player, dropAll);
@@ -119,8 +125,16 @@ class ItemsServer
 
         const String item = m_inventories[index].slots[slot].item;
         ItemDefinition@ definition = Items::Get(item);
-        if (definition is null || !definition.IsEdible() || m_inventories[index].Take(slot, 1) == 0)
+        if (definition is null || !definition.IsEdible())
             return;
+
+        if (!definition.emptyItem.empty()) {
+            if (!m_inventories[index].ReplaceOne(slot, definition.emptyItem))
+                return;
+        }
+        else if (m_inventories[index].Take(slot, 1) == 0) {
+            return;
+        }
 
         SendInventory(session, player, index);
 
@@ -130,6 +144,20 @@ class ItemsServer
         SerializedValue data;
         if (data.Store(consumed))
             session.SendTo(player, data);
+    }
+
+    private void Fill(NetworkSession@ session, uint player, uint slot)
+    {
+        const uint index = GetInventory(player);
+        if (!m_inventories[index].IsValidSlot(slot))
+            return;
+
+        ItemDefinition@ definition = Items::Get(m_inventories[index].slots[slot].item);
+        if (definition is null || definition.filledItem.empty())
+            return;
+
+        if (m_inventories[index].ReplaceOne(slot, definition.filledItem))
+            SendInventory(session, player, index);
     }
 
     private void Craft(NetworkSession@ session, uint player, const String&in id)

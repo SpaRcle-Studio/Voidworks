@@ -17,6 +17,10 @@ class ItemDefinition
     /// съедобный: сколько сытости и воды (доли шкалы) дает один предмет
     float food = 0.0f;
     float water = 0.0f;
+    /// что остаётся в ячейке после съеденного (пустая фляга); пусто - ничего
+    String emptyItem;
+    /// чем становится, если наполнить у воды (WaterSystem под прицелом); пусто - не наполняется
+    String filledItem;
     /// ставится в мир использованием (PlayerInventory::Use); heat и restBonus действуют только у поставленного
     bool isPlaceable = false;
     /// на сколько метров взгляд может пройти мимо поставленного предмета, чтобы его выбрать; 0 - как у мелких
@@ -111,6 +115,10 @@ namespace Items
 
             definition.food = GetFloat(entry, "food", 0.0f);
             definition.water = GetFloat(entry, "water", 0.0f);
+            if (entry.Has("emptyItem"))
+                definition.emptyItem = String(entry.Get("emptyItem").GetString());
+            if (entry.Has("filledItem"))
+                definition.filledItem = String(entry.Get("filledItem").GetString());
             definition.isPlaceable = entry.Has("placeable") && entry.Get("placeable").GetBool();
             definition.pickRadius = GetFloat(entry, "pickRadius", 0.0f);
             definition.heat = GetFloat(entry, "heat", 0.0f);
@@ -360,6 +368,29 @@ class Inventory
         for (uint i = slots.size(); i > 0 && count > 0; --i) {
             if (slots[i - 1].item == item)
                 count -= Take(i - 1, count);
+        }
+        return true;
+    }
+
+    /// Один предмет ячейки slot становится item: в той же ячейке, если она опустела, иначе - куда поместится.
+    /// Все или ничего: без места инвентарь не меняется
+    bool ReplaceOne(uint slot, const String&in item)
+    {
+        if (!IsValidSlot(slot) || slots[slot].IsEmpty())
+            return false;
+
+        const Vector<ItemStack> before = slots;
+        Take(slot, 1);
+
+        if (slots[slot].IsEmpty()) {
+            slots[slot].item = item;
+            slots[slot].count = 1;
+            return true;
+        }
+
+        if (Add(item, 1) > 0) {
+            slots = before;
+            return false;
         }
         return true;
     }

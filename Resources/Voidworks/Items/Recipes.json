@@ -7,6 +7,10 @@
         {
             "id": "bedroll", "result": "bedroll", "count": 1,
             "ingredients": [ { "item": "fiber", "count": 6 }, { "item": "stick", "count": 2 } ]
+        },
+        {
+            "id": "torch", "result": "torch", "count": 1,
+            "ingredients": [ { "item": "stick", "count": 1 }, { "item": "fiber", "count": 2 } ]
         }
     ]
 }

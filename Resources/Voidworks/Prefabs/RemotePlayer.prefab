@@ -25,31 +25,76 @@ use numeric depth: false
 			-k:i
 				-o:d
 					-v:type
-						-s:Mesh3D
+						-s:Behaviour
 					-o:ptr
 						-v:entityId
-							-i:7340032000000000204
-						-o:material
-							-v:type
-								-s:Material
-							-o:ptr
-								-o:source
-									-v:mode
-										-s:File
-									-v:path
-										-s:Engine/Materials/default.mat
-						-v:meshPath
-							-s:Engine/Models/capsule.obj
+							-i:7340032000000000205
+						-v:behaviourName
+							-s:HeldItem
+						-o:data
 		-v:name
 			-s:Remote Player
+		-a:children
+			-k:i
+				-o:d
+					-v:type
+						-s:GameObject
+					-o:ptr
+						-v:entityId
+							-i:7340032000000000206
+						-a:components
+							-k:i
+								-o:d
+									-v:type
+										-s:Mesh3D
+									-o:ptr
+										-v:entityId
+											-i:7340032000000000204
+										-o:material
+											-v:type
+												-s:Material
+											-o:ptr
+												-o:source
+													-v:mode
+														-s:File
+													-v:path
+														-s:Engine/Materials/default.mat
+										-v:meshPath
+											-s:Engine/Models/capsule.obj
+						-v:name
+							-s:Body
+						-o:transform
+							-v:type
+								-s:Transform3D
+							-o:ptr
+								-o:scale
+									-v:x
+										-f:0.4
+									-v:y
+										-f:0.45
+									-v:z
+										-f:0.4
+			-k:i
+				-o:d
+					-v:type
+						-s:GameObject
+					-o:ptr
+						-v:entityId
+							-i:7340032000000000208
+						-v:name
+							-s:Hand
+						-o:transform
+							-v:type
+								-s:Transform3D
+							-o:ptr
+								-o:translation
+									-v:x
+										-f:0.42
+									-v:y
+										-f:-0.1
+									-v:z
+										-f:0.3
 		-o:transform
 			-v:type
 				-s:Transform3D
 			-o:ptr
-				-o:scale
-					-v:x
-						-f:0.4
-					-v:y
-						-f:0.45
-					-v:z
-						-f:0.4

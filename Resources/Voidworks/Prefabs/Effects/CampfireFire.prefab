@@ -815,6 +815,48 @@ use numeric depth: false
 								-o:translation
 									-v:y
 										-f:1.2
+			-k:i
+				-o:d
+					-v:type
+						-s:GameObject
+					-o:ptr
+						-v:entityId
+							-i:7340032000000006200
+						-a:components
+							-k:i
+								-o:d
+									-v:type
+										-s:PointLight
+									-o:ptr
+										-v:entityId
+											-i:7340032000000006201
+										-v:intensity
+											-f:3
+										-v:temperature
+											-f:1850
+										-v:attenuationRadius
+											-f:12
+										-v:sourceRadius
+											-f:0.2
+							-k:i
+								-o:d
+									-v:type
+										-s:Behaviour
+									-o:ptr
+										-v:entityId
+											-i:7340032000000006202
+										-v:behaviourName
+											-s:FireLight
+										-o:data
+						-v:name
+							-s:Light
+						-o:transform
+							-v:type
+								-s:Transform3D
+							-o:ptr
+								-o:translation
+									-v:y
+										-f:0.45
 		-v:layer
 			-s:Particles
 		-o:transform

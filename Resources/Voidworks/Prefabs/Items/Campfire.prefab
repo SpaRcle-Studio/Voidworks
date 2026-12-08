@@ -516,6 +516,45 @@ use numeric depth: false
 										-f:0.3
 									-v:z
 										-f:0.04
+			-k:i
+				-o:d
+					-v:type
+						-s:GameObject
+					-o:ptr
+						-v:entityId
+							-i:7340032000000005036
+						-a:components
+							-k:i
+								-o:d
+									-v:type
+										-s:Mesh3D
+									-o:ptr
+										-v:entityId
+											-i:7340032000000005037
+										-o:material
+											-v:type
+												-s:Material
+											-o:ptr
+												-o:source
+													-v:mode
+														-s:File
+													-v:path
+														-s:Voidworks/Materials/Items/Embers.mat
+										-v:meshPath
+											-s:Engine/Models/sphere.obj
+						-v:name
+							-s:Embers
+						-o:transform
+							-v:type
+								-s:Transform3D
+							-o:ptr
+								-o:scale
+									-v:x
+										-f:0.28
+									-v:y
+										-f:0.04
+									-v:z
+										-f:0.28
 		-o:transform
 			-v:type
 				-s:Transform3D

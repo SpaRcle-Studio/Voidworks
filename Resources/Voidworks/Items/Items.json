@@ -14,6 +14,11 @@
         {
             "id": "bedroll", "name": "Bedroll", "maxStack": 1, "placeable": true,
             "prefab": "Voidworks/Prefabs/Items/Bedroll.prefab", "restBonus": 2, "restRadius": 2.5
+        },
+        {
+            "id": "torch", "name": "Torch", "maxStack": 4, "placeable": true, "holdable": true,
+            "prefab": "Voidworks/Prefabs/Items/Torch.prefab", "effect": "Voidworks/Prefabs/Effects/TorchFire.prefab",
+            "heat": 5, "heatRadius": 2, "heldHeat": 3
         }
     ]
 }

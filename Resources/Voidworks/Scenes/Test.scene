@@ -293,6 +293,23 @@ use numeric depth: false
 						-k:i
 							-o:d
 								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
+										-i:7340032000000006310
+									-v:behaviourName
+										-s:HeldItem
+									-o:data
+										-o:anchor
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+											-v:entityId
+												-i:7340032000000006311
+						-k:i
+							-o:d
+								-v:type
 									-s:NetworkObject
 								-o:ptr
 									-v:entityId
@@ -326,6 +343,27 @@ use numeric depth: false
 														-a:excludeLayers
 									-v:name
 										-s:Camera
+									-a:children
+										-k:i
+											-o:d
+												-v:type
+													-s:GameObject
+												-o:ptr
+													-v:entityId
+														-i:7340032000000006311
+													-v:name
+														-s:Hand
+													-o:transform
+														-v:type
+															-s:Transform3D
+														-o:ptr
+															-o:translation
+																-v:x
+																	-f:0.4
+																-v:y
+																	-f:-0.85
+																-v:z
+																	-f:0.95
 									-o:transform
 										-v:type
 											-s:Transform3D

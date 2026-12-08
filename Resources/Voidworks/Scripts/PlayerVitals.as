@@ -6,7 +6,7 @@
 /// Еда: съеденный предмет (ItemConsumed от сервера) прибавляет сытость и воду из Items.json.
 /// Вода: под осадками без укрытия сверху вода понемногу прибывает.
 /// Тепло: ощущаемая температура - местная погода (LocalWeather) минус намокание и ветер плюс жар костров
-/// (PlayerInventory::GetHeatAt). Ниже comfortTemperature тепло убывает пропорционально разнице, выше - возвращается;
+/// (PlayerInventory::GetHeatAt) и факела в руке (GetHeldHeat). Ниже comfortTemperature тепло убывает пропорционально разнице, выше - возвращается;
 /// выше hotTemperature быстрее убывает вода. Без погоды (сцена без небесных тел) температура комфортная.
 /// Сон (Z): бодрость восстанавливается за sleepDuration секунд, рядом с лежанкой быстрее, сытость и вода убывают
 /// в sleepMetabolism раз медленнее; пока спят все игроки, сервер ускоряет время (SleepServer).
@@ -350,7 +350,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         }
 
         PlayerInventory@ inventory = PlayerItems::local;
-        m_heat = inventory !is null ? inventory.GetHeatAt(position) : 0.0f;
+        m_heat = inventory !is null ? inventory.GetHeatAt(position) + inventory.GetHeldHeat() : 0.0f;
         m_restBonus = inventory !is null && m_isSleeping ? inventory.GetRestBonusAt(position) : 1.0f;
 
         if (!LocalWeather::isValid) {

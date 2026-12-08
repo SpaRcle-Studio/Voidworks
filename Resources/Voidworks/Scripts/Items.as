@@ -22,6 +22,9 @@ class ItemDefinition
     /// во сне рядом (в пределах restRadius метров) бодрость восстанавливается в restBonus раз быстрее
     float restBonus = 1.0f;
     float restRadius = 0.0f;
+    /// выбранный в панели предмет игрок держит в руке (HeldItem.as), и он греет на heldHeat градусов
+    bool isHoldable = false;
+    float heldHeat = 0.0f;
 
     bool IsEdible() const
     {
@@ -84,6 +87,8 @@ namespace Items
             definition.heatRadius = GetFloat(entry, "heatRadius", 0.0f);
             definition.restBonus = GetFloat(entry, "restBonus", 1.0f);
             definition.restRadius = GetFloat(entry, "restRadius", 0.0f);
+            definition.isHoldable = entry.Has("holdable") && entry.Get("holdable").GetBool();
+            definition.heldHeat = GetFloat(entry, "heldHeat", 0.0f);
 
             if (!definition.id.empty())
                 definitions.pushBack(definition);
@@ -139,6 +144,42 @@ namespace Items
         if (index < 0)
             return null;
         return definitions[uint(index)];
+    }
+
+    /// Вид предмета (prefab) с эффектом (effect) дочерним объектом, в дереве parent. null - у предмета нет вида
+    GameObject@ Instantiate(Scene@ scene, const String&in id, GameObject@ parent)
+    {
+        ItemDefinition@ definition = Get(id);
+        if (scene is null || definition is null || definition.prefab.empty())
+            return null;
+
+        GameObject@ object = cast<GameObject>(scene.InstanceFromFile(Path(definition.prefab)));
+        if (object is null)
+            return null;
+
+        if (!object.MoveToTree(parent)) {
+            object.Destroy();
+            return null;
+        }
+
+        if (definition.effect.empty())
+            return object;
+
+        GameObject@ effect = cast<GameObject>(scene.InstanceFromFile(Path(definition.effect)));
+        if (effect is null)
+            return object;
+
+        /// слой корня экземпляра не берется из префаба, а прозрачные частицы видны только на этом слое
+        effect.SetLayer("Particles");
+        if (!effect.MoveToTree(object)) {
+            effect.Destroy();
+            return object;
+        }
+
+        Transform@ transform = effect.GetTransform();
+        transform.SetTranslation(FVector3::Zero());
+        transform.SetQuaternion(Quaternion::Identity());
+        return object;
     }
 
     String GetIds()

@@ -3,7 +3,8 @@
 /// командой, подбор и выброс - только запросом, результат приходит снимком инвентаря и изменениями предметов мира.
 /// Управление: 1-9 - ячейка панели, E - подобрать, Q - выбросить один предмет (Ctrl+Q - стопку),
 /// R - использовать выбранный предмет (съесть или поставить в мир), Tab - рюкзак (курсор свободен; перекладывание
-/// мышью - InventoryHud.as, изготовление - CraftingHud.as). Пока игрок спит или мертв (PlayerVitals), действий нет.
+/// мышью - InventoryHud.as, изготовление - CraftingHud.as). Выбранный предмет с holdable игрок держит в руке (HeldItem.as).
+/// Пока игрок спит или мертв (PlayerVitals), действий нет.
 /// Консоль: give <предмет> [число].
 
 namespace PlayerItems
@@ -138,6 +139,30 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         SerializedValue data;
         if (data.Store(command))
             Session::client.Send(data);
+    }
+
+    /// Предмет в руке (HeldItem.as): выбранный в панели, если его можно держать; пусто - руки свободны
+    String GetHeldItem() const
+    {
+        if (!m_isInGame || Vitals::IsIncapacitated() || !m_inventory.IsValidSlot(m_selected))
+            return "";
+
+        const ItemStack stack = m_inventory.slots[m_selected];
+        if (stack.IsEmpty())
+            return "";
+
+        ItemDefinition@ definition = Items::Get(stack.item);
+        if (definition is null || !definition.isHoldable)
+            return "";
+
+        return stack.item;
+    }
+
+    /// Сколько градусов добавляет предмет в руке
+    float GetHeldHeat() const
+    {
+        ItemDefinition@ definition = Items::Get(GetHeldItem());
+        return definition is null ? 0.0f : definition.heldHeat;
     }
 
     /// Подсказка использования выбранного предмета, пусто - его нельзя использовать
@@ -654,48 +679,15 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (m_container is null)
             return;
 
-        const String prefab = Items::GetPrefab(item.item);
-        if (prefab.empty())
-            return;
-
-        GameObject@ object = cast<GameObject>(gameObject.GetScene().InstanceFromFile(Path(prefab)));
+        GameObject@ object = Items::Instantiate(gameObject.GetScene(), item.item, m_container);
         if (object is null)
             return;
 
         object.SetName(GetVisualName(item.id));
-        if (!object.MoveToTree(m_container)) {
-            object.Destroy();
-            return;
-        }
 
         Transform@ transform = object.GetTransform();
         transform.SetTranslation(item.position);
         transform.SetQuaternion(GetSurfaceRotation(item.up, item.yaw));
-
-        SpawnEffect(object, item.item);
-    }
-
-    /// Эффект - дочерний объект вида предмета и удаляется вместе с ним
-    private void SpawnEffect(GameObject@ visual, const String&in item)
-    {
-        ItemDefinition@ definition = Items::Get(item);
-        if (definition is null || definition.effect.empty())
-            return;
-
-        GameObject@ effect = cast<GameObject>(gameObject.GetScene().InstanceFromFile(Path(definition.effect)));
-        if (effect is null)
-            return;
-
-        /// слой корня экземпляра не берется из префаба, а прозрачные частицы видны только на этом слое
-        effect.SetLayer("Particles");
-        if (!effect.MoveToTree(visual)) {
-            effect.Destroy();
-            return;
-        }
-
-        Transform@ transform = effect.GetTransform();
-        transform.SetTranslation(FVector3::Zero());
-        transform.SetQuaternion(Quaternion::Identity());
     }
 
     private void DestroyVisual(uint id)

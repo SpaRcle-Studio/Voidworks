@@ -1,0 +1,24 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-o:asset
+		-v:type
+			-s:FileMaterialResource
+		-o:ptr
+			-o:data
+				-v:type
+					-s:MaterialData
+				-o:ptr
+					-o:defaultShader
+						-v:shaderPath
+							-s:Voidworks/Shaders/PlanetWaterSurface.srsl
+						-a:uniforms
+							-k:i
+								-o:d
+									-v:id
+										-s:meshMode
+									-v:type
+										-s:Float
+									-v:value
+										-f:1

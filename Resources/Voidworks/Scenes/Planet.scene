@@ -1273,6 +1273,8 @@ use numeric depth: false
 										-s:Voidworks/Shaders/PlanetWaterQuery.srsl
 									-v:surfaceMaterial
 										-s:Voidworks/Materials/Water.mat
+									-v:meshMaterial
+										-s:Voidworks/Materials/WaterMesh.mat
 									-v:underwaterMaterial
 										-s:Voidworks/Materials/Underwater.mat
 									-v:surfaceRings

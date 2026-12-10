@@ -3,6 +3,7 @@
 /// Плавание: центр игрока глубже swimDepth под поверхностью воды (WaterSystem опорного тела) - гравитации нет, движение
 /// по взгляду камеры, Space/C - вверх/вниз; без команды вниз вода выталкивает центр к floatDepth (голова над водой).
 /// Space, стоя на дне у поверхности, - прыжок на берег.
+/// Течение (WaterSystem::GetFlowAt) сносит плывущего со скоростью воды × currentDrift, идущего вброд - слабее, по глубине.
 /// Полёт (F): без гравитации и коллизий, Shift - ускорение, Ctrl - ещё быстрее (для облёта планеты),
 /// Alt - перелёты между планетами (множители перемножаются).
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
@@ -29,6 +30,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     float swimDepth = 0.4f;
     /// камера на 0.7 м выше центра: ближе к воде ближняя плоскость при взгляде вниз режет поверхность
     float floatDepth = 0.3f;
+    /// доля скорости течения, с которой сносит плывущего
+    float currentDrift = 1.0f;
     float flySpeed = 30.0f;
     float flyBoost = 15.0f;
     float flyTurboBoost = 300.0f;
@@ -74,6 +77,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isFlying = true;
     private bool m_isSwimming = false;
     private bool m_isInWater = false;
+    /// скорость течения у центра игрока по прошлому шагу физики
+    private FVector3 m_waterFlow;
     /// после прыжка из воды игрок не плывёт, пока не вылетит из неё
     private float m_swimBlockTime = 0.0f;
     private bool m_isInitialized = false;
@@ -632,8 +637,11 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     {
         WaterSystem@ water = PlanetWater::Find(m_system);
         float depth = -1.0f;
-        if (water !is null && water.IsUnderwater(position))
+        m_waterFlow = FVector3(0.0f, 0.0f, 0.0f);
+        if (water !is null && water.IsUnderwater(position)) {
             depth = water.GetDepthAt(position);
+            m_waterFlow = water.GetFlowAt(position);
+        }
 
         m_isInWater = depth > 0.0f;
         m_swimBlockTime -= dt;
@@ -656,6 +664,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         /// Ныряние (взгляд или C вниз) не выталкивается
         if (vertical > -0.2f * speed)
             velocity += m_up * Math::Clamp((depth - floatDepth) * 2.0f, -1.0f, 1.5f);
+
+        velocity += m_waterFlow * currentDrift;
 
         m_verticalSpeed = 0.0f;
         if (input.GetKeyDown(KeyCode::Space) && !Vitals::IsIncapacitated() && m_controller.IsGrounded() && depth < floatDepth + 0.4f) {
@@ -691,6 +701,11 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
         const float speed = input.GetKey(KeyCode::LShift) ? runSpeed : walkSpeed;
         FVector3 displacement = GetInputDirection(false) * (speed * dt);
+
+        if (m_isInWater) {
+            FVector3 drift = m_waterFlow - m_up * m_waterFlow.Dot(m_up);
+            displacement += drift * (currentDrift * Math::Clamp(waterDepth / swimDepth, 0.0f, 1.0f) * dt);
+        }
 
         /// Сразу после прыжка проба земли ещё достаёт до неё
         const bool grounded = m_verticalSpeed <= 0.0f && m_controller.IsGrounded();

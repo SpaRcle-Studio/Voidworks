@@ -1277,6 +1277,8 @@ use numeric depth: false
 										-s:Voidworks/Materials/WaterMesh.mat
 									-v:underwaterMaterial
 										-s:Voidworks/Materials/Underwater.mat
+									-v:splashPrefab
+										-s:Voidworks/Prefabs/Effects/WaterSplash.prefab
 									-v:surfaceRings
 										-i:160
 						-k:i

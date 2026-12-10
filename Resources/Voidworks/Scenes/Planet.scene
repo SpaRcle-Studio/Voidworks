@@ -1275,6 +1275,8 @@ use numeric depth: false
 										-s:Voidworks/Materials/Water.mat
 									-v:meshMaterial
 										-s:Voidworks/Materials/WaterMesh.mat
+									-v:dropMaterial
+										-s:Voidworks/Materials/WaterDrop.mat
 									-v:underwaterMaterial
 										-s:Voidworks/Materials/Underwater.mat
 									-v:splashPrefab

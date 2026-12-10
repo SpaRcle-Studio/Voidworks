@@ -133,6 +133,7 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
         ConsoleCommands::Register("help", "help", "list of commands", this);
         ConsoleCommands::Register("clear", "clear", "clear the console", this);
         ConsoleCommands::Register("timescale", "timescale [x]", "game time speed, 0 - stop", this);
+        ConsoleCommands::Register("handoff", "handoff [note]", "return control to the automation client: sets the 'handoff' flag", this);
 
         UIInputField@ field = input.get();
         Behaviour@ behaviour = cast<Behaviour@>(gameObject.GetComponent("Behaviour"));
@@ -376,6 +377,20 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
 
         if (command == "timescale") {
             result = ExecuteTimeScale(arguments);
+            return true;
+        }
+
+        /// Клиент ждёт флаг (wait.flag) и снимает его сам; заметка - в логе
+        if (command == "handoff") {
+            Automation@ automation = Automation::Instance();
+            if (automation is null || !automation.IsEnabled()) {
+                result = "automation is disabled";
+                return true;
+            }
+
+            Debug::Instance().Log("DevConsole : handoff " + arguments);
+            automation.SetFlag("handoff");
+            result = "control returned";
             return true;
         }
 

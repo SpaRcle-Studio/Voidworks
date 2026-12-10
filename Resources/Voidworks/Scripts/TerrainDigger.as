@@ -8,7 +8,8 @@
 /// Террейн - поверхность опорного тела CelestialSystem: включена только она, поэтому луч попадает в нее.
 /// Консоль: dig <вперёд> <вправо> <вниз> [радиус] [раз] [fill] - кисть в точке со сдвигом в метрах от камеры по горизонту
 /// (как копание мышью, вместе с отправкой серверу); fill - насыпать.
-/// water [м³] [секунды] - налить воду в точку под прицелом (до waterReach метров) за указанное время, water stop - перестать.
+/// water [м³] [секунды] [<вперёд> <вправо> <вверх>] - налить воду за указанное время в точку со сдвигом в метрах от камеры
+/// по горизонту (как у dig, но вверх), а без сдвига - под прицел (до waterReach метров); water stop - перестать.
 /// Вода только у этого игрока: по сети она не передаётся.
 
 namespace TerrainEdits
@@ -49,6 +50,9 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     /// команда water: м³ в секунду и сколько секунд ещё лить
     private float m_waterRate = 0.0f;
     private float m_waterTime = 0.0f;
+    /// точка команды water в координатах террейна; без неё вода льётся под прицел
+    private bool m_hasWaterPoint = false;
+    private FVector3 m_waterPoint;
     /// правки, применённые к террейнам с последнего сброса их тела, в порядке применения
     private Vector<TerrainEditCommand> m_appliedEdits;
 
@@ -62,7 +66,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
         @TerrainEdits::digger = this;
         ConsoleCommands::Register("dig", "dig <forward> <right> <down> [radius] [times] [fill]", "dig or fill terrain at an offset from the camera", this);
-        ConsoleCommands::Register("water", "water [m3] [seconds] | water stop", "pour water at the crosshair, 10 m3 over 1 s by default", this);
+        ConsoleCommands::Register("water", "water [m3] [seconds] [<forward> <right> <up>] | water stop", "pour water at an offset from the camera or at the crosshair, 10 m3 over 1 s by default", this);
     }
 
     void OnDestroy()
@@ -168,8 +172,8 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
         const float volume = words.size() > 0 ? words[0].ToFloat(10.0f) : 10.0f;
         const float seconds = words.size() > 1 ? words[1].ToFloat(1.0f) : 1.0f;
-        if (volume <= 0.0f || seconds <= 0.0f) {
-            output = "usage: water [m3] [seconds] | water stop";
+        if (volume <= 0.0f || seconds <= 0.0f || (words.size() > 2 && words.size() < 5)) {
+            output = "usage: water [m3] [seconds] [<forward> <right> <up>] | water stop";
             return true;
         }
 
@@ -178,13 +182,41 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
             return true;
         }
 
+        m_hasWaterPoint = words.size() >= 5;
+        if (m_hasWaterPoint) {
+            GameObject@ cameraObject = camera.get();
+            CelestialBody@ body = m_system !is null ? m_system.referenceBody.get() : null;
+            Terrain@ terrain = body !is null ? FindTerrain(body) : null;
+            if (cameraObject is null || terrain is null) {
+                output = "no terrain to pour on";
+                return true;
+            }
+
+            Transform@ cameraTransform = cameraObject.GetTransform();
+            const FVector3 origin = cameraTransform.GetGlobalTranslation();
+            const FVector3 up = terrain.GetUpDirection(origin);
+            FVector3 forward = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+            forward = forward - up * forward.Dot(up);
+            forward = forward / forward.Length();
+            const FVector3 right = up.Cross(forward);
+
+            const FVector3 point = origin + forward * words[2].ToFloat(0.0f) + right * words[3].ToFloat(0.0f) + up * words[4].ToFloat(0.0f);
+            m_waterPoint = terrain.ToTerrainSpace(point);
+        }
+
         m_waterRate = volume / seconds;
         m_waterTime = seconds;
-        output = "pouring " + volume + " m3 for " + seconds + " s at the crosshair";
+        output = "pouring " + volume + " m3 for " + seconds + " s ";
+        if (m_hasWaterPoint) {
+            output += "at " + String::FromFloat(m_waterPoint.x, 1) + " " + String::FromFloat(m_waterPoint.y, 1) + " " + String::FromFloat(m_waterPoint.z, 1);
+        }
+        else {
+            output += "at the crosshair";
+        }
         return true;
     }
 
-    /// Вода льётся туда, куда смотрит камера сейчас
+    /// Вода льётся в точку команды, а без неё - туда, куда смотрит камера сейчас
     private void UpdatePour(float dt)
     {
         if (m_waterTime <= 0.0f)
@@ -202,19 +234,26 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
         Transform@ cameraTransform = cameraObject.GetTransform();
         const FVector3 origin = cameraTransform.GetGlobalTranslation();
-        const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+        FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+        FVector3 center;
 
-        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(origin, direction, waterReach, LayerMask());
-        if (hit is null || !hit.hasValue())
-            return;
+        if (m_hasWaterPoint) {
+            /// Координаты террейна - сдвиг мировых: точка переводится обратно по сдвигу у любой мировой точки
+            center = m_waterPoint + (origin - terrain.ToTerrainSpace(origin));
+        }
+        else {
+            Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(origin, direction, waterReach, LayerMask());
+            if (hit is null || !hit.hasValue())
+                return;
+            center = hit.get().position + terrain.GetUpDirection(hit.get().position) * 0.5f;
+        }
 
-        const FVector3 up = terrain.GetUpDirection(hit.get().position);
+        const FVector3 up = terrain.GetUpDirection(center);
         FVector3 forward = direction - up * direction.Dot(up);
         if (forward.Length() < 0.001f)
             forward = up.Cross(FVector3(1.0f, 0.0f, 0.0f));
         forward = forward / forward.Length();
         const FVector3 right = up.Cross(forward);
-        const FVector3 center = hit.get().position + up * 0.5f;
 
         /// Вся вода в одной клетке сжалась бы давлением и ударила фонтаном: она делится между клеткой под прицелом и
         /// четырьмя вокруг

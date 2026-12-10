@@ -8,9 +8,9 @@
 #include <Voidworks/Shaders/PlanetShape.srsl>
 #include <Voidworks/Shaders/PlanetWater.srsl>
 
-vec2 waterSurface(vec3 position) {
-    vec3 water = planetWater(normalize(position));
-    return vec2(planetShape.x + water.x, water.y);
+vec3 waterSurface(vec3 position) {
+    vec4 water = planetWater(normalize(position));
+    return vec3(planetShape.x + water.x, water.y, water.w);
 }
 
 #include <Engine/Shaders/Water/water-surface.srsl>

@@ -103,6 +103,25 @@ vec4 planetLakeAt(vec3 up) {
     return vec4(0.0);
 }
 
+/// Номер озера, в зоне которого лежит up, для WaterSystem (озеро мелеет, если из него уходит вода): заданное planetLake -
+/// 1, процедурное - 2 + номер его клетки; 0 - озера нет
+float planetLakeId(vec3 up) {
+    if (planetLake.w > 0.0) {
+        vec4 lake = vec4(normalize(planetLake.xyz), planetLake.w);
+        if (planetLakeDistance(up, lake) < planetLakeOuter(lake.w)) {
+            return 1.0;
+        }
+    }
+
+    vec4 lake = planetProceduralLake(up);
+    if (lake.w > 0.0 && planetLakeDistance(up, lake) < planetLakeOuter(lake.w)) {
+        /// Клетки планеты - в пределах +-64 по оси: номер точен во float
+        vec3 cell = floor(up * planetShape.x / PLANET_LAKE_CELL) + vec3(64.0);
+        return 2.0 + (cell.x * 128.0 + cell.y) * 128.0 + cell.z;
+    }
+    return 0.0;
+}
+
 /// Уровень озера над planetShape.x: рельеф в центре со всеми октавами, одинаковый на всех LOD. Дорого - десятки октав шума
 float planetLakeLevel(vec4 lake) {
     return surfaceHeight(lake.xyz * planetShape.x, 1.0) - PLANET_LAKE_LEVEL_DROP;
@@ -142,9 +161,10 @@ float planetWaterCarve(vec3 up, float height) {
 }
 
 /// Вода в направлении up: x - уровень над planetShape.x (м), y - 1 внутри водоёма, z - 1, если у точки есть уровень
-/// водоёма (зона озера или океан). Вне водоёма уровень зоны нужен для заливки выкопанного; без зоны x - 0: поверхность
-/// там не видна, но остаётся гладкой. В зоне озера стоит десяток октав шума, вне зон - дёшево
-vec3 planetWater(vec3 up) {
+/// водоёма (зона озера или океан), w - номер озера (planetLakeId), у океана 0: он не мелеет. Вне водоёма уровень зоны
+/// нужен для заливки выкопанного; без зоны x - 0: поверхность там не видна, но остаётся гладкой. В зоне озера стоит
+/// десяток октав шума, вне зон - дёшево
+vec4 planetWater(vec3 up) {
     vec4 lake = planetLakeAt(up);
     if (lake.w > 0.0) {
         float level = planetLakeLevel(lake);
@@ -153,14 +173,14 @@ vec3 planetWater(vec3 up) {
             if (planetLakeDistance(up, lake) < planetLakeWaterRadius(lake.w)) {
                 inside = 1.0;
             }
-            return vec3(level, inside, 1.0);
+            return vec4(level, inside, 1.0, planetLakeId(up));
         }
     }
 
     if (planetHasSea()) {
-        return vec3(planetSeaLevel(), 1.0, 1.0);
+        return vec4(planetSeaLevel(), 1.0, 1.0, 0.0);
     }
-    return vec3(0.0, 0.0, 0.0);
+    return vec4(0.0);
 }
 
 /// 0..1: дно и берег водоёма - песок. height - высота рельефа в направлении up

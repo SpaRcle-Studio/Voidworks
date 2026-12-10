@@ -64,6 +64,8 @@ class VitalsHud : ScriptBehaviour
     private Vector<VitalsHudRow@> m_rows;
     private String m_shownStatus = "-";
     private float m_shownStatusOpacity = -1.0f;
+    /// нативный объект: локальная переменная создавалась бы в куче при каждом сдвиге шкалы
+    private RectAnchors m_anchors;
 
     private float m_opacity = 0.0f;
     private float m_shownOpacity = -1.0f;
@@ -174,10 +176,9 @@ class VitalsHud : ScriptBehaviour
         if (rect is null || Math::Abs(amount - shown) < 0.0005f)
             return shown;
 
-        RectAnchors anchors;
-        anchors.min = FVector2(0.0f, 0.0f);
-        anchors.max = FVector2(amount, 1.0f);
-        rect.anchors = anchors;
+        m_anchors.min = FVector2(0.0f, 0.0f);
+        m_anchors.max = FVector2(amount, 1.0f);
+        rect.anchors = m_anchors;
         return amount;
     }
 
@@ -188,6 +189,9 @@ class VitalsHud : ScriptBehaviour
     private void ApplyOpacity()
     {
         const bool isPanelChanged = Math::Abs(m_opacity - m_shownOpacity) >= 0.004f;
+        if (!isPanelChanged && m_isPanelShown == 0)
+            return;
+
         if (isPanelChanged) {
             m_shownOpacity = m_opacity;
             if (m_backdrop !is null)

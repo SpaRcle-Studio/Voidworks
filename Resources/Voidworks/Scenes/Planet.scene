@@ -1847,6 +1847,11 @@ use numeric depth: false
 									-v:behaviourName
 										-s:PlayerVitals
 									-o:data
+										-o:m_anyLayers
+											-v:type
+												-s:LayerMask
+											-v:scriptType
+												-s:LayerMask
 						-k:i
 							-o:d
 								-v:type
@@ -1871,6 +1876,11 @@ use numeric depth: false
 												-s:EntityRef<GameObject>
 											-v:entityId
 												-i:6686999761925215857
+										-o:m_anyLayers
+											-v:type
+												-s:LayerMask
+											-v:scriptType
+												-s:LayerMask
 						-k:i
 							-o:d
 								-v:type
@@ -1900,6 +1910,16 @@ use numeric depth: false
 												-s:TerrainScatterInstance
 											-v:scriptType
 												-s:TerrainScatterInstance
+										-o:m_candidate
+											-v:type
+												-s:TerrainScatterInstance
+											-v:scriptType
+												-s:TerrainScatterInstance
+										-o:m_anyLayers
+											-v:type
+												-s:LayerMask
+											-v:scriptType
+												-s:LayerMask
 						-k:i
 							-o:d
 								-v:type

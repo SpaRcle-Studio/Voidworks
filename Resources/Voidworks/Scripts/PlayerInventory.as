@@ -54,13 +54,18 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
     private Inventory m_inventory;
     private uint m_selected = 0;
+    /// растет при каждом изменении ячеек или выбора: HUD перерисовывает ячейки только после него
+    private uint m_revision = 0;
     private bool m_isOpen = false;
     private bool m_isInGame = false;
 
     /// тело, на предметы которого подписан игрок; m_isSubscribed - запрос отправлен
     private String m_body;
+    private CelestialBody@ m_bodyHandle;
     private bool m_isSubscribed = false;
     private Vector<WorldItem> m_worldItems;
+    /// нативный объект: временный LayerMask() создавался бы в куче на каждый луч
+    private LayerMask m_anyLayers;
     /// вид m_worldItems[i] (GetVisualState): пересоздается, когда огонь гаснет или разгорается
     private Vector<int> m_visualStates;
     /// индекс в m_worldItems предмета, на который смотрит игрок; -1 - нет
@@ -115,6 +120,11 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     uint GetSelected() const
     {
         return m_selected;
+    }
+
+    uint GetRevision() const
+    {
+        return m_revision;
     }
 
     uint GetWorldItemsCount() const
@@ -175,13 +185,17 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 origin = cameraTransform.GetGlobalTranslation();
         const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
 
-        float limit = reach;
+        /// луч по воде дешевле физического: заслонение поверхностью проверяется, только когда вода в досягаемости
+        const float distance = water.RayCast(origin, direction, reach);
+        if (distance < 0.0f)
+            return distance;
+
         FVector3 position;
         FVector3 normal;
-        if (CastSurface(origin, direction, reach, position, normal))
-            limit = (position - origin).Length() + 0.05f;
+        if (CastSurface(origin, direction, reach, position, normal) && (position - origin).Length() + 0.05f < distance)
+            return -1.0f;
 
-        return water.RayCast(origin, direction, limit);
+        return distance;
     }
 
     private WaterSystem@ GetWaterSystem()
@@ -243,6 +257,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (!m_inventory.Move(from, to, count))
             return;
 
+        ++m_revision;
+
         InventoryMoveCommand command;
         command.from = from;
         command.to = to;
@@ -256,24 +272,27 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     /// Предмет в руке (HeldItem.as): выбранный в панели, если его можно держать; пусто - руки свободны
     String GetHeldItem() const
     {
-        if (!m_isInGame || Vitals::IsIncapacitated() || !m_inventory.IsValidSlot(m_selected))
-            return "";
+        ItemDefinition@ definition = GetHeldDefinition();
+        return definition is null ? "" : definition.id;
+    }
 
-        const ItemStack stack = m_inventory.slots[m_selected];
-        if (stack.IsEmpty())
-            return "";
+    /// Описание предмета в руке (GetHeldItem) без копирования его id; null - руки свободны
+    ItemDefinition@ GetHeldDefinition() const
+    {
+        if (!m_isInGame || Vitals::IsIncapacitated() || !m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty())
+            return null;
 
-        ItemDefinition@ definition = Items::Get(stack.item);
+        ItemDefinition@ definition = Items::Get(m_inventory.slots[m_selected].item);
         if (definition is null || !definition.isHoldable)
-            return "";
+            return null;
 
-        return stack.item;
+        return definition;
     }
 
     /// Сколько градусов добавляет предмет в руке
     float GetHeldHeat() const
     {
-        ItemDefinition@ definition = Items::Get(GetHeldItem());
+        ItemDefinition@ definition = GetHeldDefinition();
         if (definition is null || (definition.heldBurnTime > 0.0f && m_isHandUnderwater))
             return 0.0f;
         return definition.heldHeat;
@@ -282,7 +301,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     /// Предмет в руке горит (HeldItem.as показывает огонь): горящий в руке и не под водой
     bool IsHeldLit() const
     {
-        ItemDefinition@ definition = Items::Get(GetHeldItem());
+        ItemDefinition@ definition = GetHeldDefinition();
         return definition !is null && definition.heldBurnTime > 0.0f && !m_isHandUnderwater;
     }
 
@@ -292,13 +311,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (m_isOpen || !m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty())
             return "";
 
-        const String item = m_inventory.slots[m_selected].item;
-        ItemDefinition@ definition = Items::Get(item);
+        ItemDefinition@ definition = Items::Get(m_inventory.slots[m_selected].item);
         if (definition is null)
             return "";
 
         String fuel;
-        if (definition.heldBurnTime > 0.0f && item == GetHeldItem())
+        if (definition.heldBurnTime > 0.0f && GetHeldDefinition() is definition)
             fuel = "  -  " + FormatPercent(GetHeldFuelLevel(definition));
 
         if (!definition.filledItem.empty())
@@ -639,13 +657,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         const float elapsed = m_lastGameTime >= 0.0 && now > m_lastGameTime ? float(now - m_lastGameTime) : 0.0f;
         m_lastGameTime = now;
 
-        const String item = GetHeldItem();
-        ItemDefinition@ definition = Items::Get(item);
+        ItemDefinition@ definition = GetHeldDefinition();
         if (definition is null || definition.heldBurnTime <= 0.0f || m_isHandUnderwater)
             return;
 
-        if (!(item == m_burningItem)) {
-            m_burningItem = item;
+        if (!(definition.id == m_burningItem)) {
+            m_burningItem = definition.id;
             m_heldBurned = 0.0f;
         }
 
@@ -658,7 +675,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         ItemBurnRequest request;
         request.slot = m_selected;
-        request.item = item;
+        request.item = definition.id;
         request.count = count;
 
         SerializedValue data;
@@ -688,6 +705,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         m_isOpen = false;
         m_selected = 0;
         m_inventory.Reset();
+        ++m_revision;
         ClearWorldItems();
         m_body = "";
         m_isSubscribed = false;
@@ -705,8 +723,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     private void SelectByKeys(Input@ input)
     {
         for (uint i = 0; i < Items::HOTBAR_SIZE; ++i) {
-            if (input.GetKeyDown(KeyCode(int(KeyCode::_1) + int(i))))
+            if (input.GetKeyDown(KeyCode(int(KeyCode::_1) + int(i))) && m_selected != i) {
                 m_selected = i;
+                ++m_revision;
+            }
         }
     }
 
@@ -735,9 +755,16 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
     private void UpdateSubscription()
     {
-        const String body = GetBodyName();
-        if (m_isSubscribed && body == m_body)
+        /// имя тела - новая строка при каждом запросе: подписка сверяется по самому телу
+        CelestialBody@ bodyHandle = m_system is null ? null : m_system.referenceBody.get();
+        if (m_isSubscribed && bodyHandle is m_bodyHandle)
             return;
+
+        const String body = GetBodyName();
+        if (m_isSubscribed && body == m_body) {
+            @m_bodyHandle = bodyHandle;
+            return;
+        }
 
         WorldItemsRequest request;
         request.body = body;
@@ -748,6 +775,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         ClearWorldItems();
         m_body = body;
+        @m_bodyHandle = bodyHandle;
         m_isSubscribed = true;
     }
 
@@ -756,6 +784,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         InventorySnapshot@ inventory = cast<InventorySnapshot>(message);
         if (inventory !is null) {
             m_inventory.slots = inventory.slots;
+            ++m_revision;
 
             /// предметы, пришедшие уже мертвому (запрос в пути в момент смерти, выдача), выпадают так же
             if (Vitals::local !is null && Vitals::local.IsDead())
@@ -867,7 +896,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
 
         float surface = reach;
-        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(origin, direction, reach, LayerMask());
+        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(origin, direction, reach, m_anyLayers);
         if (hit !is null && hit.hasValue())
             surface = hit.get().distance;
 
@@ -933,7 +962,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         float remaining = length;
 
         for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
-            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, LayerMask());
+            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, m_anyLayers);
             if (result is null || !result.hasValue())
                 return false;
 

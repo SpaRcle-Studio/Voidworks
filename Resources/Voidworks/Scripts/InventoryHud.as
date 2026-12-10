@@ -22,6 +22,11 @@ class InventoryHud : ScriptBehaviour
     private Vector<String> m_shownNames;
     private Vector<uint> m_shownCounts;
     private Vector<bool> m_shownHighlights;
+    /// ячейки показывают этот инвентарь в этой ревизии (PlayerInventory::GetRevision) и с этой взятой стопкой
+    private PlayerInventory@ m_shownInventory;
+    private uint m_shownRevision = 0;
+    private int m_shownPicked = -1;
+    private bool m_areSlotsShown = false;
 
     private bool m_isHotbarShown = true;
     private bool m_isBackpackShown = true;
@@ -67,10 +72,19 @@ class InventoryHud : ScriptBehaviour
         if (isOpen)
             HandleMouse(inventory);
 
+        const uint revision = inventory.GetRevision();
+        if (m_areSlotsShown && inventory is m_shownInventory && revision == m_shownRevision && m_picked == m_shownPicked)
+            return;
+
         for (uint i = 0; i < m_buttons.size(); ++i) {
             const bool isHighlighted = int(i) == m_picked || (i == inventory.GetSelected() && m_picked < 0);
             ShowSlot(i, inventory.GetSlotItem(i), inventory.GetSlotCount(i), isHighlighted);
         }
+
+        @m_shownInventory = inventory;
+        m_shownRevision = revision;
+        m_shownPicked = m_picked;
+        m_areSlotsShown = true;
     }
 
     /// Возвращает, что теперь показано
@@ -180,6 +194,7 @@ class InventoryHud : ScriptBehaviour
         m_shownNames.clear();
         m_shownCounts.clear();
         m_shownHighlights.clear();
+        m_areSlotsShown = false;
 
         const float step = slotSize + slotSpacing;
         const float hotbarStart = -step * float(Items::HOTBAR_SIZE - 1) * 0.5f;

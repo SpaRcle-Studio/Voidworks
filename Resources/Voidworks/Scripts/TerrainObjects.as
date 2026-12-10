@@ -55,12 +55,27 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isInGame = false;
     /// тело, на области которого подписан игрок; m_isSubscribed - запрос отправлен
     private String m_body;
+    private CelestialBody@ m_bodyHandle;
     private bool m_isSubscribed = false;
 
     /// объект под прицелом и его описание в Harvest::definitions
     private bool m_hasTarget = false;
     private TerrainScatterInstance m_target;
     private int m_targetDefinition = -1;
+
+    /// нативные объекты: локальные переменные создавались бы в куче каждый кадр
+    private TerrainScatterInstance m_candidate;
+    private Vector<TerrainScatterInstance> m_nearby;
+    private LayerMask m_anyLayers;
+
+    /// взгляд и набор объектов (TerrainScatter::GetInstancesRevision) последнего поиска цели: пока они те же,
+    /// поиск не повторяется. Набор меняется и при добыче другими игроками - она приходит подменой области
+    private FVector3 m_searchOrigin;
+    private FVector3 m_searchDirection;
+    private uint64 m_searchRevision = 0;
+    private bool m_hasSearch = false;
+    private bool m_isSearchFound = false;
+
     private uint m_hits = 0;
     private float m_hitTimer = 0.0f;
     /// ЛКМ нажата по объекту и еще не отпущена: после добычи копание не начинается, пока кнопку не отпустят
@@ -147,9 +162,19 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
     private void UpdateSubscription()
     {
-        const String body = GetBodyName();
-        if (body.empty() || (m_isSubscribed && body == m_body))
+        /// имя тела - новая строка при каждом запросе: подписка сверяется по самому телу
+        CelestialBody@ bodyHandle = m_system is null ? null : m_system.referenceBody.get();
+        if (m_isSubscribed && bodyHandle is m_bodyHandle)
             return;
+
+        const String body = GetBodyName();
+        if (body.empty())
+            return;
+
+        if (m_isSubscribed && body == m_body) {
+            @m_bodyHandle = bodyHandle;
+            return;
+        }
 
         TerrainObjectsRequest request;
         request.body = body;
@@ -159,6 +184,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         m_body = body;
+        @m_bodyHandle = bodyHandle;
         m_isSubscribed = true;
     }
 
@@ -288,7 +314,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        TerrainScatterInstance target;
+        TerrainScatterInstance@ target = m_candidate;
         int definition = -1;
         if (!FindTarget(terrain, target, definition)) {
             ClearTarget();
@@ -325,7 +351,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     }
 
     /// Ближайший по лучу взгляда ствол добываемого объекта; ствол - отрезок от основания вдоль оси Y объекта
-    private bool FindTarget(Terrain@ terrain, TerrainScatterInstance&out target, int&out definition)
+    private bool FindTarget(Terrain@ terrain, TerrainScatterInstance&inout target, int&out definition)
     {
         GameObject@ cameraObject = camera.get();
         if (cameraObject is null)
@@ -334,38 +360,59 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         Transform@ cameraTransform = cameraObject.GetTransform();
         const FVector3 worldOrigin = cameraTransform.GetGlobalTranslation();
         const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+
+        const uint64 revision = terrain.scatter.GetInstancesRevision();
+        if (m_hasSearch && revision == m_searchRevision && m_isSearchFound == m_hasTarget && (worldOrigin - m_searchOrigin).Length() < 0.001f
+            && direction.Dot(m_searchDirection) > 0.999999f) {
+            if (!m_hasTarget)
+                return false;
+            target = m_target;
+            definition = m_targetDefinition;
+            return true;
+        }
+
+        m_searchOrigin = worldOrigin;
+        m_searchDirection = direction;
+        m_searchRevision = revision;
+        m_hasSearch = true;
+        m_isSearchFound = FindTargetAt(terrain, worldOrigin, direction, target, definition);
+        return m_isSearchFound;
+    }
+
+    private bool FindTargetAt(Terrain@ terrain, const FVector3&in worldOrigin, const FVector3&in direction,
+        TerrainScatterInstance&inout target, int&out definition)
+    {
         const FVector3 origin = terrain.ToTerrainSpace(worldOrigin);
 
         /// за склоном ствол не виден; ствол сам уходит в землю, поэтому запас за точкой попадания
         float limit = reach;
-        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(worldOrigin, direction, reach, LayerMask());
+        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(worldOrigin, direction, reach, m_anyLayers);
         if (hit !is null && hit.hasValue())
             limit = Math::Min(limit, hit.get().distance + 1.0f);
 
         const float searchSize = reach + 4.0f;
         const FVector3 extent = FVector3(searchSize, searchSize, searchSize);
 
-        Vector<TerrainScatterInstance> nearby;
-        terrain.scatter.FindInstances(nearby, origin - extent, origin + extent);
+        terrain.scatter.FindInstances(m_nearby, origin - extent, origin + extent);
 
         bool isFound = false;
-        for (uint i = 0; i < nearby.size(); ++i) {
-            const int index = FindDefinition(terrain.scatter, nearby[i]);
+        for (uint i = 0; i < m_nearby.size(); ++i) {
+            const int index = FindDefinition(terrain.scatter, m_nearby[i]);
             if (index < 0)
                 continue;
 
-            const float scale = nearby[i].axisY.Length();
+            const float scale = m_nearby[i].axisY.Length();
             if (scale <= 0.0f)
                 continue;
 
-            const FVector3 up = nearby[i].axisY * (1.0f / scale);
-            const float along = CastTrunk(origin, direction, limit, nearby[i].position, up,
+            const FVector3 up = m_nearby[i].axisY * (1.0f / scale);
+            const float along = CastTrunk(origin, direction, limit, m_nearby[i].position, up,
                 Harvest::definitions[uint(index)].trunkHeight * scale, Harvest::definitions[uint(index)].trunkRadius * scale);
             if (along < 0.0f)
                 continue;
 
             limit = along;
-            target = nearby[i];
+            target = m_nearby[i];
             definition = index;
             isFound = true;
         }

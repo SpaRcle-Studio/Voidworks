@@ -16,6 +16,12 @@ class NetworkHud : ScriptBehaviour
     private uint m_ownerlessCount = 0;
     private String m_probes;
 
+    /// числа текста с точностью показа: склейка строк дорогая, текст собирается заново, только когда они меняются
+    private Vector<int> m_signature;
+    private Vector<int> m_shownSignature;
+    private String m_shownProbes;
+    private bool m_hasShownSignature = false;
+
     void Awake()
     {
         /// хендлы на нативные объекты после перезагрузки скриптов null - берем заново здесь
@@ -30,6 +36,9 @@ class NetworkHud : ScriptBehaviour
 
         m_timer = updateInterval;
 
+        if (!UpdateSignature())
+            return;
+
         const String text = BuildText();
         if (text == m_shownText || m_text is null)
             return;
@@ -38,13 +47,63 @@ class NetworkHud : ScriptBehaviour
         m_text.text = text;
     }
 
+    /// true - изменилось что-то из показанного
+    private bool UpdateSignature()
+    {
+        m_signature.resize(0);
+        if (Session::IsInGame()) {
+            NetworkSession@ session = Session::client;
+            CollectObjects(session);
+
+            const bool isHost = Session::server !is null && Session::server.IsServer();
+            m_signature.pushBack(isHost ? 2 : (session.IsUnreliableOverDatagrams() ? 1 : 0));
+            m_signature.pushBack(int(session.GetRoundTripTime() * 1000.0f + 0.5f));
+            AddTraffic(session.GetSentBytesPerSecond(), session.GetSentMessagesPerSecond());
+            AddTraffic(session.GetReceivedBytesPerSecond(), session.GetReceivedMessagesPerSecond());
+            m_signature.pushBack(int(session.GetSimulatedLatency() * 2000.0f + 0.5f));
+            m_signature.pushBack(int(session.GetSimulatedJitter() * 1000.0f + 0.5f));
+            m_signature.pushBack(int(session.GetSimulatedLossRate() * 1000.0f + 0.5f));
+            if (isHost) {
+                AddTraffic(Session::server.GetSentBytesPerSecond(), Session::server.GetSentMessagesPerSecond());
+                AddTraffic(Session::server.GetReceivedBytesPerSecond(), Session::server.GetReceivedMessagesPerSecond());
+            }
+
+            m_signature.pushBack(int(session.GetLocalPlayer()));
+            m_signature.pushBack(int(m_ownerlessCount));
+            for (uint i = 0; i < m_owners.size(); ++i) {
+                m_signature.pushBack(int(m_owners[i]));
+                m_signature.pushBack(int(m_counts[i]));
+            }
+        }
+        else
+            m_probes = "";
+
+        bool isChanged = !m_hasShownSignature || !(m_probes == m_shownProbes) || m_signature.size() != m_shownSignature.size();
+        for (uint i = 0; !isChanged && i < m_signature.size(); ++i)
+            isChanged = m_signature[i] != m_shownSignature[i];
+
+        if (!isChanged)
+            return false;
+
+        m_shownSignature = m_signature;
+        m_shownProbes = m_probes;
+        m_hasShownSignature = true;
+        return true;
+    }
+
+    private void AddTraffic(uint bytes, uint messages)
+    {
+        m_signature.pushBack(int(float(bytes) / 102.4f + 0.5f));
+        m_signature.pushBack(int(messages));
+    }
+
+    /// Объекты уже собраны в UpdateSignature
     private String BuildText()
     {
         if (!Session::IsInGame())
             return "";
 
         NetworkSession@ session = Session::client;
-        CollectObjects(session);
 
         const uint localPlayer = session.GetLocalPlayer();
         String text = GetNetworkText(session);

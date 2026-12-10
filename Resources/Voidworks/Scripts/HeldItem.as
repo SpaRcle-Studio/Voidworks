@@ -32,7 +32,13 @@ class HeldItem : ScriptBehaviour
     void Update(float dt)
     {
         if (m_inventory !is null) {
-            item = m_inventory.GetHeldItem();
+            ItemDefinition@ held = m_inventory.GetHeldDefinition();
+            if (held is null) {
+                if (!item.empty())
+                    item = "";
+            }
+            else if (!(item == held.id))
+                item = held.id;
             isLit = m_inventory.IsHeldLit();
         }
 

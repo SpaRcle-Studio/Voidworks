@@ -25,6 +25,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
     private TerrainObjectsServer m_terrainObjects;
     private SleepServer m_sleep;
 
+    /// нативный объект: локальная переменная создавалась бы в куче каждый кадр
+    private SerializedValue m_received;
+
     void Awake()
     {
         ConsoleCommands::Register("host", "host [port]", "start a server and join it", this);
@@ -76,7 +79,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
     /// Сервер не показывает чат сам: его игрок получает сообщения как клиент
     private void UpdateServer(NetworkSession@ session)
     {
-        SerializedValue data;
+        SerializedValue@ data = m_received;
         while (session.Receive(data)) {
             NetworkMessage@ message;
             if (!data.Restore(@message))
@@ -135,7 +138,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 
     private void UpdateClient(NetworkSession@ session)
     {
-        SerializedValue data;
+        SerializedValue@ data = m_received;
         while (session.Receive(data)) {
             NetworkMessage@ message;
             if (!data.Restore(@message))

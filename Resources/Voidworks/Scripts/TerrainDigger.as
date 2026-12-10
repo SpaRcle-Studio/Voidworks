@@ -45,6 +45,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
     /// тело, на правки которого подписан игрок; пусто - не подписан
     private String m_subscribedBody;
+    private CelestialBody@ m_subscribedBodyHandle;
     private bool m_isSynced = false;
     private float m_cooldown = 0.0f;
     /// команда water: м³ в секунду и сколько секунд ещё лить
@@ -137,6 +138,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
         if (!Session::IsInGame()) {
             m_subscribedBody = "";
+            @m_subscribedBodyHandle = null;
             m_isSynced = false;
             return;
         }
@@ -271,12 +273,15 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         CelestialBody@ body = m_system.referenceBody.get();
-        if (body is null)
+        if (body is null || body is m_subscribedBodyHandle)
             return;
 
+        /// имя тела - новая строка при каждом запросе: подписка сверяется по самому телу
         const String bodyName = body.GetGameObject().GetName();
-        if (bodyName == m_subscribedBody)
+        if (bodyName == m_subscribedBody) {
+            @m_subscribedBodyHandle = body;
             return;
+        }
 
         TerrainEditsRequest request;
         request.body = bodyName;
@@ -286,6 +291,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         m_subscribedBody = bodyName;
+        @m_subscribedBodyHandle = body;
         m_isSynced = false;
     }
 

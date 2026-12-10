@@ -173,6 +173,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private float m_noticeTimer = 0.0f;
 
     private PlanetPlayer@ m_player;
+    /// нативный объект: временный LayerMask() создавался бы в куче на каждый луч
+    private LayerMask m_anyLayers;
 
     void Awake()
     {
@@ -483,7 +485,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         float remaining = shelterHeight;
 
         for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
-            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, up, remaining, LayerMask());
+            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, up, remaining, m_anyLayers);
             if (result is null || !result.hasValue())
                 return false;
 

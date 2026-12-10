@@ -105,6 +105,18 @@ class ItemsServer
             return true;
         }
 
+        ItemExtinguishRequest@ extinguish = cast<ItemExtinguishRequest>(message);
+        if (extinguish !is null) {
+            Extinguish(session, extinguish.id);
+            return true;
+        }
+
+        ItemBoilRequest@ boil = cast<ItemBoilRequest>(message);
+        if (boil !is null) {
+            Boil(session, player, boil);
+            return true;
+        }
+
         ItemBurnRequest@ burn = cast<ItemBurnRequest>(message);
         if (burn !is null) {
             const uint index = GetInventory(player);
@@ -360,6 +372,68 @@ class ItemsServer
 
         SendInventory(session, player, index);
         SendWorldItem(session, m_worldItems[worldIndex]);
+    }
+
+    /// Погасший в воде огонь: костер остается стоять, сгорающий (факел) - лежать обычным предметом, его можно подобрать
+    private void Extinguish(NetworkSession@ session, uint id)
+    {
+        const int found = FindWorldItem(id);
+        if (found < 0)
+            return;
+
+        const uint worldIndex = uint(found);
+        const double now = GameClock::Instance().GetTime();
+        ItemDefinition@ definition = Items::Get(m_worldItems[worldIndex].item);
+        if (definition is null || !Items::IsBurning(m_worldItems[worldIndex], now))
+            return;
+
+        if (definition.burnsAway) {
+            m_worldItems[worldIndex].isPlaced = false;
+            m_worldItems[worldIndex].burnUntil = 0.0;
+        }
+        else {
+            m_worldItems[worldIndex].burnUntil = now;
+        }
+
+        SendWorldItem(session, m_worldItems[worldIndex]);
+    }
+
+    /// Кипячение забирает boilFuel секунд горения: огонь, которому осталось меньше, не кипятит
+    private void Boil(NetworkSession@ session, uint player, ItemBoilRequest@ request)
+    {
+        const int found = FindWorldItem(request.id);
+        if (found < 0)
+            return;
+
+        const uint worldIndex = uint(found);
+        const double now = GameClock::Instance().GetTime();
+        ItemDefinition@ fire = Items::Get(m_worldItems[worldIndex].item);
+        if (fire is null || fire.boilFuel <= 0.0f || !Items::IsBurning(m_worldItems[worldIndex], now)
+            || m_worldItems[worldIndex].burnUntil - now < double(fire.boilFuel))
+            return;
+
+        const uint index = GetInventory(player);
+        if (!m_inventories[index].IsValidSlot(request.slot))
+            return;
+
+        ItemDefinition@ item = Items::Get(m_inventories[index].slots[request.slot].item);
+        if (item is null || item.boiledItem.empty() || !m_inventories[index].ReplaceOne(request.slot, item.boiledItem))
+            return;
+
+        m_worldItems[worldIndex].burnUntil -= double(fire.boilFuel);
+
+        SendInventory(session, player, index);
+        SendWorldItem(session, m_worldItems[worldIndex]);
+    }
+
+    /// -1 - предмета нет (подобран или сгорел)
+    private int FindWorldItem(uint id) const
+    {
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (m_worldItems[i].id == id)
+                return int(i);
+        }
+        return -1;
     }
 
     /// Сгоревшие предметы с burnsAway: игроки их уже не показывают, сервер убирает и рассылает удаление

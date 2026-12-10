@@ -8,6 +8,8 @@
 /// Террейн - поверхность опорного тела CelestialSystem: включена только она, поэтому луч попадает в нее.
 /// Консоль: dig <вперёд> <вправо> <вниз> [радиус] [раз] [fill] - кисть в точке со сдвигом в метрах от камеры по горизонту
 /// (как копание мышью, вместе с отправкой серверу); fill - насыпать.
+/// water [м³] [секунды] - налить воду в точку под прицелом (до waterReach метров) за указанное время, water stop - перестать.
+/// Вода только у этого игрока: по сети она не передаётся.
 
 namespace TerrainEdits
 {
@@ -38,11 +40,15 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     float strength = 0.5f;
     /// пока кнопка зажата, кисть срабатывает раз в interval секунд
     float interval = 0.15f;
+    float waterReach = 50.0f;
 
     /// тело, на правки которого подписан игрок; пусто - не подписан
     private String m_subscribedBody;
     private bool m_isSynced = false;
     private float m_cooldown = 0.0f;
+    /// команда water: м³ в секунду и сколько секунд ещё лить
+    private float m_waterRate = 0.0f;
+    private float m_waterTime = 0.0f;
     /// правки, применённые к террейнам с последнего сброса их тела, в порядке применения
     private Vector<TerrainEditCommand> m_appliedEdits;
 
@@ -56,6 +62,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
         @TerrainEdits::digger = this;
         ConsoleCommands::Register("dig", "dig <forward> <right> <down> [radius] [times] [fill]", "dig or fill terrain at an offset from the camera", this);
+        ConsoleCommands::Register("water", "water [m3] [seconds] | water stop", "pour water at the crosshair, 10 m3 over 1 s by default", this);
     }
 
     void OnDestroy()
@@ -66,6 +73,9 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
     bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)
     {
+        if (command == "water")
+            return PourCommand(arguments, output);
+
         if (!(command == "dig"))
             return false;
 
@@ -128,6 +138,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         }
 
         UpdateSubscription();
+        UpdatePour(dt);
 
         m_cooldown -= dt;
         if (!m_isSynced || m_cooldown > 0.0f)
@@ -144,6 +155,75 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
         if (Edit(isFilling))
             m_cooldown = interval;
+    }
+
+    private bool PourCommand(const String&in arguments, String&out output)
+    {
+        Vector<String> words = arguments.SplitWords();
+        if (words.size() > 0 && words[0] == "stop") {
+            m_waterTime = 0.0f;
+            output = "water stopped";
+            return true;
+        }
+
+        const float volume = words.size() > 0 ? words[0].ToFloat(10.0f) : 10.0f;
+        const float seconds = words.size() > 1 ? words[1].ToFloat(1.0f) : 1.0f;
+        if (volume <= 0.0f || seconds <= 0.0f) {
+            output = "usage: water [m3] [seconds] | water stop";
+            return true;
+        }
+
+        if (PlanetWater::Find(m_system) is null) {
+            output = "no water on this body";
+            return true;
+        }
+
+        m_waterRate = volume / seconds;
+        m_waterTime = seconds;
+        output = "pouring " + volume + " m3 for " + seconds + " s at the crosshair";
+        return true;
+    }
+
+    /// Вода льётся туда, куда смотрит камера сейчас
+    private void UpdatePour(float dt)
+    {
+        if (m_waterTime <= 0.0f)
+            return;
+
+        const float step = dt < m_waterTime ? dt : m_waterTime;
+        m_waterTime -= dt;
+
+        WaterSystem@ water = PlanetWater::Find(m_system);
+        GameObject@ cameraObject = camera.get();
+        CelestialBody@ body = m_system !is null ? m_system.referenceBody.get() : null;
+        Terrain@ terrain = body !is null ? FindTerrain(body) : null;
+        if (water is null || cameraObject is null || terrain is null)
+            return;
+
+        Transform@ cameraTransform = cameraObject.GetTransform();
+        const FVector3 origin = cameraTransform.GetGlobalTranslation();
+        const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+
+        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(origin, direction, waterReach, LayerMask());
+        if (hit is null || !hit.hasValue())
+            return;
+
+        const FVector3 up = terrain.GetUpDirection(hit.get().position);
+        FVector3 forward = direction - up * direction.Dot(up);
+        if (forward.Length() < 0.001f)
+            forward = up.Cross(FVector3(1.0f, 0.0f, 0.0f));
+        forward = forward / forward.Length();
+        const FVector3 right = up.Cross(forward);
+        const FVector3 center = hit.get().position + up * 0.5f;
+
+        /// Вся вода в одной клетке сжалась бы давлением и ударила фонтаном: она делится между клеткой под прицелом и
+        /// четырьмя вокруг
+        const float amount = m_waterRate * step / 5.0f;
+        water.AddWater(center, amount);
+        water.AddWater(center + forward, amount);
+        water.AddWater(center - forward, amount);
+        water.AddWater(center + right, amount);
+        water.AddWater(center - right, amount);
     }
 
     private void UpdateSubscription()

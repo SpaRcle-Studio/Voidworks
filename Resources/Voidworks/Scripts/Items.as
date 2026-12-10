@@ -21,6 +21,12 @@ class ItemDefinition
     String emptyItem;
     /// чем становится, если наполнить у воды (WaterSystem под прицелом); пусто - не наполняется
     String filledItem;
+    /// вероятность заболеть, выпив предмет (сырая вода)
+    float sicknessChance = 0.0f;
+    /// чем становится, если вскипятить на огне (boilFuel); пусто - не кипятится
+    String boiledItem;
+    /// поставленный огонь кипятит: сколько секунд горения уходит на одно кипячение; 0 - не кипятит
+    float boilFuel = 0.0f;
     /// ставится в мир использованием (PlayerInventory::Use); heat и restBonus действуют только у поставленного
     bool isPlaceable = false;
     /// на сколько метров взгляд может пройти мимо поставленного предмета, чтобы его выбрать; 0 - как у мелких
@@ -119,6 +125,10 @@ namespace Items
                 definition.emptyItem = String(entry.Get("emptyItem").GetString());
             if (entry.Has("filledItem"))
                 definition.filledItem = String(entry.Get("filledItem").GetString());
+            definition.sicknessChance = GetFloat(entry, "sicknessChance", 0.0f);
+            if (entry.Has("boiledItem"))
+                definition.boiledItem = String(entry.Get("boiledItem").GetString());
+            definition.boilFuel = GetFloat(entry, "boilFuel", 0.0f);
             definition.isPlaceable = entry.Has("placeable") && entry.Get("placeable").GetBool();
             definition.pickRadius = GetFloat(entry, "pickRadius", 0.0f);
             definition.heat = GetFloat(entry, "heat", 0.0f);

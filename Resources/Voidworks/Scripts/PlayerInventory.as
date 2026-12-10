@@ -6,6 +6,9 @@
 /// топливо - подкинуть), Tab - рюкзак (курсор свободен; перекладывание мышью - InventoryHud.as, изготовление -
 /// CraftingHud.as). Выбранный предмет с holdable игрок держит в руке (HeldItem.as), горящий в руке прогорает.
 /// Поставленный предмет - постройка: греет, ускоряет сон, горит (Items.json); выброшенный только лежит.
+/// Вода гасит огонь: горящий поставленный предмет в воде гасит сервер по запросу любого видящего его игрока (у сервера
+/// нет террейна), горящий в воде не ставится. Факел в руке под водой не горит, а погружение горящего гасит его насовсем.
+/// R с предметом, который кипятится (фляга воды), на горящий огонь с boilFuel - кипячение за счёт его топлива.
 /// Пока игрок спит или мертв (PlayerVitals), действий нет.
 /// Консоль: give <предмет> [число].
 
@@ -44,6 +47,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     float dropDepth = 4.0f;
     /// круче этого (косинус угла с "вверх" игрока) предмет не лежит и падает к подножию
     float minDropSlope = 0.6f;
+    /// огонь поставленного предмета - на такой высоте над точкой, где он стоит, м; в воде он гаснет
+    float flameHeight = 0.2f;
+    /// раз в столько секунд горящие предметы мира проверяются на воду
+    float floodCheckInterval = 0.5f;
 
     private Inventory m_inventory;
     private uint m_selected = 0;
@@ -63,6 +70,13 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     private String m_burningItem;
     private float m_heldBurned = 0.0f;
     private double m_lastGameTime = -1.0;
+    /// рука с предметом под водой: факел в ней не горит
+    private bool m_isHandUnderwater = false;
+    private HeldItem@ m_held;
+
+    private float m_floodCheckTimer = 0.0f;
+    /// огонь под прицелом в воде: топливо и кипячение не предлагаются
+    private bool m_isTargetFlooded = false;
 
     /// Вид предметов мира - дети контейнера с именами GetVisualName. Контейнер стоит в центре опорного тела
     private GameObject@ m_container;
@@ -73,6 +87,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         GameObject@ systemObject = solarSystem.get();
         if (systemObject !is null)
             systemObject.GetComponent(@m_system);
+        gameObject.GetComponent(@m_held);
 
         /// после перезагрузки скриптов хендл потерян: вид предметов строится заново в новом контейнере
         @m_container = null;
@@ -177,13 +192,34 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     /// Горящий не подбирается: вместо [E] - запас топлива и [R], если выбрано топливо
     private String GetFirePrompt(const WorldItem&in item, ItemDefinition@ definition) const
     {
+        if (m_isTargetFlooded)
+            return definition.name + ": in water";
+
         const float level = Items::GetFuelLevel(item, GameClock::Instance().GetTime());
         String text = definition.name + (level > 0.0f ? ": " + FormatPercent(level) : ": burned out");
 
         ItemDefinition@ fuel = GetSelectedFuel();
         if (fuel !is null && !definition.burnsAway)
-            text = "[R] Add " + fuel.name + "  -  " + text;
+            return "[R] Add " + fuel.name + "  -  " + text;
+
+        ItemDefinition@ boiled = GetSelectedBoilable();
+        if (boiled !is null && definition.boilFuel > 0.0f) {
+            const double now = GameClock::Instance().GetTime();
+            if (Items::IsBurning(item, now) && item.burnUntil - now >= double(definition.boilFuel))
+                return "[R] Boil " + boiled.name + "  -  " + text;
+            return "Not enough fire to boil  -  " + text;
+        }
         return text;
+    }
+
+    /// null - выбранный в панели предмет не кипятится
+    private ItemDefinition@ GetSelectedBoilable() const
+    {
+        if (!m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty())
+            return null;
+
+        ItemDefinition@ definition = Items::Get(m_inventory.slots[m_selected].item);
+        return definition !is null && !definition.boiledItem.empty() ? definition : null;
     }
 
     private String FormatPercent(float level) const
@@ -238,7 +274,16 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     float GetHeldHeat() const
     {
         ItemDefinition@ definition = Items::Get(GetHeldItem());
-        return definition is null ? 0.0f : definition.heldHeat;
+        if (definition is null || (definition.heldBurnTime > 0.0f && m_isHandUnderwater))
+            return 0.0f;
+        return definition.heldHeat;
+    }
+
+    /// Предмет в руке горит (HeldItem.as показывает огонь): горящий в руке и не под водой
+    bool IsHeldLit() const
+    {
+        ItemDefinition@ definition = Items::Get(GetHeldItem());
+        return definition !is null && definition.heldBurnTime > 0.0f && !m_isHandUnderwater;
     }
 
     /// Подсказка использования выбранного предмета, пусто - его нельзя использовать
@@ -260,9 +305,23 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return GetWaterDistance() >= 0.0f ? "[R] Fill " + definition.name : "";
         if (definition.IsEdible())
             return (definition.food > 0.0f ? "[R] Eat " : "[R] Drink ") + definition.name;
-        if (definition.isPlaceable)
+        if (definition.isPlaceable) {
+            if (definition.IsBurnable() && IsDropPointFlooded())
+                return "Can't place " + definition.name + " in water";
             return "[R] Place " + definition.name + fuel;
+        }
         return "";
+    }
+
+    /// Точка, куда лег бы предмет, под водой
+    private bool IsDropPointFlooded()
+    {
+        WaterSystem@ water = GetWaterSystem();
+        FVector3 position;
+        FVector3 up;
+        if (water is null || !FindDropPoint(position, up))
+            return false;
+        return water.IsUnderwater(position + up * flameHeight);
     }
 
     /// Доля несгоревшего у предмета в руке: прогорает m_burningItem, сменился - начнет с полного
@@ -285,7 +344,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         if (definition.isPlaceable) {
-            Drop(slot, 1, true);
+            if (!definition.IsBurnable() || !IsDropPointFlooded())
+                Drop(slot, 1, true);
             return;
         }
 
@@ -460,7 +520,9 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         const double now = GameClock::Instance().GetTime();
         UpdateVisualStates(now);
+        UpdateHandWater();
         UpdateHeldBurn(now);
+        UpdateFloodedFires(dt, now);
 
         Input@ input = Input::Instance();
         if (input.IsKeyboardCaptured() || Vitals::IsIncapacitated()) {
@@ -489,6 +551,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (m_target >= 0)
             @target = Items::Get(m_worldItems[uint(m_target)].item);
         const bool isTargetFire = target !is null && m_worldItems[uint(m_target)].isPlaced && target.IsBurnable();
+        m_isTargetFlooded = isTargetFire && IsFireFlooded(m_worldItems[uint(m_target)]);
+        const bool canFeedTarget = isTargetFire && !m_isTargetFlooded;
 
         if (input.GetKeyDown(KeyCode::E) && m_target >= 0 && !isTargetFire)
             RequestPickup(m_worldItems[uint(m_target)].id);
@@ -497,11 +561,75 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             Drop(m_selected, input.GetKey(KeyCode::LCtrl) ? 0 : 1);
 
         if (input.GetKeyDown(KeyCode::R)) {
-            if (isTargetFire && !target.burnsAway && GetSelectedFuel() !is null)
+            if (canFeedTarget && !target.burnsAway && GetSelectedFuel() !is null)
                 RequestFuel(m_worldItems[uint(m_target)].id, m_selected);
+            else if (canFeedTarget && target.boilFuel > 0.0f && GetSelectedBoilable() !is null)
+                RequestBoil(m_worldItems[uint(m_target)].id, m_selected);
             else
                 Use(m_selected);
         }
+    }
+
+    /// Рука (HeldItem.as) под водой. Горящий в руке, ушедший под воду, гаснет насовсем: сервер убирает одну штуку
+    private void UpdateHandWater()
+    {
+        WaterSystem@ water = GetWaterSystem();
+        const bool isUnderwater = water !is null && m_held !is null && water.IsUnderwater(m_held.GetHandPosition());
+
+        if (isUnderwater && !m_isHandUnderwater && IsHeldLit()) {
+            ItemBurnRequest request;
+            request.slot = m_selected;
+            request.item = GetHeldItem();
+            request.count = 1;
+
+            SerializedValue data;
+            if (data.Store(request))
+                Session::client.Send(data);
+
+            m_heldBurned = 0.0f;
+            if (Vitals::local !is null)
+                Vitals::local.Notify(Items::GetName(request.item) + " went out in the water");
+        }
+
+        m_isHandUnderwater = isUnderwater;
+    }
+
+    private bool IsFireFlooded(const WorldItem&in item)
+    {
+        WaterSystem@ water = GetWaterSystem();
+        return water !is null && water.IsUnderwater(GetBodyOrigin() + item.position + item.up * flameHeight);
+    }
+
+    /// Горящие предметы мира в воде (затопленные или упавшие в нее) - запрос сервера погасить
+    private void UpdateFloodedFires(float dt, double now)
+    {
+        m_floodCheckTimer -= dt;
+        if (m_floodCheckTimer > 0.0f)
+            return;
+        m_floodCheckTimer = floodCheckInterval;
+
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (!Items::IsBurning(m_worldItems[i], now) || !IsFireFlooded(m_worldItems[i]))
+                continue;
+
+            ItemExtinguishRequest request;
+            request.id = m_worldItems[i].id;
+
+            SerializedValue data;
+            if (data.Store(request))
+                Session::client.Send(data);
+        }
+    }
+
+    private void RequestBoil(uint id, uint slot)
+    {
+        ItemBoilRequest request;
+        request.id = id;
+        request.slot = slot;
+
+        SerializedValue data;
+        if (data.Store(request))
+            Session::client.Send(data);
     }
 
     /// Предмет в руке сгорает за heldBurnTime игрового времени: сгоревшие штуки убирает сервер.
@@ -513,7 +641,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         const String item = GetHeldItem();
         ItemDefinition@ definition = Items::Get(item);
-        if (definition is null || definition.heldBurnTime <= 0.0f)
+        if (definition is null || definition.heldBurnTime <= 0.0f || m_isHandUnderwater)
             return;
 
         if (!(item == m_burningItem)) {
@@ -674,10 +802,19 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        /// число и топливо; вид, если огонь разгорелся, пересоздаст UpdateVisualStates
+        /// число и топливо; вид, если огонь разгорелся, пересоздаст UpdateVisualStates. Погасший в воде факел лежит,
+        /// а не стоит: у лежащего свой вид
         if (item.count > 0) {
+            const bool isPlacedChanged = m_worldItems[uint(index)].isPlaced != item.isPlaced;
+            if (isPlacedChanged)
+                DestroyVisual(uint(index));
+
             m_worldItems[uint(index)].count = item.count;
             m_worldItems[uint(index)].burnUntil = item.burnUntil;
+            m_worldItems[uint(index)].isPlaced = item.isPlaced;
+
+            if (isPlacedChanged)
+                SpawnVisual(uint(index), GameClock::Instance().GetTime());
             return;
         }
 

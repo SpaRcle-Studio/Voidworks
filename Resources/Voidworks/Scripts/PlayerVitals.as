@@ -5,6 +5,9 @@
 /// при сытости и воде не ниже wellFedLevel и тепле не ниже половины здоровье восстанавливается.
 /// Еда: съеденный предмет (ItemConsumed от сервера) прибавляет сытость и воду из Items.json.
 /// Вода: под осадками без укрытия сверху вода понемногу прибывает; E на водоёме под прицелом (WaterSystem) - глоток.
+/// Сырая вода (глоток из водоёма, Items.json: sicknessChance) может вызвать болезнь на sicknessDuration: сытость и вода
+/// убывают быстрее, здоровье понемногу уходит и не восстанавливается. Кипячёная вода (PlayerInventory: кипячение на огне)
+/// безопасна.
 /// Воздух: с головой (камерой) под водой запас воздуха кончается за breathDuration реальных секунд, дальше тонущий
 /// теряет здоровье; над водой запас быстро восстанавливается. Шкалы нет - только строка состояния.
 /// Тепло: ощущаемая температура - местная погода (LocalWeather) минус намокание (осадки, вода) и ветер плюс жар костров
@@ -118,6 +121,12 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     float rainDrinkRate = 0.01f;
     /// доля воды за глоток из водоёма (E)
     float drinkAmount = 0.1f;
+    /// вероятность заболеть от глотка из водоёма
+    float drinkSicknessChance = 0.1f;
+    /// болезнь: сколько длится, во сколько раз быстрее убывают сытость и вода, доля здоровья в секунду
+    float sicknessDuration = 900.0f;
+    float sicknessMetabolism = 2.0f;
+    float sicknessDamage = 0.0003f;
     /// слабее - не пьется и не мокнет
     float rainStart = 0.15f;
     float shelterCheckInterval = 0.5f;
@@ -156,6 +165,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isInWater = false;
     private bool m_isHeadUnderwater = false;
     private float m_breath = 1.0f;
+    /// секунд игрового времени до конца болезни; 0 - здоров
+    private float m_sickness = 0.0f;
 
     /// временное сообщение строки состояния
     private String m_notice;
@@ -241,6 +252,9 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         if (m_noticeTimer > 0.0f)
             return m_notice;
 
+        if (m_sickness > 0.0f)
+            return "Sick from raw water";
+
         const bool isLosingWarmth = m_feltTemperature < comfortTemperature;
         if (isLosingWarmth && m_warmth < 0.25f)
             return "Freezing - find a fire";
@@ -269,6 +283,22 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
         Add(Vitals::HUNGER, definition.food);
         Add(Vitals::THIRST, definition.water);
+        TryGetSick(definition.sicknessChance);
+    }
+
+    bool IsSick() const
+    {
+        return m_sickness > 0.0f;
+    }
+
+    private void TryGetSick(float chance)
+    {
+        if (chance <= 0.0f || Random::Instance().Float(0.0f, 1.0f) >= chance)
+            return;
+
+        if (m_sickness <= 0.0f)
+            Notify("You feel sick - boil water before drinking");
+        m_sickness = sicknessDuration;
     }
 
     /// ------------------------------------------ обновление ------------------------------------------
@@ -387,6 +417,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
         Add(Vitals::THIRST, drinkAmount);
         Notify("Drinking");
+        TryGetSick(drinkSicknessChance);
     }
 
     /// Подсказка под прицелом, пусто - нет
@@ -475,7 +506,9 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private void UpdateNeeds(float dt)
     {
         const float heatFactor = 1.0f + heatThirst * Math::Max(m_feltTemperature - hotTemperature, 0.0f);
-        const float metabolism = m_isSleeping ? sleepMetabolism : 1.0f;
+        const bool isSick = m_sickness > 0.0f;
+        m_sickness = Math::Max(m_sickness - dt, 0.0f);
+        const float metabolism = (m_isSleeping ? sleepMetabolism : 1.0f) * (isSick ? sicknessMetabolism : 1.0f);
 
         m_hunger = Math::Max(m_hunger - dt * metabolism / hungerDuration, 0.0f);
         m_thirst = Math::Max(m_thirst - dt * metabolism * heatFactor / thirstDuration, 0.0f);
@@ -497,9 +530,12 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         if (m_rest <= 0.0f) depleted += 1.0f;
         if (m_warmth <= 0.0f) depleted += 1.0f;
 
+        if (isSick)
+            m_health = Math::Max(m_health - sicknessDamage * dt, 0.0f);
+
         if (depleted > 0.0f)
             m_health = Math::Max(m_health - depletionDamage * depleted * dt, 0.0f);
-        else if (m_hunger >= wellFedLevel && m_thirst >= wellFedLevel && m_warmth >= 0.5f)
+        else if (!isSick && m_hunger >= wellFedLevel && m_thirst >= wellFedLevel && m_warmth >= 0.5f)
             m_health = Math::Min(m_health + regenerationRate * dt, 1.0f);
     }
 
@@ -557,7 +593,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             Session::client.Send(data);
     }
 
-    private void Notify(const String&in text)
+    void Notify(const String&in text)
     {
         m_notice = text;
         m_noticeTimer = 3.0f;
@@ -593,6 +629,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         m_rest = 1.0f;
         m_warmth = 1.0f;
         m_breath = 1.0f;
+        m_sickness = 0.0f;
         m_hunger = Math::Max(m_hunger, level);
         m_thirst = Math::Max(m_thirst, level);
     }
@@ -653,6 +690,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             text += ", in water";
         if (m_breath < 1.0f)
             text += ", air " + int(m_breath * 100.0f + 0.5f);
+        if (m_sickness > 0.0f)
+            text += ", sick " + int(m_sickness) + " s";
         if (m_isSleeping)
             text += ", sleeping";
         if (m_isDead)

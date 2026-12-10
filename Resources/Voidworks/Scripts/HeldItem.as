@@ -6,6 +6,9 @@ class HeldItem : ScriptBehaviour
 {
     [replicated]
     String item;
+    /// предмет горит (факел не под водой): с эффектом огня
+    [replicated]
+    bool isLit = true;
 
     /// объект "рука" без масштаба: вид предмета не масштабируется; пусто - дочерний объект Hand
     EntityRef<GameObject> anchor;
@@ -13,16 +16,25 @@ class HeldItem : ScriptBehaviour
     private PlayerInventory@ m_inventory;
     private GameObject@ m_visual;
     private String m_visualItem;
+    private bool m_isVisualLit = false;
 
     void Awake()
     {
         gameObject.GetComponent(@m_inventory);
     }
 
+    /// Мировое положение руки: по нему PlayerInventory проверяет, не под водой ли предмет
+    FVector3 GetHandPosition()
+    {
+        return GetAnchor().GetTransform().GetGlobalTranslation();
+    }
+
     void Update(float dt)
     {
-        if (m_inventory !is null)
+        if (m_inventory !is null) {
             item = m_inventory.GetHeldItem();
+            isLit = m_inventory.IsHeldLit();
+        }
 
         /// после перезагрузки скриптов хендл вида потерян: прежний вид находится по имени и создается заново
         if (m_visual is null && !m_visualItem.empty()) {
@@ -30,16 +42,17 @@ class HeldItem : ScriptBehaviour
             m_visualItem = "";
         }
 
-        if (item == m_visualItem)
+        if (item == m_visualItem && isLit == m_isVisualLit)
             return;
 
         DestroyVisual();
         m_visualItem = item;
+        m_isVisualLit = isLit;
         if (item.empty())
             return;
 
         GameObject@ parent = GetAnchor();
-        @m_visual = Items::Instantiate(gameObject.GetScene(), item, parent, true, true);
+        @m_visual = Items::Instantiate(gameObject.GetScene(), item, parent, true, isLit);
         if (m_visual is null)
             return;
 

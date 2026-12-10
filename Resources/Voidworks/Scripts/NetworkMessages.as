@@ -84,6 +84,19 @@ class ItemFuelRequest : NetworkMessage
     uint slot = 0;
 }
 
+/// Горящий поставленный предмет мира id оказался в воде - погасить. Воду проверяет игрок: у сервера нет террейна
+class ItemExtinguishRequest : NetworkMessage
+{
+    uint id = 0;
+}
+
+/// Вскипятить на горящем поставленном предмете мира id один предмет из ячейки slot (Items.json: boiledItem, boilFuel)
+class ItemBoilRequest : NetworkMessage
+{
+    uint id = 0;
+    uint slot = 0;
+}
+
 /// Предмет item в руке сгорел: убрать count штук из ячейки slot
 class ItemBurnRequest : NetworkMessage
 {

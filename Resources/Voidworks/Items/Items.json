@@ -9,13 +9,17 @@
         { "id": "flask", "name": "Empty flask", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab", "filledItem": "flask_water" },
         {
             "id": "flask_water", "name": "Flask of water", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
+            "water": 0.35, "emptyItem": "flask", "sicknessChance": 0.35, "boiledItem": "flask_boiled"
+        },
+        {
+            "id": "flask_boiled", "name": "Flask of boiled water", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
             "water": 0.35, "emptyItem": "flask"
         },
         {
             "id": "campfire", "name": "Campfire", "maxStack": 1, "placeable": true,
             "prefab": "Voidworks/Prefabs/Items/Campfire.prefab", "effect": "Voidworks/Prefabs/Effects/CampfireFire.prefab",
             "litPrefab": "Voidworks/Prefabs/Items/CampfireEmbers.prefab",
-            "heat": 22, "heatRadius": 5, "burnTime": 1200, "maxBurnTime": 2700, "pickRadius": 0.6
+            "heat": 22, "heatRadius": 5, "burnTime": 1200, "maxBurnTime": 2700, "pickRadius": 0.6, "boilFuel": 90
         },
         {
             "id": "bedroll", "name": "Bedroll", "maxStack": 1, "placeable": true,

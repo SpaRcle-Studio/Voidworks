@@ -273,7 +273,7 @@ class ShelterView : IConsoleCommandHandler
     private bool IsWindBlocked(const FVector3&in player, const FVector3&in direction) const
     {
         /// луч начинается у края капсулы игрока
-        FVector3 start = player + direction * 0.42f;
+        FVector3 start = player + direction * Structures::PLAYER_EDGE;
         float remaining = windbreakDistance;
         for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
             Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, m_anyLayers);

@@ -61,8 +61,8 @@
         "burning": "Чем больше воздуха, тем жарче огонь и тем быстрее сгорают дрова",
         "low_fuel": "Дрова заканчиваются",
         "close_draft": "Огонь погас. Закрой заслонку, чтобы сохранить тепло",
-        "process": "{item} — {result}: {min}–{max}°",
-        "process_from": "{item} — {result}: от {min}°",
+        "process": "{item} — {result}: {heat}°, осталось {left}",
+        "process_from": "{item} — {result}: от {heat}°, осталось {left}",
         "too_hot": "{item} сгорает! Держи жар ниже {max}°"
     },
     "vitals": {

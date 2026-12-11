@@ -223,6 +223,7 @@ class ItemsServer
             return false;
 
         SendInventory(session, player, index);
+        SendReceived(session, player, item, 1);
         return true;
     }
 
@@ -390,28 +391,56 @@ class ItemsServer
             SendInventory(session, player, index);
     }
 
-    /// Предметы добычи объекта слоя layer (Harvest.as): каждая выпадающая стопка - в свою точку по кругу
-    void SpawnHarvest(NetworkSession@ session, const String&in body, const String&in layer, const String&in prototype,
-        const Vector<FVector3>&in positions, const Vector<FVector3>&in ups)
+    /// Добыча объекта слоя layer (Harvest.as) - в инвентарь игрока; что не поместилось, ложится в точки positions по кругу
+    void GiveHarvest(NetworkSession@ session, PlayersServer@ players, uint player, const String&in body, const String&in layer,
+        const String&in prototype, const Vector<FVector3>&in positions, const Vector<FVector3>&in ups)
     {
         const int definition = Harvest::Find(layer, prototype);
-        if (definition < 0 || positions.size() == 0 || ups.size() != positions.size())
+        if (definition < 0)
             return;
 
+        @m_players = players;
+        const uint index = GetInventory(player);
+        bool hasLeft = false;
         const Vector<HarvestDrop> drops = Harvest::definitions[uint(definition)].drops;
         for (uint i = 0; i < drops.size(); ++i) {
-            WorldItem worldItem;
-            worldItem.id = m_nextWorldItemId++;
-            worldItem.body = body;
-            worldItem.item = drops[i].item;
-            worldItem.count = drops[i].count;
-            worldItem.position = positions[i % positions.size()];
-            worldItem.up = ups[i % ups.size()];
-            worldItem.yaw = float((worldItem.id * 137) % 360);
-            m_worldItems.pushBack(worldItem);
+            const uint left = m_players.records[index].inventory.Add(drops[i].item, drops[i].count);
+            SendReceived(session, player, drops[i].item, drops[i].count - left);
+            if (left == 0)
+                continue;
 
-            SendWorldItem(session, worldItem);
+            hasLeft = true;
+            if (positions.size() > 0 && ups.size() == positions.size())
+                SpawnItem(session, body, drops[i].item, left, positions[i % positions.size()], ups[i % ups.size()]);
         }
+
+        SendInventory(session, player, index);
+        if (hasLeft)
+            SendNotice(session, player, "notice.no_room");
+    }
+
+    private void SendReceived(NetworkSession@ session, uint player, const String&in item, uint count)
+    {
+        if (count == 0)
+            return;
+
+        ItemReceived received;
+        received.item = item;
+        received.count = count;
+
+        SerializedValue data;
+        if (data.Store(received))
+            session.SendTo(player, data);
+    }
+
+    private void SendNotice(NetworkSession@ session, uint player, const String&in textId)
+    {
+        WorldNotice notice;
+        notice.textId = textId;
+
+        SerializedValue data;
+        if (data.Store(notice))
+            session.SendTo(player, data);
     }
 
     /// Не поместившееся остается лежать
@@ -436,9 +465,12 @@ class ItemsServer
 
         const uint index = GetInventory(player);
         const uint left = m_players.records[index].inventory.Add(m_worldItems[worldIndex].item, m_worldItems[worldIndex].count);
-        if (left == m_worldItems[worldIndex].count)
+        if (left == m_worldItems[worldIndex].count) {
+            SendNotice(session, player, "notice.no_room");
             return;
+        }
 
+        SendReceived(session, player, m_worldItems[worldIndex].item, m_worldItems[worldIndex].count - left);
         m_worldItems[worldIndex].count = left;
         SendInventory(session, player, index);
         SendWorldItem(session, m_worldItems[worldIndex]);

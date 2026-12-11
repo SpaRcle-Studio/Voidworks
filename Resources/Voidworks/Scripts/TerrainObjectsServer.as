@@ -50,11 +50,11 @@ class TerrainObjectsServer
     }
 
     /// false - сообщение не об объектах поверхности
-    bool Handle(NetworkSession@ session, uint player, NetworkMessage@ message, ItemsServer@ items)
+    bool Handle(NetworkSession@ session, PlayersServer@ players, uint player, NetworkMessage@ message, ItemsServer@ items)
     {
         TerrainObjectsChange@ change = cast<TerrainObjectsChange>(message);
         if (change !is null) {
-            Change(session, change, items);
+            Change(session, players, player, change, items);
             return true;
         }
 
@@ -120,7 +120,7 @@ class TerrainObjectsServer
         return -1;
     }
 
-    private void Change(NetworkSession@ session, TerrainObjectsChange@ change, ItemsServer@ items)
+    private void Change(NetworkSession@ session, PlayersServer@ players, uint player, TerrainObjectsChange@ change, ItemsServer@ items)
     {
         int found = FindArea(change.body, change.x, change.y, change.z);
         if (found < 0) {
@@ -162,7 +162,7 @@ class TerrainObjectsServer
         }
 
         if (!change.harvestLayer.empty())
-            items.SpawnHarvest(session, change.body, change.harvestLayer, change.harvestPrototype, change.dropPositions, change.dropUps);
+            items.GiveHarvest(session, players, player, change.body, change.harvestLayer, change.harvestPrototype, change.dropPositions, change.dropUps);
 
         SendArea(session, m_areas[index]);
     }

@@ -140,6 +140,11 @@ def WalkIntoTheHut(session):
     session.Screenshot("host", "inside")
     session.Expect(DistanceToHut() > 1.0, f"the player did not enter: {DistanceToHut()}")
 
+    session.Step("leave")
+    host.Key("S", seconds=1.0)
+    host.WaitSeconds(0.3)
+    session.Expect(DistanceToHut() < -0.5, f"the player is stuck in the door: {DistanceToHut()}")
+
 
 @scenario(timeout=300, tags=["voidworks", "build"], project=PROJECT, scene=PLANET)
 def CollapseWithoutSupport(session):

@@ -1,19 +1,19 @@
 {
     "items": [
-        { "id": "stone", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Stone.prefab" },
-        { "id": "flint", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab" },
-        { "id": "stick", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab", "fuel": 240, "fuelHeat": 700 },
+        { "id": "stone", "droppedScale": 2, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Stone.prefab" },
+        { "id": "flint", "droppedScale": 2.5, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab" },
+        { "id": "stick", "droppedScale": 1.3, "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab", "fuel": 240, "fuelHeat": 700 },
         { "id": "log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab", "fuel": 900, "fuelHeat": 820 },
-        { "id": "charcoal", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Charcoal.prefab", "fuel": 1000, "fuelHeat": 1150 },
-        { "id": "fiber", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Fiber.prefab" },
-        { "id": "berries", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab", "food": 0.08, "water": 0.08 },
-        { "id": "flask", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab", "filledItem": "flask_water" },
+        { "id": "charcoal", "droppedScale": 1.5, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Charcoal.prefab", "fuel": 1000, "fuelHeat": 1150 },
+        { "id": "fiber", "droppedScale": 1.3, "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Fiber.prefab" },
+        { "id": "berries", "droppedScale": 3.5, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab", "food": 0.08, "water": 0.08 },
+        { "id": "flask", "maxStack": 1, "droppedScale": 1.5, "prefab": "Voidworks/Prefabs/Items/Flask.prefab", "filledItem": "flask_water" },
         {
-            "id": "flask_water", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
+            "id": "flask_water", "maxStack": 1, "droppedScale": 1.5, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
             "water": 0.35, "emptyItem": "flask", "sicknessChance": 0.35, "boiledItem": "flask_boiled"
         },
         {
-            "id": "flask_boiled", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
+            "id": "flask_boiled", "maxStack": 1, "droppedScale": 1.5, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
             "water": 0.35, "emptyItem": "flask"
         },
         {

@@ -1796,13 +1796,15 @@ use numeric depth: false
 										-i:2463015597812370237
 									-o:config
 										-v:radius
-											-f:0.4
+											-f:0.3
 										-v:height
-											-f:1
+											-f:1.2
 										-v:stepOffset
 											-f:0.4
 										-v:slopeLimit
 											-f:50
+										-v:contactOffset
+											-f:0.04
 										-v:groundProbeDistance
 											-f:0.1
 						-k:i

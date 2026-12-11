@@ -200,6 +200,14 @@ class ItemUseRequest : NetworkMessage
     uint slot = 0;
 }
 
+/// Сервер -> игрок: что положено в его рюкзак добычей, подбором или разборкой (LootHud.as). Сам инвентарь приходит
+/// снимком
+class ItemReceived : NetworkMessage
+{
+    String item;
+    uint count = 0;
+}
+
 /// Сервер -> игрок: предмет съеден, потребности меняет сам игрок (PlayerVitals)
 class ItemConsumed : NetworkMessage
 {

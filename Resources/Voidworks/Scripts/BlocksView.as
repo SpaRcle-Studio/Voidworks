@@ -175,7 +175,7 @@ class BlocksView : IConsoleCommandHandler
                 continue;
 
             const float received = m_views[i].record.GetHeatAt(m_views[i].definition.furnace, (center - position).Length());
-            if (received > 0.0f && !m_structures.IsHeatBlocked(position, center, m_views[i].record.grid, m_views[i].record.part))
+            if (received > 0.0f && !m_structures.HasWallBetween(position, center, m_views[i].record.grid, m_views[i].record.part))
                 heat += received;
         }
         return heat;

@@ -198,7 +198,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
             if (m_items.Handle(session, m_players, session.GetMessageSender(), message))
                 continue;
 
-            if (m_terrainObjects.Handle(session, session.GetMessageSender(), message, m_items))
+            if (m_terrainObjects.Handle(session, m_players, session.GetMessageSender(), message, m_items))
                 continue;
 
             if (m_building.Handle(session, m_players, session.GetMessageSender(), message, m_items))

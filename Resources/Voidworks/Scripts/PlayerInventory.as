@@ -41,7 +41,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     /// дальность подбора и выброса, м
     float reach = 3.0f;
     /// на сколько луч взгляда может пройти мимо предмета, чтобы его подобрать, м
-    float pickRadius = 0.3f;
+    float pickRadius = 0.35f;
+    /// половина стороны площадки без травы под лежащим предметом и дальность, на которой она есть, м
+    float droppedFootprint = 0.3f;
+    float droppedFootprintDistance = 25.0f;
     /// Взгляд не упирается в поверхность: предмет падает из точки на этой доле reach впереди, луч вниз до dropDepth
     float dropForward = 0.6f;
     float dropDepth = 4.0f;
@@ -68,6 +71,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     private LayerMask m_anyLayers;
     /// вид m_worldItems[i] (GetVisualState): пересоздается, когда огонь гаснет или разгорается
     private Vector<int> m_visualStates;
+    /// блики над лежащими предметами
+    private ItemGlints m_glints;
     /// индекс в m_worldItems предмета, на который смотрит игрок; -1 - нет
     private int m_target = -1;
 
@@ -166,19 +171,47 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return m_worldItems.size();
     }
 
-    /// Площадки поставленных предметов, под которыми не растёт трава; player - относительно центра тела
+    /// id лежащего предмета по близости к игроку, 0 - столько их рядом нет
+    uint GetNearItem(uint index) const
+    {
+        return m_glints.GetItem(index);
+    }
+
+    /// Предмет мира: место, "вверх" и число. false - такого нет
+    bool GetWorldItem(uint id, FVector3&out position, FVector3&out up, uint&out count)
+    {
+        const int index = FindWorldItem(id);
+        if (index < 0)
+            return false;
+
+        position = GetBodyOrigin() + m_worldItems[uint(index)].position;
+        up = m_worldItems[uint(index)].up;
+        count = m_worldItems[uint(index)].count;
+        return true;
+    }
+
+    String DescribeWorldItem(uint id) const
+    {
+        const int index = FindWorldItem(id);
+        return index < 0 ? "" : Localization::Get("hud.stack", "item", Items::GetNameLink(m_worldItems[uint(index)].item), "count",
+            "" + m_worldItems[uint(index)].count);
+    }
+
+    /// Площадки предметов, под которыми не растёт трава; player - относительно центра тела. Лежащим площадка нужна, чтобы
+    /// их было видно, и только рядом с игроком
     void CollectFootprints(StructureFootprints@ footprints, const FVector3&in player) const
     {
         for (uint i = 0; i < m_worldItems.size(); ++i) {
-            if (!m_worldItems[i].isPlaced)
-                continue;
-
             ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
-            if (definition is null || definition.footprint <= 0.0f)
+            if (definition is null)
                 continue;
 
-            footprints.Add(m_worldItems[i].position, Items::GetSurfaceRotation(m_worldItems[i].up, m_worldItems[i].yaw),
-                definition.footprint, definition.footprint, (m_worldItems[i].position - player).Length());
+            const float size = m_worldItems[i].isPlaced ? definition.footprint : droppedFootprint;
+            const float distance = (m_worldItems[i].position - player).Length();
+            if (size <= 0.0f || (!m_worldItems[i].isPlaced && distance > droppedFootprintDistance))
+                continue;
+
+            footprints.Add(m_worldItems[i].position, Items::GetSurfaceRotation(m_worldItems[i].up, m_worldItems[i].yaw), size, size, distance);
         }
     }
 
@@ -526,7 +559,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
             const FVector3 source = bodyOrigin + m_worldItems[i].position + m_worldItems[i].up * 0.25f;
             const float closeness = 1.0f - (source - position).Length() / definition.heatRadius;
-            if (closeness > 0.0f && (Structures::local is null || !Structures::local.IsHeatBlocked(position, source, 0, 0)))
+            if (closeness > 0.0f && (Structures::local is null || !Structures::local.HasWallBetween(position, source, 0, 0)))
                 heat += definition.heat * closeness * closeness * (3.0f - 2.0f * closeness);
         }
 
@@ -606,7 +639,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         UpdateSubscription();
-        UpdateContainer();
+        UpdateContainer(dt);
 
         const double now = GameClock::Instance().GetTime();
         UpdateVisualStates(now);
@@ -878,6 +911,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return true;
         }
 
+        ItemReceived@ received = cast<ItemReceived>(message);
+        if (received !is null) {
+            Loot::Add(received.item, received.count);
+            return true;
+        }
+
         WorldItemUpdate@ update = cast<WorldItemUpdate>(message);
         if (update !is null) {
             if (update.item.body == m_body)
@@ -1077,13 +1116,16 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return "Item " + id;
     }
 
-    private void UpdateContainer()
+    private void UpdateContainer(float dt)
     {
         if (m_container is null)
             CreateContainer();
 
-        if (m_container !is null)
-            PlaceContainer();
+        if (m_container is null)
+            return;
+
+        PlaceContainer();
+        m_glints.Update(m_worldItems, gameObject.GetTransform().GetGlobalTranslation() - GetBodyOrigin(), dt);
     }
 
     /// CelestialSystem при смене опорного тела поворачивает свободные объекты, а оси контейнера - всегда оси тела
@@ -1110,6 +1152,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         PlaceContainer();
+        m_glints.Initialize(scene, m_container);
 
         const double now = GameClock::Instance().GetTime();
         for (uint i = 0; i < m_worldItems.size(); ++i)
@@ -1151,6 +1194,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         Transform@ transform = object.GetTransform();
         transform.SetTranslation(item.position);
         transform.SetQuaternion(Items::GetSurfaceRotation(item.up, item.yaw));
+
+        ItemDefinition@ definition = Items::Get(item.item);
+        if (!item.isPlaced && definition !is null)
+            transform.SetScale(FVector3(definition.droppedScale, definition.droppedScale, definition.droppedScale));
     }
 
     private void DestroyVisual(uint index)

@@ -32,6 +32,8 @@ class ItemDefinition
     bool isFixed = false;
     /// под поставленным предметом не растёт трава: половина стороны площадки, м; 0 - растёт
     float footprint = 0.0f;
+    /// во сколько раз лежащий предмет крупнее настоящего размера: мелкие в траве не видны
+    float droppedScale = 1.0f;
     /// на сколько метров взгляд может пройти мимо поставленного предмета, чтобы его выбрать; 0 - как у мелких
     float pickRadius = 0.0f;
     /// поставленный предмет греет: градусы в центре, к heatRadius метрам спадают до нуля
@@ -138,6 +140,7 @@ namespace Items
             definition.isPlaceable = entry.Has("placeable") && entry.Get("placeable").GetBool();
             definition.isFixed = entry.Has("fixed") && entry.Get("fixed").GetBool();
             definition.footprint = GetFloat(entry, "footprint", 0.0f);
+            definition.droppedScale = GetFloat(entry, "droppedScale", 1.0f);
             definition.pickRadius = GetFloat(entry, "pickRadius", 0.0f);
             definition.heat = GetFloat(entry, "heat", 0.0f);
             definition.heatRadius = GetFloat(entry, "heatRadius", 0.0f);

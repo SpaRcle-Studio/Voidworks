@@ -11,6 +11,8 @@ namespace Structures
     const int CHUNK_CELLS = 4;
     /// насколько земля может быть ниже детали, чтобы та на ней стояла, м
     const float GROUND_GAP = 0.15f;
+    /// лучи от игрока начинаются сразу за его капсулой (CharacterController: радиус 0.3), м
+    const float PLAYER_EDGE = 0.32f;
     /// площадок без травы в шейдере (StructureFootprint.srsl)
     const uint MAX_FOOTPRINTS = 16;
 
@@ -527,17 +529,17 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         return false;
     }
 
-    /// Закрывает ли жар огня в точке source от игрока в точке player стена или земля. part - печь постройки grid, где горит
-    /// огонь: сама себе она не мешает; 0 - огонь не в печи
-    bool IsHeatBlocked(const FVector3&in player, const FVector3&in source, uint grid, uint part) const
+    /// Есть ли между игроком в точке player и точкой source стена или земля: жар и подписи сквозь них не проходят.
+    /// part - деталь постройки grid, в которой сама точка source (печь): она не мешает; 0 - такой нет
+    bool HasWallBetween(const FVector3&in player, const FVector3&in source, uint grid, uint part) const
     {
         const float distance = (source - player).Length();
         if (distance < 0.5f)
             return false;
 
         const FVector3 direction = (source - player) / distance;
-        FVector3 start = player + direction * 0.42f;
-        float remaining = distance - 0.42f;
+        FVector3 start = player + direction * Structures::PLAYER_EDGE;
+        float remaining = distance - Structures::PLAYER_EDGE;
         for (int i = 0; i < 6 && remaining > 0.05f; ++i) {
             Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, m_anyLayers);
             if (result is null || !result.hasValue())

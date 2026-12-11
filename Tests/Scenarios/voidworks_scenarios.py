@@ -61,7 +61,8 @@ def YearHasFourSeasons(session):
 
 
 @scenario(timeout=300, tags=["voidworks", "harvest"], project=PROJECT, scene=PLANET)
-def HarvestByConsoleDropsItems(session):
+def HarvestGoesToBackpack(session):
+    """The harvest is put into the inventory, what does not fit falls on the ground"""
     host = LaunchHost(session, Port())
 
     session.Step("go to the nearest harvestable object")
@@ -73,8 +74,23 @@ def HarvestByConsoleDropsItems(session):
     output = host.Console("objects_harvest 10")
     session.Expect(output.startswith("harvested"), f"objects_harvest: {output}")
 
-    session.Eventually(lambda: Objects(host, "5")[2] > itemsBefore, timeout=10, message="no items dropped")
+    session.Eventually(lambda: host.Console("inventory") != "empty", timeout=10, message="the harvest is lost")
     session.Eventually(lambda: Objects(host, "5")[0] < near, timeout=10, message="the object did not disappear")
+    session.Expect(Objects(host, "5")[2] == itemsBefore, "the harvest fell on the ground")
+    session.Screenshot("host", "received")
+
+    session.Step("the backpack is full")
+    host.Console("give mallet 40")
+    host.WaitSeconds(0.5)
+    full = host.Console("inventory")
+    GotoHarvestable(session, host)
+    itemsBefore = Objects(host, "5")[2]
+    host.Console("objects_harvest 10")
+    session.Eventually(lambda: Objects(host, "5")[2] > itemsBefore or host.Console("inventory") != full, timeout=10, message="the harvest is lost")
+    host.Console("objects_harvest 10")
+    session.Eventually(lambda: Objects(host, "5")[2] > itemsBefore, timeout=10, message="nothing fell on the ground")
+    host.WaitSeconds(1.5)
+    session.Screenshot("host", "dropped")
 
 
 @scenario(timeout=360, tags=["voidworks", "harvest", "input"], project=PROJECT, scene=PLANET)
@@ -82,8 +98,6 @@ def ChopWithMouse(session):
     """Real input: turn the camera with the mouse until a trunk is under the crosshair, hold the left button"""
     host = LaunchHost(session, Port())
     GotoHarvestable(session, host)
-
-    near, _, itemsBefore = Objects(host, "5")
 
     def HasTarget():
         return "harvest.target" in host.Flags()
@@ -109,7 +123,7 @@ def ChopWithMouse(session):
 
     session.Step("hold the left mouse button")
     host.Mouse("left", seconds=4.5)
-    session.Eventually(lambda: Objects(host, "5")[2] > itemsBefore, timeout=10, message="holding the button harvested nothing")
+    session.Eventually(lambda: host.Console("inventory") != "empty", timeout=10, message="holding the button harvested nothing")
     session.Screenshot("host", "harvested")
 
 
@@ -128,10 +142,10 @@ def HarvestIsShared(session):
     session.Step("the host harvests")
     HarvestNearSpawn(session, host)
 
-    session.Step("the client sees the change and the drops")
+    session.Step("the client sees the change, the harvest goes to the host")
     session.Eventually(lambda: Objects(host, SPAWN_AREA)[1] != initial, timeout=10, message="the host area did not change")
     session.Eventually(lambda: Objects(client, SPAWN_AREA)[1] == Objects(host, SPAWN_AREA)[1], timeout=20, message="the client did not get the change")
-    session.Eventually(lambda: Objects(client, SPAWN_AREA)[2] == Objects(host, SPAWN_AREA)[2] > 0, timeout=20, message="world items differ")
+    session.Expect(host.Console("inventory") != "empty" and client.Console("inventory") == "empty", "the harvest went to a wrong player")
 
 
 @scenario(timeout=420, tags=["voidworks", "network"], project=PROJECT, scene=PLANET)

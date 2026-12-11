@@ -181,9 +181,12 @@ class BlockHud : ScriptBehaviour
             const String item = Items::GetNameLink(process.input);
             if (process.maxTemperature > 0.0f && state.fire > process.maxTemperature)
                 return Localization::Get("furnace.too_hot", "item", item, "max", "" + int(process.maxTemperature));
-            if (state.isLit || state.fire >= process.minTemperature)
-                return Localization::Get(process.maxTemperature > 0.0f ? "furnace.process" : "furnace.process_from", "item", item,
-                    "result", Items::GetNameLink(process.output), "min", "" + int(process.minTemperature), "max", "" + int(process.maxTemperature));
+            if (state.isLit || state.fire >= process.minTemperature) {
+                const bool isRange = process.maxTemperature > 0.0f;
+                const String heat = "" + int(process.minTemperature) + (isRange ? "–" + int(process.maxTemperature) : "");
+                return Localization::Get(isRange ? "furnace.process" : "furnace.process_from", "item", item, "result", Items::GetNameLink(process.output),
+                    "heat", heat, "left", Furnaces::FormatTime(process.time - record.progress[i]));
+            }
         }
 
         if (state.isLit)

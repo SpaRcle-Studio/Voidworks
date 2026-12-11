@@ -165,6 +165,13 @@ namespace Furnaces
     {
         return dt / (dt + duration);
     }
+
+    /// Минуты и секунды: 3:05
+    String FormatTime(float seconds)
+    {
+        const int left = int(Math::Max(Math::Ceiling(seconds), 0.0f));
+        return "" + left / 60 + (left % 60 < 10 ? ":0" : ":") + left % 60;
+    }
 }
 
 class BlockRecord

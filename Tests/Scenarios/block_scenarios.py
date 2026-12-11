@@ -42,6 +42,8 @@ def Slot(engine, item):
 def Furnace(session, engine):
     """(is lit, fire, walls, fuel, draft, items)"""
     output = engine.Console("block furnace")
+    if output.endswith("unused"):
+        return False, 10, 10, 0, 1, ""
     match = FURNACE_PATTERN.search(output)
     session.Expect(match, f"unexpected furnace: {output}")
     _, state, fire, walls, fuel, draft, items = match.groups()

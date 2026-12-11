@@ -61,8 +61,8 @@
         "burning": "The more air, the hotter the fire and the faster the fuel burns",
         "low_fuel": "The fuel is running out",
         "close_draft": "The fire is out. Close the damper to keep the heat",
-        "process": "{item} -> {result}: {min}-{max}°",
-        "process_from": "{item} -> {result}: from {min}°",
+        "process": "{item} -> {result}: {heat}°, {left} left",
+        "process_from": "{item} -> {result}: from {heat}°, {left} left",
         "too_hot": "{item} is burning up! Keep it below {max}°"
     },
     "vitals": {

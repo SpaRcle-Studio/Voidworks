@@ -36,7 +36,9 @@
         "open": "<b>[E]</b> Открыть",
         "close": "<b>[E]</b> Закрыть",
         "add": "<b>[ЛКМ]</b> Добавить {item.acc}  —  {part} {installed}/{total}",
-        "need": "Нет {item.gen}  —  {part} {installed}/{total}"
+        "need": "Нет {item.gen}  —  {part} {installed}/{total}",
+        "room": "Помещение {cells} м³  —  {quality, select, open{дверь открыта} tight{хорошо держит тепло} thin{стены тонкие} other{сквозит}}",
+        "hole": "Помещение не закрыто: дыра {place, select, roof{в крыше} floor{в полу} other{в стене}}{side, select, ahead{ впереди} behind{ позади} left{ слева} right{ справа} other{ рядом с тобой}}"
     },
     "block": {
         "fire": "ОГОНЬ",
@@ -76,6 +78,7 @@
         "sick": "Болезнь от сырой воды",
         "freezing": "Ты замерзаешь — найди огонь",
         "warming": "Ты греешься у огня",
+        "warming_indoors": "Ты греешься в тепле дома",
         "cold": "Холодно",
         "dehydrated": "Обезвоживание",
         "starving": "Голод",
@@ -92,6 +95,7 @@
         "drinking": "Ты пьёшь",
         "woke_from_cold": "Тебя разбудил холод",
         "rested": "Сон вернул силы",
+        "indoors": "В доме {value}°  —  {quality, select, open{дверь открыта} tight{тепло не уходит} thin{стены тонкие} other{сквозит}}",
         "went_out": "{item} {item.gender, select, f{погасла} n{погасло} other{погас}} в воде",
         "no_room": "В рюкзаке нет места",
         "no_fuel": "В топке нет дров",

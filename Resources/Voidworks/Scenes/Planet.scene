@@ -1987,6 +1987,11 @@ use numeric depth: false
 												-s:LayerMask
 											-v:scriptType
 												-s:LayerMask
+										-o:m_anyLayers
+											-v:type
+												-s:LayerMask
+											-v:scriptType
+												-s:LayerMask
 						-k:i
 							-o:d
 								-v:type

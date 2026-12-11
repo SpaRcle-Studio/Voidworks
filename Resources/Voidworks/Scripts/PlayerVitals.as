@@ -11,7 +11,8 @@
 /// Воздух: с головой (камерой) под водой запас воздуха кончается за breathDuration реальных секунд, дальше тонущий
 /// теряет здоровье; над водой запас быстро восстанавливается. Шкалы нет - только строка состояния.
 /// Тепло: ощущаемая температура - местная погода (LocalWeather) минус намокание (осадки, вода) и ветер плюс жар костров
-/// (PlayerInventory::GetHeatAt) и факела в руке (GetHeldHeat). Ниже comfortTemperature тепло убывает пропорционально разнице, выше - возвращается;
+/// (PlayerInventory::GetHeatAt), печей и факела в руке (GetHeldHeat). В помещении тёплый воздух и нет ветра
+/// (ShelterView.as). Ниже comfortTemperature тепло убывает пропорционально разнице, выше - возвращается;
 /// выше hotTemperature быстрее убывает вода. Без погоды (сцена без небесных тел) температура комфортная.
 /// Сон (Z): бодрость восстанавливается за sleepDuration секунд, рядом с лежанкой быстрее, сытость и вода убывают
 /// в sleepMetabolism раз медленнее; пока спят все игроки, сервер ускоряет время (SleepServer).
@@ -132,6 +133,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     float rainStart = 0.15f;
     float shelterCheckInterval = 0.5f;
     float shelterHeight = 30.0f;
+    /// доля прямого жара огня в доме: остальное уже в тёплом воздухе
+    float indoorFireShare = 0.4f;
 
     /// реальные секунды
     float respawnDelay = 6.0f;
@@ -159,7 +162,10 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private float m_sleepRepeatTimer = 0.0f;
 
     private float m_feltTemperature = 16.0f;
+    /// жар огня: от костров и печей, он же вместе с факелом в руке, и тепло воздуха в доме
+    private float m_fireHeat = 0.0f;
     private float m_heat = 0.0f;
+    private float m_indoorWarmth = 0.0f;
     private float m_restBonus = 1.0f;
     private bool m_isSheltered = false;
     private float m_shelterTimer = 0.0f;
@@ -275,6 +281,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             return Localization::Get("condition.freezing");
         if (m_heat > 2.0f && m_warmth < 0.99f)
             return Localization::Get("condition.warming");
+        if (!isLosingWarmth && m_indoorWarmth > 2.0f && m_warmth < 0.99f)
+            return Localization::Get("condition.warming_indoors");
         if (isLosingWarmth && m_warmth < 0.75f)
             return Localization::Get("condition.cold");
         if (m_thirst < 0.15f)
@@ -458,14 +466,17 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     {
         const FVector3 position = gameObject.GetTransform().GetGlobalTranslation();
 
+        PlayerInventory@ inventory = PlayerItems::local;
+
         m_shelterTimer -= dt;
         if (m_shelterTimer <= 0.0f) {
             m_shelterTimer = shelterCheckInterval;
             m_isSheltered = IsSheltered(position);
+            m_fireHeat = (inventory !is null ? inventory.GetHeatAt(position) : 0.0f) + Blocks::GetHeatAt(position);
         }
 
-        PlayerInventory@ inventory = PlayerItems::local;
-        m_heat = (inventory !is null ? inventory.GetHeatAt(position) + inventory.GetHeldHeat() : 0.0f) + Blocks::GetHeatAt(position);
+        m_heat = m_fireHeat * (Shelter::IsIndoors() ? indoorFireShare : 1.0f) + (inventory !is null ? inventory.GetHeldHeat() : 0.0f);
+        m_indoorWarmth = Shelter::GetWarmth();
         m_restBonus = inventory !is null && m_isSleeping ? inventory.GetRestBonusAt(position) : 1.0f;
 
         WaterSystem@ water = m_player !is null ? m_player.GetWater() : null;
@@ -473,7 +484,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         m_isHeadUnderwater = water !is null && water.IsCameraUnderwater();
 
         if (!LocalWeather::isValid) {
-            m_feltTemperature = comfortTemperature + m_heat - (m_isInWater ? waterChill : 0.0f);
+            m_feltTemperature = comfortTemperature + m_heat + m_indoorWarmth -(m_isInWater ? waterChill : 0.0f);
             m_isDrinkingRain = false;
             return;
         }
@@ -484,8 +495,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             felt -= wetChill * LocalWeather::precipitation;
         if (m_isInWater)
             felt -= waterChill;
-        felt -= windChill * Math::Max(LocalWeather::wind - windCalm, 0.0f);
-        m_feltTemperature = felt + m_heat;
+        felt -= windChill * Math::Max(LocalWeather::wind * Shelter::GetWindShare() - windCalm, 0.0f);
+        m_feltTemperature = felt + m_heat + m_indoorWarmth;
 
         m_isDrinkingRain = isWet;
     }
@@ -743,6 +754,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         text += "; felt " + String::FromFloat(m_feltTemperature, 1) + " C";
         if (m_heat > 0.0f)
             text += " (fire +" + String::FromFloat(m_heat, 1) + ")";
+        if (Shelter::IsIndoors())
+            text += ", indoors +" + String::FromFloat(m_indoorWarmth, 1);
         if (m_isSheltered)
             text += ", sheltered";
         if (m_isInWater)

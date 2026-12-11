@@ -145,6 +145,7 @@ class BuildGrid
 
     private uint m_search = 0;
     private Vector<BuildShape@> m_found;
+    private BuildShape@ m_cellProbe = BuildShape();
     private Vector<BuildShape@> m_queue;
 
     /// границы всей постройки, единицы; после удаления деталей могут быть шире нужного
@@ -196,9 +197,29 @@ class BuildGrid
     /// ------------------------------------------ ячейки ------------------------------------------
 
     /// Ячейка - координата, сдвинутая на 3 бита (BuildMath::CELL): деление с округлением вниз
-    private int64 GetCellKey(int x, int y, int z) const
+    int64 GetCellKey(int x, int y, int z) const
     {
         return ((int64(x) + 0x80000) << 40) | ((int64(y) + 0x80000) << 20) | (int64(z) + 0x80000);
+    }
+
+    /// Есть ли ячейка в границах постройки
+    bool IsCellInside(int x, int y, int z) const
+    {
+        return x >= (m_minX >>> 3) && x <= ((m_maxX - 1) >>> 3) && y >= (m_minY >>> 3) && y <= ((m_maxY - 1) >>> 3) && z >= (m_minZ >>> 3)
+            && z <= ((m_maxZ - 1) >>> 3);
+    }
+
+    /// Детали внутри ячейки и на её гранях
+    void CollectCell(int x, int y, int z, Vector<BuildShape@>&inout result)
+    {
+        m_cellProbe.minX = x * BuildMath::CELL;
+        m_cellProbe.minY = y * BuildMath::CELL;
+        m_cellProbe.minZ = z * BuildMath::CELL;
+        m_cellProbe.maxX = m_cellProbe.minX + BuildMath::CELL;
+        m_cellProbe.maxY = m_cellProbe.minY + BuildMath::CELL;
+        m_cellProbe.maxZ = m_cellProbe.minZ + BuildMath::CELL;
+        FindNear(m_cellProbe);
+        result = m_found;
     }
 
     private void AddShape(uint index)

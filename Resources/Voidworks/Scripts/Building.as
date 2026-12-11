@@ -8,6 +8,8 @@
 /// первая деталь новой постройки уходит в землю; tilts - доступные наклоны (BuildMath::Rotate); visuals - модели
 /// Models/Building, from - с какой доли вложенных материалов видна, isLeaf - створка двери; boxes - столкновения в осях
 /// детали, closedBoxes и openBoxes - добавка закрытой и открытой двери; hinge - X петли; lid - Y и Z петли крышки.
+/// Тепло (Rooms.as), на квадратный метр: heatLoss - сколько уходит сквозь деталь, airLeak - щели, openLeak - они же у
+/// открытой двери; seals - наружные стороны наклонной детали, остальные её стороны открыты.
 /// storage и furnace - работающий блок (Blocks.as).
 /// Прочность - у BuildGrid: strength, lossUp, lossSide, lossHang.
 
@@ -146,6 +148,12 @@ class BuildPartDefinition
     float hinge = 0.0f;
     bool hasLid = false;
     FVector3 lid;
+
+    /// стена помещения (Rooms.as); heatLoss 0 - не закрывает ничего
+    float heatLoss = 0.0f;
+    float airLeak = 0.0f;
+    float openLeak = 0.0f;
+    Vector<IVector3> seals;
 
     /// работающий блок (Blocks.as): число ячеек хранилища или печь
     uint storage = 0;
@@ -305,6 +313,17 @@ namespace BuildParts
                 JsonValueView@ lid = entry.Get("lid");
                 definition.hasLid = true;
                 definition.lid = FVector3(0.0f, float(lid.At(0).GetNumber()), float(lid.At(1).GetNumber()));
+            }
+
+            definition.heatLoss = Items::GetFloat(entry, "heatLoss", 0.0f);
+            definition.airLeak = Items::GetFloat(entry, "airLeak", 0.0f);
+            definition.openLeak = Items::GetFloat(entry, "openLeak", 0.0f);
+            if (entry.Has("seals")) {
+                JsonValueView@ seals = entry.Get("seals");
+                for (uint j = 0; j < seals.GetCount(); ++j) {
+                    JsonValueView@ side = seals.At(j);
+                    definition.seals.pushBack(BuildMath::MakePoint(int(side.At(0).GetInt()), int(side.At(1).GetInt()), int(side.At(2).GetInt())));
+                }
             }
 
             definition.storage = uint(Items::GetFloat(entry, "storage", 0.0f));

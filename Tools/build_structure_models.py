@@ -239,9 +239,35 @@ def BuildFurnace():
     inside.Save("furnace_inside")
 
 
+def BuildEmbers():
+    """A heap of coals of the radius 0.26 on the plane y = 0: glowing ones and the burnt out ones over them"""
+    rng = random.Random(60)
+
+    def Heap(count, radius, height, size):
+        mesh = Mesh()
+        for i in range(count):
+            distance = radius * math.sqrt((i + 0.5) / count)
+            angle = i * 2.39996 + rng.uniform(-0.3, 0.3)
+            center = (distance * math.cos(angle), height * (1.0 - (distance / radius) ** 2) + rng.uniform(-0.006, 0.006), distance * math.sin(angle))
+            turn = rng.uniform(0.0, math.pi)
+            tilt = rng.uniform(-0.5, 0.5)
+
+            def Place(p):
+                x, y = p[0] * math.cos(tilt) - p[1] * math.sin(tilt), p[0] * math.sin(tilt) + p[1] * math.cos(tilt)
+                return (center[0] + x * math.cos(turn) - p[2] * math.sin(turn), center[1] + y, center[2] + x * math.sin(turn) + p[2] * math.cos(turn))
+
+            x, y, z = (size * rng.uniform(0.7, 1.3) for _ in range(3))
+            mesh.Box((-x, -y * 0.7, -z), (x, y * 0.7, z), bevel=size * 0.35, transform=Place, shift=rng.uniform(0.0, 3.0))
+        return mesh
+
+    Heap(70, 0.24, 0.035, 0.024).Save("embers_glow")
+    Heap(46, 0.26, 0.05, 0.02).Save("embers_coal")
+
+
 def Build():
     BuildChest()
     BuildFurnace()
+    BuildEmbers()
 
     third = 1.0 / 3.0
     StoneLayer((-0.5, -0.5, -0.5), (0.5, -0.5 + third, 0.5), [2, 3], 1).Save("foundation_bottom")

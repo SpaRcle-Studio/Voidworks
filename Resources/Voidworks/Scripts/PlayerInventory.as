@@ -524,12 +524,29 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             if (definition is null || definition.heat <= 0.0f || definition.heatRadius <= 0.0f)
                 continue;
 
-            const float distance = (bodyOrigin + m_worldItems[i].position - position).Length();
-            const float closeness = 1.0f - distance / definition.heatRadius;
-            if (closeness > 0.0f)
+            const FVector3 source = bodyOrigin + m_worldItems[i].position + m_worldItems[i].up * 0.25f;
+            const float closeness = 1.0f - (source - position).Length() / definition.heatRadius;
+            if (closeness > 0.0f && (Structures::local is null || !Structures::local.IsHeatBlocked(position, source, 0, 0)))
                 heat += definition.heat * closeness * closeness * (3.0f - 2.0f * closeness);
         }
 
+        return heat;
+    }
+
+    /// Сколько жара дают поставленные предметы в помещении игрока; structure - его постройка
+    float GetRoomHeat(const ShelterView@ shelter, const Structure@ structure)
+    {
+        const FVector3 bodyOrigin = GetBodyOrigin();
+        const double now = GameClock::Instance().GetTime();
+        float heat = 0.0f;
+
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            const ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
+            if (definition is null || definition.heat <= 0.0f || !Items::IsWorking(m_worldItems[i], now))
+                continue;
+            if (shelter.IsInRoom(structure, bodyOrigin + m_worldItems[i].position + m_worldItems[i].up * 0.25f))
+                heat += definition.heat;
+        }
         return heat;
     }
 

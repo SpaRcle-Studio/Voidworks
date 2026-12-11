@@ -1,6 +1,7 @@
 /// Список деталей построек (Builder::IsMenuOpen): панель Panel, строки - экземпляры rowPrefab по одной на деталь
 /// (Building.as), создаются при первом показе. В строке - название и материалы. ЛКМ по строке выбирает деталь.
-/// Hint - подсказка кнопок, пока в руке инструмент строителя, а список закрыт.
+/// Hint - подсказка кнопок, пока в руке инструмент строителя, а список закрыт; Shelter под ней - закрыто ли помещение, в
+/// котором стоит игрок (ShelterView.as).
 
 class BuildMenu : ScriptBehaviour
 {
@@ -11,11 +12,14 @@ class BuildMenu : ScriptBehaviour
 
     private GameObject@ m_panel;
     private GameObject@ m_hint;
+    private GameObject@ m_shelter;
     private Vector<UIButton@> m_buttons;
     private Vector<Sprite@> m_backgrounds;
     /// -1 - еще не выставлялось
     private int m_isShown = -1;
     private int m_isHintShown = -1;
+    private int m_isShelterShown = -1;
+    private String m_shownShelter;
     private int m_shownSelected = -1;
     /// Localization::GetRevision, с которой собраны строки
     private uint m_shownTexts = 0;
@@ -35,7 +39,9 @@ class BuildMenu : ScriptBehaviour
 
         const bool isShown = Building::IsMenuOpen();
         m_isShown = SetShown(m_panel, isShown, m_isShown);
-        m_isHintShown = SetShown(m_hint, !isShown && Building::IsActive() && !PlayerItems::IsInventoryOpen() && !Menu::IsOpen(), m_isHintShown);
+        const bool isHintShown = !isShown && Building::IsActive() && !PlayerItems::IsInventoryOpen() && !Menu::IsOpen();
+        m_isHintShown = SetShown(m_hint, isHintShown, m_isHintShown);
+        UpdateShelter(isHintShown);
 
         if (!isShown)
             return;
@@ -61,6 +67,17 @@ class BuildMenu : ScriptBehaviour
         }
     }
 
+    private void UpdateShelter(bool isHintShown)
+    {
+        const String text = isHintShown ? Shelter::GetDescription() : "";
+        m_isShelterShown = SetShown(m_shelter, !text.empty(), m_isShelterShown);
+        if (text.empty() || text == m_shownShelter)
+            return;
+
+        m_shownShelter = text;
+        HudRows::SetText(gameObject, "Shelter", text);
+    }
+
     private int SetShown(GameObject@ object, bool isShown, int wasShown)
     {
         const int state = isShown ? 1 : 0;
@@ -77,7 +94,8 @@ class BuildMenu : ScriptBehaviour
         m_shownTexts = Localization::GetRevision();
         @m_panel = gameObject.GetOrCreateChild("Panel");
         @m_hint = gameObject.GetOrCreateChild("Hint");
-        if (m_panel is null || m_hint is null)
+        @m_shelter = gameObject.GetOrCreateChild("Shelter");
+        if (m_panel is null || m_hint is null || m_shelter is null)
             return false;
 
         m_buttons.clear();
@@ -103,6 +121,8 @@ class BuildMenu : ScriptBehaviour
 
         m_isShown = -1;
         m_isHintShown = -1;
+        m_isShelterShown = -1;
+        m_shownShelter = "";
         m_shownSelected = -1;
         return true;
     }

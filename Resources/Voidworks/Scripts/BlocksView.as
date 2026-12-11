@@ -61,19 +61,13 @@ class BlocksView : IConsoleCommandHandler
 
     void Shutdown()
     {
-        Clear();
+        /// огонь исчезает вместе с постройкой: при закрытии сцены его объект уже уничтожен
+        Close();
+        m_views.clear();
         ConsoleCommands::Unregister(this);
         @m_structures = null;
         if (Blocks::local is this)
             @Blocks::local = null;
-    }
-
-    void Clear()
-    {
-        Close();
-        for (uint i = 0; i < m_views.size(); ++i)
-            DestroyFire(m_views[i]);
-        m_views.clear();
     }
 
     /// ------------------------------------------ состояния ------------------------------------------
@@ -177,8 +171,24 @@ class BlocksView : IConsoleCommandHandler
                 continue;
 
             FVector3 center;
-            if (m_structures.GetPartPosition(m_views[i].record.grid, m_views[i].record.part, center))
-                heat += m_views[i].record.GetHeatAt(m_views[i].definition.furnace, (center - position).Length());
+            if (!m_structures.GetPartPosition(m_views[i].record.grid, m_views[i].record.part, center))
+                continue;
+
+            const float received = m_views[i].record.GetHeatAt(m_views[i].definition.furnace, (center - position).Length());
+            if (received > 0.0f && !m_structures.IsHeatBlocked(position, center, m_views[i].record.grid, m_views[i].record.part))
+                heat += received;
+        }
+        return heat;
+    }
+
+    /// Сколько жара дают печи помещения
+    float GetRoomHeat(const Room@ room) const
+    {
+        float heat = 0.0f;
+        for (uint i = 0; i < room.furnaces.size(); ++i) {
+            const BlockView@ view = Find(room.grid, room.furnaces[i]);
+            if (view !is null && view.definition.furnace !is null)
+                heat += view.record.GetHeat(view.definition.furnace);
         }
         return heat;
     }

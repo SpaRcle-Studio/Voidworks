@@ -3,6 +3,7 @@
         {
             "id": "foundation", "size": [ 8, 8, 8 ], "sink": 0.6,
             "strength": 100, "lossUp": 5, "lossSide": 35, "lossHang": 70,
+            "heatLoss": 0.2, "airLeak": 0,
             "materials": [ { "item": "stone", "count": 6 } ],
             "visuals": [
                 { "model": "foundation_bottom", "material": "Stone" },
@@ -21,17 +22,19 @@
         {
             "id": "floor", "size": [ 8, 0, 8 ],
             "strength": 60, "lossUp": 8, "lossSide": 16, "lossHang": 25,
+            "heatLoss": 0.6, "airLeak": 0.05,
             "materials": [ { "item": "stick", "count": 2 }, { "item": "log", "count": 2 } ],
             "visuals": [
                 { "model": "floor_joists", "material": "Log" },
                 { "model": "floor_planks_a", "material": "Plank", "from": 0.75 },
                 { "model": "floor_planks_b", "material": "Plank", "from": 1 }
             ],
-            "boxes": [ [ -0.5, -0.1, -0.5, 0.5, 0.04, 0.5 ] ]
+            "boxes": [ [ -0.5, -0.03, -0.5, 0.5, 0.04, 0.5 ] ]
         },
         {
             "id": "wicker_wall", "size": [ 8, 8, 0 ], "sink": 0.1,
             "strength": 50, "lossUp": 10, "lossSide": 18, "lossHang": 25,
+            "heatLoss": 1, "airLeak": 0.12,
             "materials": [ { "item": "stick", "count": 4 }, { "item": "fiber", "count": 4 } ],
             "visuals": [
                 { "model": "wicker_frame", "material": "Log" },
@@ -43,6 +46,7 @@
         {
             "id": "wicker_window", "size": [ 8, 8, 0 ], "sink": 0.1,
             "strength": 50, "lossUp": 10, "lossSide": 18, "lossHang": 25,
+            "heatLoss": 1.6, "airLeak": 0.8,
             "materials": [ { "item": "stick", "count": 5 }, { "item": "fiber", "count": 3 } ],
             "visuals": [
                 { "model": "window_frame", "material": "Log" },
@@ -56,6 +60,7 @@
         {
             "id": "door", "size": [ 8, 16, 0 ], "sink": 0.1,
             "strength": 50, "lossUp": 10, "lossSide": 18, "lossHang": 40,
+            "heatLoss": 0.8, "airLeak": 0.12, "openLeak": 3,
             "materials": [ { "item": "log", "count": 2 }, { "item": "stick", "count": 4 }, { "item": "fiber", "count": 4 } ],
             "visuals": [
                 { "model": "door_frame", "material": "Log" },
@@ -70,6 +75,7 @@
         {
             "id": "log_wall", "size": [ 8, 8, 0 ], "sink": 0.1,
             "strength": 70, "lossUp": 7, "lossSide": 14, "lossHang": 30,
+            "heatLoss": 0.3, "airLeak": 0.02,
             "materials": [ { "item": "log", "count": 4 } ],
             "visuals": [
                 { "model": "log_wall_0", "material": "Log" },
@@ -82,6 +88,7 @@
         {
             "id": "roof", "size": [ 8, 8, 8 ],
             "strength": 50, "lossUp": 6, "lossSide": 12, "lossHang": 25,
+            "heatLoss": 0.25, "airLeak": 0.03, "seals": [ [ 0, 1, 0 ], [ 0, 0, -1 ] ],
             "materials": [ { "item": "stick", "count": 4 }, { "item": "fiber", "count": 6 } ],
             "visuals": [
                 { "model": "roof_frame", "material": "Log" },
@@ -96,6 +103,7 @@
         {
             "id": "gable", "size": [ 8, 8, 0 ],
             "strength": 50, "lossUp": 10, "lossSide": 18, "lossHang": 25,
+            "heatLoss": 0.6, "airLeak": 0.08,
             "materials": [ { "item": "stick", "count": 3 }, { "item": "fiber", "count": 2 } ],
             "visuals": [
                 { "model": "gable_frame", "material": "Log" },
@@ -125,6 +133,7 @@
         {
             "id": "stone_small", "size": [ 4, 4, 4 ], "step": 2, "sink": 0.1,
             "strength": 60, "lossUp": 4, "lossSide": 25, "lossHang": 60,
+            "heatLoss": 0.5, "airLeak": 0.05,
             "materials": [ { "item": "stone", "count": 1 } ],
             "visuals": [ { "model": "stone_small", "material": "Stone" } ],
             "boxes": [ [ -0.25, -0.25, -0.25, 0.25, 0.25, 0.25 ] ]
@@ -145,6 +154,7 @@
         {
             "id": "furnace", "size": [ 8, 8, 8 ], "sink": 0.1,
             "strength": 80, "lossUp": 5, "lossSide": 35, "lossHang": 80,
+            "heatLoss": 0.3, "airLeak": 0.05,
             "materials": [ { "item": "stone", "count": 12 } ],
             "visuals": [
                 { "model": "furnace_base", "material": "Stone" },

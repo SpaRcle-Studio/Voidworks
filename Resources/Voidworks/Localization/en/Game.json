@@ -36,7 +36,9 @@
         "open": "<b>[E]</b> Open",
         "close": "<b>[E]</b> Close",
         "add": "<b>[LMB]</b> Add {item}  -  {part} {installed}/{total}",
-        "need": "Need {item}  -  {part} {installed}/{total}"
+        "need": "Need {item}  -  {part} {installed}/{total}",
+        "room": "A room of {cells} m³  —  {quality, select, open{the door is open} tight{holds heat well} thin{the walls are thin} other{it is drafty}}",
+        "hole": "The room is not closed: a hole in the {place, select, roof{roof} floor{floor} other{wall}}{side, select, ahead{ ahead} behind{ behind you} left{ on the left} right{ on the right} other{ next to you}}"
     },
     "block": {
         "fire": "FIRE",
@@ -76,6 +78,7 @@
         "sick": "Sick from raw water",
         "freezing": "Freezing - find a fire",
         "warming": "Warming up by the fire",
+        "warming_indoors": "Warming up in the house",
         "cold": "Cold",
         "dehydrated": "Dehydrated",
         "starving": "Starving",
@@ -92,6 +95,7 @@
         "drinking": "Drinking",
         "woke_from_cold": "Woke up from the cold",
         "rested": "Well rested",
+        "indoors": "{value}° in the house  —  {quality, select, open{the door is open} tight{it keeps warm} thin{the walls are thin} other{it is drafty}}",
         "went_out": "{item} went out in the water",
         "no_room": "No room in the backpack",
         "no_fuel": "There is no fuel in the firebox",

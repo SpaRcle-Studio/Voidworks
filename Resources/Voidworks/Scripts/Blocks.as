@@ -425,7 +425,12 @@ class BlockRecord
         if (closeness <= 0.0f)
             return 0.0f;
 
-        const float warmth = Math::Clamp((furnace.walls - Furnaces::AMBIENT) / (definition.heatTemperature - Furnaces::AMBIENT), 0.0f, 1.0f);
-        return definition.heat * warmth * closeness * closeness * (3.0f - 2.0f * closeness);
+        return GetHeat(definition) * closeness * closeness * (3.0f - 2.0f * closeness);
+    }
+
+    /// Жар стенок: heat у прогретых до heatTemperature
+    float GetHeat(const FurnaceDefinition@ definition) const
+    {
+        return definition.heat * Math::Clamp((furnace.walls - Furnaces::AMBIENT) / (definition.heatTemperature - Furnaces::AMBIENT), 0.0f, 1.0f);
     }
 }

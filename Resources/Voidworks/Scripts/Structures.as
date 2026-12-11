@@ -167,6 +167,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     private Vector<Structure@> m_structures;
     /// состояния работающих деталей, огонь печей
     private BlocksView@ m_blocks;
+    /// помещение вокруг игрока
+    private ShelterView@ m_shelter;
     private uint m_revision = 0;
     private bool m_areChunksDirty = false;
     private String m_body;
@@ -190,6 +192,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
 
     /// всё, кроме построек: луч, начатый внутри коробки детали, из неё не вышел бы
     private LayerMask m_groundLayers;
+    private LayerMask m_anyLayers;
 
     void Awake()
     {
@@ -203,6 +206,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         m_isSubscribed = false;
         @m_blocks = BlocksView();
         m_blocks.Init(this);
+        @m_shelter = ShelterView();
+        m_shelter.Init(this);
         m_groundLayers.ExcludeTag(structureTag);
         ConsoleCommands::Register("structures", "structures", "structures on this body", this);
     }
@@ -212,6 +217,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         ConsoleCommands::Unregister(this);
         if (m_blocks !is null)
             m_blocks.Shutdown();
+        if (m_shelter !is null)
+            m_shelter.Shutdown();
         if (Structures::local is this)
             @Structures::local = null;
     }
@@ -236,7 +243,9 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         UpdateFootprints();
 
         UpdateChunks();
-        m_blocks.Update(dt, gameObject.GetTransform().GetGlobalTranslation());
+        const FVector3 player = gameObject.GetTransform().GetGlobalTranslation();
+        m_blocks.Update(dt, player);
+        m_shelter.Update(dt, player);
     }
 
     private void UpdateChunks()
@@ -411,6 +420,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         for (uint i = 0; i < m_structures.size(); ++i)
             DestroyStructure(m_structures[i]);
         m_structures.clear();
+        m_shelter.Clear();
         m_groundChecks.clear();
         m_groundRadii.clear();
         m_falling = BuildDrops();
@@ -511,6 +521,39 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             }
 
             const float skip = hit.distance + 0.02f;
+            start = start + direction * skip;
+            remaining -= skip;
+        }
+        return false;
+    }
+
+    /// Закрывает ли жар огня в точке source от игрока в точке player стена или земля. part - печь постройки grid, где горит
+    /// огонь: сама себе она не мешает; 0 - огонь не в печи
+    bool IsHeatBlocked(const FVector3&in player, const FVector3&in source, uint grid, uint part) const
+    {
+        const float distance = (source - player).Length();
+        if (distance < 0.5f)
+            return false;
+
+        const FVector3 direction = (source - player) / distance;
+        FVector3 start = player + direction * 0.42f;
+        float remaining = distance - 0.42f;
+        for (int i = 0; i < 6 && remaining > 0.05f; ++i) {
+            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, m_anyLayers);
+            if (result is null || !result.hasValue())
+                return false;
+
+            RayCastHit@ hit = result.get();
+            SceneObject@ object = hit.GetSceneObject();
+            Structure@ structure = FindByObject(object);
+            if (structure !is null) {
+                const BuildShape@ shape = structure.grid.FindPartAt(structure.ToGrid(GetBodyOrigin(), hit.position + direction * 0.01f));
+                return shape is null || structure.grid.record.id != grid || structure.grid.record.parts[shape.index].id != part;
+            }
+            if (object !is null && object.GetLayer() == terrainLayer)
+                return true;
+
+            const float skip = hit.distance + 0.05f;
             start = start + direction * skip;
             remaining -= skip;
         }

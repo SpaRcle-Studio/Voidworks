@@ -30,11 +30,6 @@ class CapsuleView : ScriptBehaviour
     private int m_visualState = 0;
     private float m_plasmaStrength = -1.0f;
 
-    void OnDestroy()
-    {
-        DestroyVisual();
-    }
-
     void Update(float dt)
     {
         /// после перезагрузки скриптов хендл вида потерян: прежний вид находится по имени и создаётся заново

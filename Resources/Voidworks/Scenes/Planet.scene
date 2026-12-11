@@ -1723,6 +1723,8 @@ use numeric depth: false
 										-d:250
 									-v:axialTilt
 										-d:23.440000000000001
+									-v:precessionPeriod
+										-d:-267740.45000000001
 									-o:skyColor
 										-v:r
 											-f:0.35
@@ -1767,6 +1769,8 @@ use numeric depth: false
 									-o:referenceBody
 										-v:entityId
 											-i:7283910465728391046
+									-v:universeTime
+										-d:210130
 									-v:autoReference
 										-b:true
 					-v:name
@@ -2031,7 +2035,20 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:21000
+									-f:-18241.9
+								-v:y
+									-f:8439.1
+								-v:z
+									-f:821.9
+							-o:quaternion
+								-v:x
+									-f:0.543022
+								-v:y
+									-f:-0.821305
+								-v:z
+									-f:0.131466
+								-v:w
+									-f:0.115337
 		-k:i
 			-o:d
 				-v:type
@@ -2072,13 +2089,13 @@ use numeric depth: false
 						-o:ptr
 							-o:quaternion
 								-v:x
-									-f:0.174006
+									-f:0.0222492
 								-v:y
-									-f:-0.480352
+									-f:0.975455
 								-v:z
-									-f:0.0978677
+									-f:-0.18502
 								-v:w
-									-f:0.854053
+									-f:0.117301
 		-k:i
 			-o:d
 				-v:type

@@ -10,7 +10,7 @@ import re
 
 PROJECT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".srproject"))
 PLANET = "Voidworks/Scenes/Planet.scene"
-SPAWN_AREA = "400 20035 0 0"
+SPAWN_AREA = "400 -18234 8414 764"
 SPAWN_TIMEOUT = 180.0
 
 OBJECTS_PATTERN = re.compile(r"objects within \S+ m: (\d+), checksum (\S+); .*world items (\d+)")

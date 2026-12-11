@@ -54,10 +54,10 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     bool startFlying = false;
 
     /// Точка появления: направление от центра тела spawnBody в его осях и примерная высота над его радиусом.
-    /// Точную высоту находит луч вниз
+    /// Точную высоту находит луч вниз. 24.75 градуса северной широты, 177.6 долготы: луг у озера, лес в сотне метров
     String spawnBody = "Earth";
-    FVector3 spawnDirection = FVector3(1.0f, 0.0f, 0.0f);
-    float spawnAltitude = 0.0f;
+    FVector3 spawnDirection = FVector3(-0.90734658f, 0.41865974f, 0.03802909f);
+    float spawnAltitude = 96.0f;
     /// на сколько выше найденной земли ставится игрок
     float spawnLift = 1.5f;
     /// Коллизия есть только в паре чанков от игрока: если под точкой ее нет дольше spawnScanDwell секунд,

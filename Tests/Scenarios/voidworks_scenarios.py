@@ -2,10 +2,14 @@
 
     python C:/Work/SREngine/CI/Automation/run_scenarios.py C:/Work/SREngineProjects/Voidworks/Tests/Scenarios"""
 
+import re
+
 from srengine_automation import scenario
 
 from voidworks_common import (PLANET, PROJECT, SPAWN_AREA, GotoHarvestable, HarvestNearSpawn, LaunchClient, LaunchHost, Objects,
                               Port, WaitLoaded)
+
+WEATHER_PATTERN = re.compile(r"latitude \S+, (\w+).*local time (\d+):.*weather: \w+, (\S+) C", re.DOTALL)
 
 
 @scenario(timeout=300, tags=["voidworks", "smoke"], project=PROJECT, scene=PLANET)
@@ -19,6 +23,41 @@ def SpawnOnPlanet(session):
 
     count, _, _ = WaitLoaded(session, host)
     session.Expect(count > 100, f"too few terrain objects around the spawn: {count}")
+
+
+@scenario(timeout=300, tags=["voidworks", "weather"], project=PROJECT, scene=PLANET)
+def YearHasFourSeasons(session):
+    """The game starts on a summer morning, every season lasts about 12 days, the year - 48"""
+    host = LaunchHost(session, Port())
+
+    def Weather():
+        match = WEATHER_PATTERN.search(host.Console("weather"))
+        session.Expect(match, "unexpected output of the 'weather' command")
+        return match.group(1), int(match.group(2)), float(match.group(3))
+
+    session.Step("the first morning")
+    season, hour, _ = Weather()
+    session.Expect((season, hour) == ("summer", 7), f"the game starts in {season} at {hour} o'clock")
+
+    session.Step("noon of every day of the year")
+    host.Console("time 12")
+    days = []
+    for _ in range(48):
+        days.append(Weather())
+        host.Console("skip 24")
+
+    seasons = [day[0] for day in days]
+    for season in ("summer", "autumn", "winter", "spring"):
+        session.Expect(10 <= seasons.count(season) <= 14, f"{season} lasts {seasons.count(season)} days")
+    changes = [season for index, season in enumerate(seasons) if index == 0 or seasons[index - 1] != season]
+    session.Expect(changes[:4] == ["summer", "autumn", "winter", "spring"], f"wrong order of seasons: {changes}")
+    session.Expect(all(hour in (11, 12) for _, hour, _ in days), "the solar day drifts")
+
+    def Average(name):
+        return sum(temperature for season, _, temperature in days if season == name) / seasons.count(name)
+
+    session.Expect(Average("summer") > 18.0, f"cold summer: {Average('summer'):.1f} C at noon")
+    session.Expect(Average("winter") < 5.0, f"warm winter: {Average('winter'):.1f} C at noon")
 
 
 @scenario(timeout=300, tags=["voidworks", "harvest"], project=PROJECT, scene=PLANET)

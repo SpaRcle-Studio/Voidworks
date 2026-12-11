@@ -3,8 +3,9 @@
 ///
 /// Всё считается от игрового времени (GameClock): погода детерминирована, перемотка дает ту же погоду,
 /// что и честное ожидание.
-/// Сезоны - по склонению звезды (CelestialBody::GetBodyStarDirectionAt), то есть по положению планеты на орбите
-/// и наклону оси, в южном полушарии - наоборот. Солнце "проходит" сезон с запаздыванием seasonLag.
+/// Сезоны - по склонению звезды (CelestialBody::GetBodyStarDirectionAt), в южном полушарии - наоборот. Год длится
+/// CelestialBody::GetSeasonPeriod: ось планеты поворачивается, поэтому он короче обращения по орбите.
+/// Солнце "проходит" сезон с запаздыванием seasonLag.
 /// Погода - погодные системы (антициклоны, кучевые, слоистые, фронты, грозы, туманы). Каждая дорожка i порождает
 /// систему за системой: слот k = floor((t + фаза_i) / период_i), параметры слота - хэш (seed, i, k).
 /// Система дрейфует с зональным ветром, растет и угасает, тип зависит от сезона в месте рождения.
@@ -133,10 +134,10 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     /// запаздывание сезонов за солнцем, градусы года
     float seasonLag = 20.0f;
 
-    float equatorTemperature = 18.0f;
+    float equatorTemperature = 21.0f;
     /// градусов на градус широты
     float latitudeCooling = 0.6f;
-    float seasonalAmplitude = 15.0f;
+    float seasonalAmplitude = 24.0f;
     float diurnalAmplitude = 12.0f;
     /// градусов на метр высоты над радиусом тела
     float lapseRate = 0.0065f;
@@ -191,7 +192,8 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     private float m_bodyRadius = 20000.0f;
     private float m_layerRadius = 22500.0f;
     private float m_maxDeclination = 0.0f;
-    private double m_orbitalPeriod = 0.0;
+    /// период смены сезонов: при прецессии оси он короче обращения по орбите
+    private double m_year = 0.0;
     private double m_solarDay = 0.0;
     private float m_hourSign = 1.0f;
 
@@ -362,26 +364,25 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         }
     }
 
-    /// Наклон оси (максимальное склонение), длина солнечных суток и направление хода часов -
-    /// численно по самому телу: так верно для любой орбиты и вращения
+    /// Наклон оси (максимальное склонение) и направление хода часов - численно по самому телу: так верно для любой
+    /// орбиты и вращения
     private void InitializeAstronomy()
     {
         const double now = m_system.GetUniverseTime();
 
-        m_orbitalPeriod = m_body.GetOrbitalPeriod();
+        m_year = m_body.GetSeasonPeriod();
         m_maxDeclination = 0.0f;
-        if (m_orbitalPeriod > 0.0) {
+        if (m_year > 0.0) {
             const int samples = 72;
             for (int i = 0; i < samples; ++i) {
-                const FVector3 star = m_body.GetBodyStarDirectionAt(now + m_orbitalPeriod * double(i) / double(samples));
+                const FVector3 star = m_body.GetBodyStarDirectionAt(now + m_year * double(i) / double(samples));
                 m_maxDeclination = Math::Max(m_maxDeclination, AbsFloat(Math::Asin(Math::Clamp(star.y, -1.0f, 1.0f))));
             }
         }
 
-        m_solarDay = 0.0;
-        const double rotation = m_body.GetRotationPeriod();
-        if (rotation > 0.0) {
-            const double step = rotation / 8.0;
+        m_solarDay = m_body.GetRotationPeriod() > 0.0 ? m_body.GetSolarDay() : 0.0;
+        if (m_solarDay > 0.0) {
+            const double step = m_solarDay / 8.0;
             const FVector3 meridian = FVector3(1.0f, 0.0f, 0.0f);
             float delta = GetHourAngleHours(meridian, m_body.GetBodyStarDirectionAt(now + step)) - GetHourAngleHours(meridian, m_body.GetBodyStarDirectionAt(now));
             while (delta > 12.0f)
@@ -390,8 +391,6 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
                 delta += 24.0f;
 
             m_hourSign = delta < 0.0f ? -1.0f : 1.0f;
-            if (AbsFloat(delta) > 0.0001f)
-                m_solarDay = 24.0 * step / double(AbsFloat(delta));
         }
     }
 
@@ -510,7 +509,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     /// Фаза года по склонению звезды, градусы: 0 - весеннее равноденствие севера, 90 - летнее солнцестояние
     private float GetYearPhase(double gameTime)
     {
-        if (m_maxDeclination < 0.001f || m_orbitalPeriod <= 0.0)
+        if (m_maxDeclination < 0.001f || m_year <= 0.0)
             return 90.0f;
 
         if (m_hasCachedPhase && m_cachedPhaseTime == gameTime)
@@ -524,10 +523,10 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
     private float ComputeYearPhase(double gameTime)
     {
-        if (m_maxDeclination < 0.001f || m_orbitalPeriod <= 0.0)
+        if (m_maxDeclination < 0.001f || m_year <= 0.0)
             return 90.0f;
 
-        const double delta = m_orbitalPeriod / 720.0;
+        const double delta = m_year / 720.0;
         const double universe = GetUniverseTimeAt(gameTime);
 
         const float before = Math::Asin(Math::Clamp(m_body.GetBodyStarDirectionAt(universe - delta).y, -1.0f, 1.0f));
@@ -536,7 +535,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
         /// склонение ~ sin(фазы), его скорость ~ cos(фазы)
         const float sine = Math::Clamp(now / m_maxDeclination, -1.0f, 1.0f);
-        const float cosine = (after - before) / (2.0f * m_maxDeclination * float(2.0 * 3.14159265 * delta / m_orbitalPeriod));
+        const float cosine = (after - before) / (2.0f * m_maxDeclination * float(2.0 * 3.14159265 * delta / m_year));
         return WrapDegrees(Math::Atan2(sine, cosine) * 57.2957795f);
     }
 
@@ -1014,7 +1013,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
             return "unknown weather '" + kind + "': clear, cloudy, overcast, rain, storm, fog, snow";
 
         const double now = m_clock.GetTime();
-        const double range = m_orbitalPeriod > 0.0 ? m_orbitalPeriod * double(searchYears) : 30.0 * m_solarDay;
+        const double range = m_year > 0.0 ? m_year * double(searchYears) : 30.0 * m_solarDay;
         const double step = double(searchStep > 60.0f ? searchStep : 60.0f);
 
         for (double offset = step; offset <= range; offset += step) {
@@ -1042,18 +1041,18 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         if (season < 0)
             return "unknown season '" + name + "': spring, summer, autumn, winter";
 
-        if (m_maxDeclination < 0.001f || m_orbitalPeriod <= 0.0)
+        if (m_maxDeclination < 0.001f || m_year <= 0.0)
             return "this body has no seasons";
 
         /// ближайшая середина сезона, сдвиг - целыми солнечными сутками, чтобы сохранить время суток
         const float latitude = GetLatitude(direction);
         const double now = m_clock.GetTime();
         const float target = float(season) * 90.0f;
-        const double step = m_solarDay > 0.0 ? m_solarDay : m_orbitalPeriod / 365.0;
+        const double step = m_solarDay > 0.0 ? m_solarDay : m_year / 365.0;
 
         double best = -1.0;
         float bestError = 1000.0f;
-        for (double offset = step; offset <= m_orbitalPeriod + step; offset += step) {
+        for (double offset = step; offset <= m_year + step; offset += step) {
             float error = AbsFloat(GetLocalSeasonPhase(latitude, ComputeYearPhase(now + offset)) - target);
             if (error > 180.0f)
                 error = 360.0f - error;

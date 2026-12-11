@@ -31,7 +31,7 @@
             "commands": [ "give campfire", "give torch 4", "give stick 8", "weather storm" ]
         },
         {
-            "id": "winter", "name": "Winter", "description": "Middle of winter, no warm supplies. Mild at the equator",
+            "id": "winter", "name": "Winter", "description": "Middle of winter, snow and frost, no supplies",
             "commands": [ "season winter", "time 8" ]
         },
         {

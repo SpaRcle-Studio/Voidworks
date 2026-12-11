@@ -309,7 +309,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         Terrain@ terrain = GetTerrain();
         if (!m_isSubscribed || terrain is null || terrain.scatter is null || input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen()
-            || Vitals::IsIncapacitated()) {
+            || PlayerControl::IsBlocked()) {
             ClearTarget();
             return;
         }

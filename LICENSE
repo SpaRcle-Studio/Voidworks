@@ -1,0 +1,464 @@
+VOIDWORKS NONCOMMERCIAL SOURCE-AVAILABLE LICENSE
+Version 1.0
+
+Copyright (c) 2026 Monika (SpaRcle Studio)
+Official Repository: https://github.com/SpaRcle-Studio/Voidworks
+
+
+SUMMARY
+
+This summary is for convenience only and is not part of the License.
+
+  - You may download, study, build, play and change Voidworks for free.
+  - You may share Voidworks, your forks and your mods, as long as you do it
+    noncommercially and keep the copyright notices.
+  - You may not sell Voidworks or anything that contains parts of it, or use
+    those parts in a commercial product, without written permission.
+  - Mods and tools that contain nothing from Voidworks are yours to license
+    as you wish, even for money.
+  - Voidworks is source-available. It is not "open source" as that term is
+    defined by the Open Source Initiative.
+
+
+TERMS
+
+
+1. DEFINITIONS
+
+1.1  "Licensor" means the copyright holder named above and its successors
+     and assigns.
+
+1.2  "You" means the person or legal entity that uses Voidworks Material
+     under this License.
+
+1.3  "Official Repository" means the repository named above and any
+     repository that the Licensor designates as its replacement.
+
+1.4  "Voidworks" means the game Voidworks as the Licensor publishes it in the
+     Official Repository together with this License, including source code,
+     scripts, shaders, scenes, prefabs, configuration, documentation, story
+     and game assets such as models, textures, sounds and music. It does not
+     include Third-Party Material.
+
+1.5  "Voidworks Material" means Voidworks or any part of it that is protected
+     by copyright or similar rights, in original or adapted form, and in
+     source, compiled, converted or any other form. It does not include
+     Interface Elements.
+
+1.6  "Interface Elements" means names of functions, classes, variables,
+     objects and files, identifiers, file paths, signatures, data formats and
+     similar elements, to the extent that they are needed for other material
+     to work with Voidworks.
+
+1.7  "Third-Party Material" means material in or used with Voidworks in which
+     someone other than the Licensor holds the rights, or which is in the
+     public domain, whether or not it is marked as such. See Section 8.
+
+1.8  "Original Content" means material that You or others created and that is
+     not Voidworks Material.
+
+1.9  "Derivative" means any work that contains Voidworks Material or is
+     adapted from it. Forks are Derivatives. Mods and Patches are Derivatives
+     only if they contain Voidworks Material or are adapted from it.
+
+1.10 "Fork" means a Derivative that can be used in place of Voidworks or as a
+     separate work, such as a modified version of the game or another project
+     that reuses its code or assets.
+
+1.11 "Mod" means material that changes or extends Voidworks or a Fork and is
+     made to be used together with it, not in place of it.
+
+1.12 "Independent Mod" means a Mod that contains no Voidworks Material and
+     consists only of Original Content, Interface Elements and Third-Party
+     Material.
+
+1.13 "Patch" means a file or set of instructions that describes the
+     differences between two versions of a work and is applied to a copy that
+     the recipient already has.
+
+1.14 "Distribute" means to give, publish, transmit or otherwise make
+     available to others, in any form.
+
+1.15 "Commercial Use" and "Noncommercial Use" are defined in Section 3.
+
+
+2. LICENSE
+
+2.1  Subject to this License, the Licensor grants You a worldwide,
+     royalty-free, non-exclusive license, for Noncommercial Use, to:
+
+     (a) view, study, copy and store Voidworks;
+     (b) build, install, run and play Voidworks;
+     (c) change any part of Voidworks and create Derivatives, including Forks
+         and Mods;
+     (d) Distribute Voidworks and Derivatives, in source and compiled form;
+         and
+     (e) publicly perform and display Voidworks and Derivatives.
+
+2.2  This license covers copyright and all similar rights that the Licensor
+     holds in Voidworks, including neighboring rights and database rights.
+
+2.3  Game assets are licensed on the same terms as source code. You may use
+     and change them in Forks and in Mods for Noncommercial Use.
+
+2.4  Everyone who receives Voidworks Material from You, directly or
+     indirectly, automatically receives a license to it from the Licensor
+     under this License. You may not sublicense Voidworks Material.
+
+2.5  This License does not limit any right that You have under the law
+     without a license, such as fair use, fair dealing, quotation, or the
+     right to study, decompile or make software interoperable.
+
+
+3. COMMERCIAL AND NONCOMMERCIAL USE
+
+3.1  "Noncommercial Use" means any use that is not Commercial Use. The nature
+     of the use decides, not who the user is.
+
+3.2  "Commercial Use" means any use of Voidworks Material that is primarily
+     intended for, or directed toward, payment or other commercial advantage,
+     for You or for someone else. In particular, the following are Commercial
+     Use:
+
+     (a) selling, renting or leasing Voidworks Material, or charging for a
+         copy, build, download, installation, update, key or early access;
+     (b) including Voidworks Material in a product, service, subscription or
+         bundle that is offered for payment;
+     (c) making access to Voidworks Material, or to any feature or content of
+         a Derivative, depend on a payment, purchase, subscription or
+         donation;
+     (d) earning money inside or through a Derivative by advertising,
+         sponsored content, in-game purchases, sale of data or similar means;
+     (e) using Voidworks Material to develop, test or produce a commercial
+         product or service, or to advertise one; and
+     (f) charging others to play Voidworks or a Derivative.
+
+     "Payment" includes money, cryptocurrency, tokens, goods and services.
+
+3.3  The following are not Commercial Use. If an activity matches both this
+     Section 3.3 and Section 3.2, this Section 3.3 prevails.
+
+     (a) Playing. Anyone may play Voidworks and Derivatives without charge
+         for their own entertainment, whatever their profession.
+
+     (b) Learning. Anyone may use Voidworks Material for study, teaching,
+         research, criticism, experiments and noncommercial portfolio work.
+         This includes schools, universities and other educational or research
+         institutions, even if they charge tuition or receive funding.
+
+     (c) Donations. You may accept voluntary donations for Your work on a
+         Fork, Mod or other project, if nobody has to donate to get or use
+         any Voidworks Material, version, feature or content, and nobody gets
+         it earlier by donating.
+
+     (d) Hosting platforms. You may publish Voidworks Material on a
+         third-party platform that shows its own advertising or sells its own
+         general services, if the Voidworks Material itself can be obtained
+         there free of charge. For Mods, You may also take part in a general
+         creator reward program of such a platform on the same condition.
+
+     (e) Gameplay media. You may create, publish and monetize videos,
+         streams, screenshots, reviews, guides and similar media that show
+         Voidworks or a Derivative being played, modified or discussed. This
+         does not allow You to extract assets, such as music or models, and
+         offer them as a separate product.
+
+     (f) Multiplayer servers. You may run servers for Voidworks and
+         Derivatives and accept voluntary donations for them, if access to the
+         server, its features and in-game advantages do not depend on payment.
+         A hosting company may charge for general-purpose server capacity on
+         which its customers run Voidworks themselves.
+
+3.4  If You are not sure whether a use is Commercial Use, ask the Licensor
+     before You begin.
+
+
+4. CONDITIONS FOR DISTRIBUTION
+
+4.1  If You Distribute Voidworks Material, You must:
+
+     (a) do so only for Noncommercial Use;
+     (b) give recipients a copy of this License or a working link to it;
+     (c) keep all copyright, license and attribution notices that apply to the
+         material You Distribute, including notices for Third-Party Material;
+         and
+     (d) not impose terms or technical measures that prevent recipients from
+         exercising their rights to Voidworks Material under this License.
+
+4.2  If You Distribute a Derivative, You must also state, in a place where
+     recipients can easily find it, that it is based on Voidworks by the
+     Licensor and that You changed it. This text is sufficient:
+
+         Based on Voidworks, Copyright (c) 2026 Monika (SpaRcle Studio).
+         Modified by <name>. This is an unofficial version.
+         License: https://github.com/SpaRcle-Studio/Voidworks
+
+4.3  For compiled builds, the notices may be placed in a text file supplied
+     with the build or on an in-game credits screen. For small files, such as
+     Patches and Mods, they may be placed in a readme file or on the download
+     page.
+
+4.4  You may license Your Original Content in a Derivative on terms of Your
+     choice. Those terms cannot grant rights to Voidworks Material, and as
+     long as a Derivative contains Voidworks Material, the Derivative as a
+     whole may be used only as this License allows.
+
+
+5. MODS, PATCHES AND INDEPENDENT TOOLS
+
+5.1  Freedom to mod. Mods may change any aspect of the game, including its
+     mechanics, interface, content and the behavior of objects. No approval or
+     registration is required.
+
+5.2  Mods that contain Voidworks Material. You may Distribute them for
+     Noncommercial Use under Section 4. Section 3.3 applies to them, including
+     its rules on donations and hosting platforms.
+
+5.3  Independent Mods. This License does not restrict the terms on which You
+     Distribute an Independent Mod. You may offer it commercially if:
+
+     (a) it is not supplied together with Voidworks Material; and
+     (b) You make clear that it is unofficial and not endorsed by the
+         Licensor.
+
+     If an Independent Mod is nevertheless considered an adaptation of
+     Voidworks under applicable law, the Licensor permits You to create and
+     Distribute it on the conditions of this Section 5.3.
+
+5.4  Patches. You may Distribute a Patch or a Mod on its own. You do not have
+     to supply the files it applies to, or the rest of Voidworks. A Patch may
+     contain the excerpts of Voidworks Material that it needs in order to be
+     applied. A Patch that contains such excerpts may be Distributed only for
+     Noncommercial Use.
+
+5.5  Independent tools. Programs and services such as editors, launchers, mod
+     managers, server panels, save file tools and wikis are not Derivatives
+     merely because they read, start, control, describe or work with
+     Voidworks. If they contain no Voidworks Material, this License does not
+     restrict the terms on which they are offered.
+
+5.6  Development and testing. Using Your own copy of Voidworks to develop,
+     test and demonstrate an Independent Mod or an independent tool is not
+     Commercial Use, even if the mod or tool is offered commercially.
+
+5.7  Your rights. You keep the copyright in Your Original Content. The
+     Licensor receives no rights to it except under Section 10 or a separate
+     agreement. You acknowledge that the Licensor and others may independently
+     create features that resemble Yours.
+
+
+6. ATTRIBUTION AND NAMES
+
+6.1  You may not present Voidworks or Voidworks Material as Your own work, and
+     You may not remove or falsify information about its authorship.
+
+6.2  This License does not grant trademark rights. You may use the name
+     "Voidworks" to state truthfully that Your work is based on, compatible
+     with or about Voidworks, for example "a mod for Voidworks".
+
+6.3  You may not use the name, logo or other branding of Voidworks or of the
+     Licensor in a way that suggests that Your work is official or endorsed by
+     the Licensor. A Fork that You Distribute must have a title or label that
+     clearly distinguishes it from the official game. You may leave the name
+     and logo in unmodified copies, in copies that You do not Distribute, and
+     inside a Fork that is labeled in this way.
+
+
+7. RESTRICTIONS
+
+7.1  Without separate written permission from the Licensor, You may not:
+
+     (a) make any Commercial Use of Voidworks Material;
+     (b) sell, repackage for sale or resell Voidworks or a Derivative;
+     (c) use Voidworks Material to create or release a commercial product,
+         including one that competes with Voidworks; or
+     (d) present Voidworks as Your own work, contrary to Section 6.1.
+
+7.2  These restrictions apply to Voidworks Material only. They do not apply to
+     ideas, game mechanics, genres or methods, and they do not prevent You
+     from creating any game, including a competing commercial game, that
+     contains no Voidworks Material.
+
+7.3  Permission is valid only if the Licensor gives it in writing and it
+     identifies the permitted use. Email is sufficient. A separate agreement
+     with the Licensor prevails over this License where they differ.
+
+
+8. THIRD-PARTY MATERIAL
+
+8.1  Third-Party Material is licensed by its own rights holders on their own
+     terms. This License neither grants rights to it nor limits the rights
+     that those terms give You.
+
+8.2  SREngine, the engine on which Voidworks runs, is Third-Party Material for
+     the purposes of this License and is available under its own license.
+     Packages that Voidworks refers to or loads but that are not stored in the
+     Official Repository are not part of Voidworks and are subject to their
+     own terms.
+
+8.3  Notices for Third-Party Material are placed next to the files concerned.
+     If You believe that material in Voidworks is marked incorrectly, please
+     inform the Licensor.
+
+
+9. RIGHTS OF THE LICENSOR
+
+9.1  Voidworks is licensed, not sold. The Licensor keeps all rights that this
+     License does not expressly grant.
+
+9.2  This License does not limit the Licensor, who may among other things:
+
+     (a) sell Voidworks and Distribute it through Steam and other channels;
+     (b) use Voidworks commercially and create and sell its own works based on
+         it; and
+     (c) grant other persons licenses on different terms, including commercial
+         licenses.
+
+9.3  Copies obtained through Steam or another store are also subject to the
+     terms of that store. Buying a copy gives You no right of Commercial Use.
+     Store terms do not reduce Your rights under this License to Voidworks as
+     published in the Official Repository. This License does not cover store
+     keys, accounts, store software or access to online services.
+
+
+10. CONTRIBUTIONS
+
+10.1 "Contribution" means Original Content that You intentionally submit for
+     inclusion in Voidworks, for example by a pull request to the Official
+     Repository. Publishing a Fork or Mod elsewhere is not a Contribution.
+
+10.2 You keep the copyright in Your Contribution. You grant the Licensor a
+     perpetual, irrevocable, worldwide, royalty-free, non-exclusive,
+     transferable license, with the right to sublicense, to use, change,
+     Distribute and otherwise exploit Your Contribution in any form and for
+     any purpose, including commercially and on terms other than this License.
+
+10.3 You also license Your Contribution to everyone under this License, as
+     part of Voidworks.
+
+10.4 By submitting a Contribution, You confirm that You have the right to
+     grant these licenses, and You agree to identify any material in it that
+     belongs to others. You have no claim to payment for a Contribution unless
+     the Licensor agrees to it in writing.
+
+10.5 As far as the law allows, You agree not to assert moral rights against
+     the use of Your Contribution as this Section 10 permits. The Licensor
+     will make reasonable efforts to keep contributors credited, for example
+     in the version history.
+
+
+11. PATENTS
+
+11.1 The license in Section 2 includes a license under those patent claims
+     that the Licensor can license and that would be infringed by using
+     Voidworks as this License allows.
+
+11.2 If You claim in writing that Voidworks infringes a patent, Your patent
+     license under this Section ends immediately.
+
+
+12. DURATION AND NEW VERSIONS
+
+12.1 The license in Section 2 lasts for the full term of the rights it covers.
+     The Licensor may not revoke it. It ends early only as stated in Sections
+     11.2 and 13.
+
+12.2 The Licensor may publish later versions of Voidworks under a new version
+     of this License or under other terms. This does not affect the rights
+     already granted to versions of Voidworks published under this License.
+
+12.3 If the Licensor publishes a new version of this License, You may choose
+     to apply it to earlier versions of Voidworks only if the Licensor states
+     that this is allowed.
+
+
+13. VIOLATIONS, TERMINATION AND REINSTATEMENT
+
+13.1 The terms of this License are both obligations and conditions of Your
+     rights. An act that this License does not allow is not licensed, whether
+     or not You have received a notice.
+
+13.2 Time to correct. If the Licensor notifies You in writing of a violation,
+     You have 30 days from receipt to stop the violation and to take
+     reasonable steps to correct its consequences. If You do so, Your rights
+     for permitted uses continue without interruption. The same applies if You
+     correct a violation before receiving a notice. This Section 13.2 does not
+     apply to repeated violations under Section 13.3(b).
+
+13.3 Termination. Your rights under this License end:
+
+     (a) when the 30 days expire, if You have not corrected the violation; or
+     (b) when You receive the Licensor's notice of termination, if You repeat
+         a similar violation within 12 months after receiving an earlier
+         notice.
+
+13.4 Effect. When Your rights end, You must stop using and Distributing
+     Voidworks Material and delete the copies under Your control. You keep the
+     rights to Your Original Content. Recipients who obtained Voidworks
+     Material from You keep their rights as long as they comply with this
+     License themselves.
+
+13.5 Reinstatement. If Your rights ended under Section 13.3(a), they are
+     restored 30 days after You have corrected the violation and informed the
+     Licensor in writing, unless within that time the Licensor states in
+     writing why the violation is not corrected. If they ended under Section
+     13.3(b), they are restored only with the Licensor's written consent.
+
+13.6 Correcting a violation or having rights restored does not cancel claims
+     for past violations, including claims to income from unpermitted
+     Commercial Use.
+
+13.7 Sections 5.7, 6.1, 10, 13, 14 and 15 continue to apply after
+     termination.
+
+
+14. NO WARRANTY AND LIMITED LIABILITY
+
+14.1 AS FAR AS THE LAW ALLOWS, VOIDWORKS IS PROVIDED "AS IS" AND "AS
+     AVAILABLE", WITHOUT ANY WARRANTY OR CONDITION, EXPRESS OR IMPLIED,
+     INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+     PURPOSE, TITLE AND NON-INFRINGEMENT.
+
+14.2 AS FAR AS THE LAW ALLOWS, THE LICENSOR AND CONTRIBUTORS ARE NOT LIABLE
+     FOR ANY DAMAGE ARISING FROM THIS LICENSE OR FROM THE USE OF VOIDWORKS,
+     UNDER ANY LEGAL THEORY, EVEN IF THEY WERE ADVISED THAT SUCH DAMAGE WAS
+     POSSIBLE.
+
+14.3 This Section does not exclude liability that cannot be excluded under
+     applicable law, such as liability for intent or gross negligence where
+     the law so provides. It does not change the rights of customers who
+     bought the game.
+
+
+15. GENERAL
+
+15.1 Acceptance. You accept this License by doing anything with Voidworks
+     Material that requires permission under copyright or similar rights. If
+     You do not accept it, You have no such permission.
+
+15.2 Notices. You can contact the Licensor through the Official Repository or
+     through any contact address published there. The Licensor may notify You
+     by any means reasonably likely to reach You, including contact details or
+     a messaging function published together with the material concerned.
+
+15.3 International use. This License applies worldwide. Where mandatory law,
+     including consumer protection law, gives You rights that cannot be
+     waived, this License does not limit them.
+
+15.4 Severability. If a provision is unenforceable, it applies to the greatest
+     extent the law allows, and the other provisions remain in effect. An
+     unenforceable provision must not be read as permission for Commercial
+     Use.
+
+15.5 No waiver. If the Licensor does not act on a violation, it does not give
+     up its right to do so later.
+
+15.6 Language. The English text of this License is authoritative.
+     Translations are provided for convenience only, unless mandatory law
+     requires otherwise.
+
+15.7 Entire License. This License is the complete license for Voidworks,
+     subject to any separate written agreement under Section 7.3.
+
+
+END OF LICENSE

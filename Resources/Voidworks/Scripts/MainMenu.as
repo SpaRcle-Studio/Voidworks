@@ -1,80 +1,418 @@
-/// Главное меню: играть можно только после Host или Connect (Session::IsInGame). После выхода из игры меню
-/// показывается снова с причиной. Кнопки и Enter в полях вызывают методы через события в префабе UI.
+/// Меню: главное (вне игры) и паузы (Escape в игре), новая игра, подключение и вопросы с подтверждением. Списки миров
+/// и сценариев - WorldListMenu.as, настройки - SettingsMenu.as. Кнопки и Enter в полях вызывают методы через события
+/// в префабе UI.
+/// Сохраняет и загружает мир только хост: у подключившегося игрока этих кнопок нет, а уход не требует сохранения.
+/// В одиночной игре открытое меню останавливает игровое время, в сетевой мир продолжает жить.
+
+enum MenuScreen
+{
+    None,
+    Main,
+    Pause,
+    NewGame,
+    Join,
+    Worlds,
+    Scenarios,
+    Settings,
+    Confirm
+}
+
+/// Что сделать после ответа на вопрос
+enum MenuAction
+{
+    None,
+    Leave,
+    Quit,
+    LoadWorld,
+    DeleteWorld
+}
+
+namespace Menu
+{
+    /// Выставляет MainMenu каждый кадр: глобальные переменные сбрасываются при перезагрузке скриптов
+    MainMenu@ main;
+
+    /// Меню открыто поверх игры: персонаж не слушается
+    bool IsOpen()
+    {
+        return main !is null && main.GetScreen() != MenuScreen::None;
+    }
+
+    MenuScreen GetScreen()
+    {
+        return main !is null ? main.GetScreen() : MenuScreen::None;
+    }
+
+    TextMesh@ FindText(GameObject@ parent, const String&in name)
+    {
+        TextMesh@ text;
+        GameObject@ child = parent.GetOrCreateChild(name);
+        if (child !is null)
+            child.GetComponent(@text);
+        return text;
+    }
+
+    UIButton@ FindButton(GameObject@ parent, const String&in name)
+    {
+        UIButton@ button;
+        GameObject@ child = parent.GetOrCreateChild(name);
+        if (child !is null)
+            child.GetComponent(@button);
+        return button;
+    }
+
+    void SetText(GameObject@ parent, const String&in name, const String&in text)
+    {
+        TextMesh@ mesh = FindText(parent, name);
+        if (mesh !is null && !(mesh.text == text))
+            mesh.text = text;
+    }
+
+    void SetInteractable(GameObject@ parent, const String&in name, bool isInteractable)
+    {
+        UIButton@ button = FindButton(parent, name);
+        if (button is null || button.IsInteractable() == isInteractable)
+            return;
+
+        button.SetInteractable(isInteractable);
+
+        TextMesh@ label = FindText(button.GetGameObject(), "Label");
+        if (label !is null)
+            label.SetSubtreeOpacity(isInteractable ? 1.0f : 0.35f);
+    }
+
+    void SetEnabled(GameObject@ parent, const String&in name, bool isEnabled)
+    {
+        GameObject@ child = parent.GetOrCreateChild(name);
+        if (child !is null && child.IsEnabled() != isEnabled)
+            child.SetEnabled(isEnabled);
+    }
+}
 
 class MainMenu : ScriptBehaviour
 {
-    EntityRef<GameObject> menuPanel;
-    EntityRef<GameObject> connectPanel;
-    EntityRef<UIButton> hostButton;
-    EntityRef<UIButton> connectButton;
+    EntityRef<GameObject> mainPanel;
+    EntityRef<GameObject> pausePanel;
+    EntityRef<GameObject> newGamePanel;
+    EntityRef<GameObject> joinPanel;
+    EntityRef<GameObject> worldsPanel;
+    EntityRef<GameObject> settingsPanel;
+    EntityRef<GameObject> confirmPanel;
+
+    EntityRef<UIInputField> worldNameInput;
+    EntityRef<UIInputField> worldPortInput;
+    EntityRef<UIToggle> worldPublicToggle;
     EntityRef<UIInputField> addressInput;
     EntityRef<UIInputField> portInput;
-    EntityRef<TextMesh> status;
 
     String defaultAddress = "127.0.0.1";
 
+    private MenuScreen m_screen = MenuScreen::None;
+    /// куда возвращает "назад" из вопроса
+    private MenuScreen m_confirmOrigin = MenuScreen::Main;
+    private bool m_isShown = false;
+
     private bool m_wasInGame = false;
     private bool m_wasStarted = false;
+    private bool m_wasStarting = false;
+
+    private MenuAction m_action = MenuAction::None;
+    /// мир для LoadWorld и DeleteWorld
+    private String m_actionSlot;
+    private bool m_isActionPublic = false;
+    private uint m_actionPort = 0;
+    /// действие ждёт записи мира
+    private bool m_isActionSaving = false;
+
+    /// Escape, который закрыл инвентарь или поле ввода, меню не открывает
+    private bool m_wasInputBusy = false;
+    private bool m_isPausedByMenu = false;
 
     void Awake()
     {
-        UIInputField@ address = addressInput.get();
-        if (address !is null)
-            address.SetText(defaultAddress);
+        @Menu::main = this;
 
-        UIInputField@ port = portInput.get();
-        if (port !is null)
-            port.SetText("" + Session::DEFAULT_PORT);
+        SetFieldText(addressInput.get(), defaultAddress);
+        SetFieldText(portInput.get(), "" + Session::DEFAULT_PORT);
+        SetFieldText(worldPortInput.get(), "" + Session::DEFAULT_PORT);
+        SetFieldText(worldNameInput.get(), "New world");
 
         m_wasInGame = Session::IsInGame();
         m_wasStarted = Session::IsStarted();
+        m_isShown = false;
 
-        if (m_wasInGame)
-            ShowPanels(false, false);
+        if (!m_wasInGame && m_screen == MenuScreen::None)
+            Show(MenuScreen::Main);
         else
-            ShowMenu("");
+            Show(m_screen);
     }
+
+    void OnDestroy()
+    {
+        SetGamePaused(false);
+        if (Menu::main is this)
+            @Menu::main = null;
+    }
+
+    MenuScreen GetScreen() const
+    {
+        return m_screen;
+    }
+
+    /// ------------------------------------------ обновление ------------------------------------------
 
     void Update(float dt)
     {
+        @Menu::main = this;
+
+        UpdateSession();
+        UpdateAction();
+        HandleEscape();
+
+        if (m_screen == MenuScreen::Main)
+            UpdateMainPanel();
+        else if (m_screen == MenuScreen::Pause)
+            UpdatePausePanel();
+
+        SetGamePaused(Session::IsInGame() && m_screen != MenuScreen::None && World::server !is null && Session::IsHost()
+            && !World::server.IsPublic());
+
+        m_wasInputBusy = Input::Instance().IsKeyboardCaptured() || PlayerItems::IsInventoryOpen();
+    }
+
+    private void UpdateSession()
+    {
         const bool isInGame = Session::IsInGame();
         const bool isStarted = Session::IsStarted();
+        const bool isStarting = World::server !is null && World::server.IsStarting();
 
         if (isInGame != m_wasInGame) {
             m_wasInGame = isInGame;
-            m_wasStarted = isStarted;
+            Show(isInGame ? MenuScreen::None : MenuScreen::Main);
+            if (!isInGame)
+                SetStatus(GetLeaveText());
+        }
+        else if (!isStarted && !isStarting && (m_wasStarted || m_wasStarting)) {
+            /// не дошло до игры: подключение или запуск мира не удались
+            if (m_screen == MenuScreen::None)
+                Show(MenuScreen::Main);
+            SetStatus(GetLeaveText());
+        }
 
-            if (isInGame)
-                ShowPanels(false, false);
-            else
-                ShowMenu(GetLeaveText());
+        m_wasStarted = isStarted;
+        m_wasStarting = isStarting;
+    }
+
+    private void HandleEscape()
+    {
+        Input@ input = Input::Instance();
+        if (!input.GetKeyDown(KeyCode::Escape) || input.IsKeyboardCaptured() || m_wasInputBusy || PlayerItems::IsInventoryOpen())
+            return;
+
+        if (m_screen == MenuScreen::None) {
+            if (Session::IsInGame())
+                Show(MenuScreen::Pause);
             return;
         }
 
-        /// подключение не удалось - сессия закончилась, не дойдя до игры
-        if (isStarted != m_wasStarted) {
-            m_wasStarted = isStarted;
-            if (!isStarted)
-                ShowMenu(GetLeaveText());
-        }
-
-        SetButtonsInteractable(!isStarted);
+        OnBack();
     }
 
-    /// ------------------------------------------ события кнопок ------------------------------------------
-
-    void OnHost()
+    private void UpdateMainPanel()
     {
-        const String error = Session::Host(Session::DEFAULT_PORT);
-        ShowMenu(error.empty() ? "starting..." : error);
-    }
-
-    void OnOpenConnect()
-    {
-        if (Session::IsStarted())
+        GameObject@ panel = mainPanel.get();
+        if (panel is null)
             return;
 
-        ShowPanels(false, true);
+        const bool isIdle = !Session::IsStarted() && (World::server is null || !World::server.IsStarting());
+        Menu::SetInteractable(panel, "ContinueButton", isIdle && WorldListMenu::HasWorlds());
+        Menu::SetInteractable(panel, "NewGameButton", isIdle);
+        Menu::SetInteractable(panel, "LoadButton", isIdle && WorldListMenu::HasWorlds());
+        Menu::SetInteractable(panel, "JoinButton", isIdle);
+        Menu::SetInteractable(panel, "ScenariosButton", isIdle);
+    }
+
+    private void UpdatePausePanel()
+    {
+        GameObject@ panel = pausePanel.get();
+        if (panel is null || World::server is null)
+            return;
+
+        const bool isHost = Session::IsHost();
+        const WorldSaveStatus status = World::server.GetSaveStatus();
+        Menu::SetInteractable(panel, "SaveButton", isHost && status != WorldSaveStatus::Saving);
+        Menu::SetInteractable(panel, "LoadButton", isHost && status != WorldSaveStatus::Saving && WorldListMenu::HasWorlds());
+
+        Menu::SetText(panel, "World", GetWorldText(isHost));
+
+        String text;
+        if (!isHost)
+            text = "The host saves this world";
+        else if (status == WorldSaveStatus::Saving)
+            text = "Saving...";
+        else if (status == WorldSaveStatus::Done)
+            text = "World saved";
+        else if (status == WorldSaveStatus::Failed)
+            text = World::server.GetSaveError();
+        Menu::SetText(panel, "Status", text);
+    }
+
+    private String GetWorldText(bool isHost)
+    {
+        if (!isHost)
+            return "Playing on a server, ping " + int(Session::client.GetRoundTripTime() * 1000.0f + 0.5f) + " ms";
+
+        const String name = World::server.GetName();
+        if (!World::server.IsPublic())
+            return name + "  -  single player";
+        return name + "  -  port " + World::server.GetPort() + ", players: " + Session::server.GetPeersCount();
+    }
+
+    private void SetGamePaused(bool isPaused)
+    {
+        if (isPaused == m_isPausedByMenu)
+            return;
+
+        m_isPausedByMenu = isPaused;
+        GameClock::Instance().SetPaused(isPaused);
+    }
+
+    /// ------------------------------------------ экраны ------------------------------------------
+
+    void Show(MenuScreen screen)
+    {
+        if (m_isShown && m_screen == screen)
+            return;
+
+        m_isShown = true;
+        m_screen = screen;
+        SetPanelEnabled(mainPanel.get(), screen == MenuScreen::Main);
+        SetPanelEnabled(pausePanel.get(), screen == MenuScreen::Pause);
+        SetPanelEnabled(newGamePanel.get(), screen == MenuScreen::NewGame);
+        SetPanelEnabled(joinPanel.get(), screen == MenuScreen::Join);
+        SetPanelEnabled(worldsPanel.get(), screen == MenuScreen::Worlds || screen == MenuScreen::Scenarios);
+        SetPanelEnabled(settingsPanel.get(), screen == MenuScreen::Settings);
+        SetPanelEnabled(confirmPanel.get(), screen == MenuScreen::Confirm);
+    }
+
+    private void SetPanelEnabled(GameObject@ panel, bool isEnabled)
+    {
+        if (panel !is null && panel.IsEnabled() != isEnabled)
+            panel.SetEnabled(isEnabled);
+    }
+
+    private void SetFieldText(UIInputField@ field, const String&in text)
+    {
+        if (field !is null)
+            field.SetText(text);
+    }
+
+    /// Строка главного меню; панель новой игры и подключения показывают её же своей строкой
+    void SetStatus(const String&in text)
+    {
+        if (mainPanel.get() !is null)
+            Menu::SetText(mainPanel.get(), "Status", text);
+        if (newGamePanel.get() !is null)
+            Menu::SetText(newGamePanel.get(), "Status", text);
+        if (joinPanel.get() !is null)
+            Menu::SetText(joinPanel.get(), "Status", text);
+    }
+
+    private String GetLeaveText()
+    {
+        if (m_wasStarting && World::server !is null && !World::server.GetStartError().empty())
+            return World::server.GetStartError();
+
+        const String reason = Session::GetLeaveReason();
+        return reason.empty() ? "" : "disconnected: " + reason;
+    }
+
+    /// ------------------------------------------ кнопки ------------------------------------------
+
+    void OnBack()
+    {
+        if (m_screen == MenuScreen::Confirm) {
+            if (!m_isActionSaving) {
+                m_action = MenuAction::None;
+                Show(m_confirmOrigin);
+            }
+            return;
+        }
+
+        if (m_screen == MenuScreen::Settings)
+            GameSettings::Save();
+
+        if (m_screen == MenuScreen::Pause) {
+            Show(MenuScreen::None);
+            return;
+        }
+
+        Show(Session::IsInGame() ? MenuScreen::Pause : MenuScreen::Main);
+    }
+
+    void OnContinue()
+    {
+        const String slot = WorldListMenu::GetLatestSlot();
+        if (slot.empty() || World::server is null)
+            return;
+
+        const String error = World::server.Load(slot, false, Session::DEFAULT_PORT);
+        SetStatus(error.empty() ? "loading..." : error);
+    }
+
+    void OnOpenNewGame()
+    {
+        SetStatus("");
+        Show(MenuScreen::NewGame);
+    }
+
+    void OnStartNewGame()
+    {
+        UIInputField@ nameField = worldNameInput.get();
+        UIInputField@ portField = worldPortInput.get();
+        UIToggle@ publicToggle = worldPublicToggle.get();
+        if (nameField is null || portField is null || publicToggle is null || World::server is null)
+            return;
+
+        const int port = Session::ParsePort(portField.GetText().Trim());
+        if (publicToggle.GetValue() && port < 0) {
+            SetStatus("enter a port from 0 to 65535");
+            return;
+        }
+
+        WorldStart start;
+        start.name = nameField.GetText().Trim();
+        if (start.name.empty())
+            start.name = "New world";
+        start.isPublic = publicToggle.GetValue();
+        start.port = port < 0 ? Session::DEFAULT_PORT : uint(port);
+
+        World::server.StartNew(start);
+        SetStatus("starting...");
+        Show(MenuScreen::Main);
+    }
+
+    void OnOpenWorlds()
+    {
+        WorldListMenu::Open(false);
+        Show(MenuScreen::Worlds);
+    }
+
+    void OnOpenScenarios()
+    {
+        WorldListMenu::Open(true);
+        Show(MenuScreen::Scenarios);
+    }
+
+    void OnOpenSettings()
+    {
+        Show(MenuScreen::Settings);
+    }
+
+    void OnOpenJoin()
+    {
+        SetStatus("");
+        Show(MenuScreen::Join);
 
         UIInputField@ address = addressInput.get();
         if (address !is null)
@@ -97,56 +435,160 @@ class MainMenu : ScriptBehaviour
         }
 
         const String error = Session::Connect(address, uint(port));
-        ShowMenu(error.empty() ? "connecting to " + address + ":" + port + "..." : error);
+        Show(MenuScreen::Main);
+        SetStatus(error.empty() ? "connecting to " + address + ":" + port + "..." : error);
     }
 
-    void OnBack()
+    void OnSave()
     {
-        ShowMenu("");
+        if (World::server !is null)
+            World::server.Save();
     }
 
-    /// ------------------------------------------ отображение ------------------------------------------
-
-    private String GetLeaveText()
+    void OnLeave()
     {
-        const String reason = Session::GetLeaveReason();
-        if (reason.empty())
-            return "";
-        return "disconnected: " + reason;
+        if (Session::IsHost())
+            Ask(MenuAction::Leave, "Save the world before leaving?", "Save and leave", "Leave without saving");
+        else
+            Session::Leave();
     }
 
-    private void ShowMenu(const String&in text)
+    void OnQuit()
     {
-        ShowPanels(true, false);
-        SetStatus(text);
+        if (Session::IsInGame() && Session::IsHost())
+            Ask(MenuAction::Quit, "Save the world before quitting?", "Save and quit", "Quit without saving");
+        else
+            Quit();
     }
 
-    private void ShowPanels(bool isMenu, bool isConnect)
+    private void Quit()
     {
-        GameObject@ menu = menuPanel.get();
-        if (menu !is null)
-            menu.SetEnabled(isMenu);
+        Session::Leave();
 
-        GameObject@ connect = connectPanel.get();
-        if (connect !is null)
-            connect.SetEnabled(isConnect);
+        Engine@ engine = ApplicationManager::Instance().GetApplication().GetEngine();
+        if (engine !is null)
+            engine.RequestQuit();
     }
 
-    private void SetStatus(const String&in text)
+    /// ------------------------------------------ вопросы ------------------------------------------
+
+    /// Загрузка поверх идущей игры теряет несохранённое, удаление необратимо
+    void AskWorld(MenuAction action, const String&in slot, const String&in name, bool isPublic, uint port)
     {
-        TextMesh@ statusText = status.get();
-        if (statusText !is null)
-            statusText.text = text;
+        m_actionSlot = slot;
+        m_isActionPublic = isPublic;
+        m_actionPort = port;
+
+        if (action == MenuAction::DeleteWorld)
+            Ask(action, "Delete '" + name + "'?", "Delete", "");
+        else
+            Ask(action, "Load '" + name + "'? Unsaved progress of the current world will be lost.", "Load", "");
     }
 
-    private void SetButtonsInteractable(bool isInteractable)
+    /// Второй кнопки нет, если secondText пуст
+    private void Ask(MenuAction action, const String&in question, const String&in firstText, const String&in secondText)
     {
-        UIButton@ host = hostButton.get();
-        if (host !is null && host.IsInteractable() != isInteractable)
-            host.SetInteractable(isInteractable);
+        GameObject@ panel = confirmPanel.get();
+        if (panel is null)
+            return;
 
-        UIButton@ connect = connectButton.get();
-        if (connect !is null && connect.IsInteractable() != isInteractable)
-            connect.SetInteractable(isInteractable);
+        m_action = action;
+        m_isActionSaving = false;
+        m_confirmOrigin = m_screen;
+
+        Menu::SetText(panel, "Question", question);
+        SetButtonText(panel, "FirstButton", firstText);
+        SetButtonText(panel, "SecondButton", secondText);
+        Menu::SetEnabled(panel, "SecondButton", !secondText.empty());
+        Show(MenuScreen::Confirm);
+        SetConfirmInteractable(true);
+    }
+
+    private void SetButtonText(GameObject@ panel, const String&in name, const String&in text)
+    {
+        GameObject@ button = panel.GetOrCreateChild(name);
+        if (button !is null)
+            Menu::SetText(button, "Label", text);
+    }
+
+    private void SetConfirmInteractable(bool isInteractable)
+    {
+        GameObject@ panel = confirmPanel.get();
+        if (panel is null)
+            return;
+
+        Menu::SetInteractable(panel, "FirstButton", isInteractable);
+        Menu::SetInteractable(panel, "SecondButton", isInteractable);
+        Menu::SetInteractable(panel, "BackButton", isInteractable);
+    }
+
+    void OnConfirmFirst()
+    {
+        if (World::server is null || m_isActionSaving)
+            return;
+
+        if (m_action == MenuAction::Leave || m_action == MenuAction::Quit) {
+            m_isActionSaving = true;
+            SetConfirmInteractable(false);
+            Menu::SetText(confirmPanel.get(), "Question", "Saving...");
+            World::server.Save();
+            return;
+        }
+
+        const MenuAction action = m_action;
+        m_action = MenuAction::None;
+
+        if (action == MenuAction::DeleteWorld) {
+            WorldSaves::Delete(m_actionSlot);
+            WorldListMenu::Open(false);
+            Show(m_confirmOrigin);
+            return;
+        }
+
+        if (action == MenuAction::LoadWorld) {
+            const String error = World::server.Load(m_actionSlot, m_isActionPublic, m_actionPort);
+            if (error.empty())
+                return;
+
+            Show(m_confirmOrigin);
+            WorldListMenu::SetStatus(error);
+        }
+    }
+
+    void OnConfirmSecond()
+    {
+        const MenuAction action = m_action;
+        m_action = MenuAction::None;
+
+        if (action == MenuAction::Leave)
+            Session::Leave();
+        else if (action == MenuAction::Quit)
+            Quit();
+    }
+
+    /// Мир записан - можно уходить; не записался - остаёмся с причиной, чтобы не потерять его
+    private void UpdateAction()
+    {
+        if (!m_isActionSaving || World::server is null)
+            return;
+
+        const WorldSaveStatus status = World::server.GetSaveStatus();
+        if (status == WorldSaveStatus::Saving)
+            return;
+
+        const MenuAction action = m_action;
+        m_isActionSaving = false;
+
+        if (status == WorldSaveStatus::Failed) {
+            SetConfirmInteractable(true);
+            Menu::SetText(confirmPanel.get(), "Question", World::server.GetSaveError());
+            return;
+        }
+
+        m_action = MenuAction::None;
+        if (action == MenuAction::Quit)
+            Quit();
+        else
+            Session::Leave();
     }
 }

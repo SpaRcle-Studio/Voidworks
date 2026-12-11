@@ -9,10 +9,20 @@ namespace Session
     NetworkSession@ server;
     NetworkSession@ client;
 
+    /// Сервер узнал игрока и прислал состояние его персонажа (PlayerJoinReply)
+    bool isJoined = false;
+    PlayerState playerState;
+
     /// Игрок в игре. Без Host или Connect играть нельзя
     bool IsInGame()
     {
-        return client !is null && client.IsConnected();
+        return isJoined && client !is null && client.IsConnected();
+    }
+
+    /// Сервер мира - этот процесс
+    bool IsHost()
+    {
+        return server !is null && server.IsServer();
     }
 
     /// Сессия запущена: в игре или еще подключается
@@ -31,8 +41,9 @@ namespace Session
         return client.GetDisconnectReason();
     }
 
+    /// isPublic false - порт не открывается, другие игроки подключиться не смогут.
     /// Пустая строка - запущено, иначе причина ошибки
-    String Host(uint port)
+    String Host(uint port, bool isPublic)
     {
         if (server is null || client is null)
             return "network sessions are not set";
@@ -40,8 +51,9 @@ namespace Session
         if (IsStarted())
             return "already in a game, leave it first";
 
-        if (!server.Host(uint16(port)))
-            return "failed to host, see the log";
+        const bool isHosted = isPublic ? server.Host(uint16(port)) : server.HostLocal(uint16(port));
+        if (!isHosted)
+            return isPublic ? "can't open port " + port + ", it may be busy" : "failed to host, see the log";
 
         if (!client.ConnectLocal(uint16(port))) {
             server.Stop();
@@ -68,6 +80,7 @@ namespace Session
 
     void Leave()
     {
+        isJoined = false;
         if (client !is null)
             client.Stop();
         if (server !is null)

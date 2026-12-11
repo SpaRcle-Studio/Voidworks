@@ -100,6 +100,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         ConsoleCommands::Register("give", "give <item> [count]", "put items into the inventory", this);
         ConsoleCommands::Register("craft", "craft <recipe>", "craft an item from the inventory", this);
+        ConsoleCommands::Register("use", "use <item>", "use an item from the inventory: eat, place, fill", this);
+        ConsoleCommands::Register("inventory", "inventory", "items in the inventory", this);
     }
 
     void OnDestroy()
@@ -543,8 +545,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         UpdateFloodedFires(dt, now);
 
         Input@ input = Input::Instance();
-        if (input.IsKeyboardCaptured() || Vitals::IsIncapacitated()) {
-            m_isOpen = m_isOpen && !Vitals::IsIncapacitated();
+        if (input.IsKeyboardCaptured() || PlayerControl::IsBlocked()) {
+            m_isOpen = m_isOpen && !PlayerControl::IsBlocked();
             m_target = -1;
             return;
         }
@@ -1101,6 +1103,28 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     {
         if (command == "craft") {
             output = ExecuteCraft(arguments.ToLower());
+            return true;
+        }
+
+        if (command == "inventory") {
+            for (uint i = 0; i < m_inventory.slots.size(); ++i) {
+                if (!m_inventory.slots[i].IsEmpty())
+                    output += (output.empty() ? "" : ", ") + m_inventory.slots[i].item + " x" + m_inventory.slots[i].count;
+            }
+            if (output.empty())
+                output = "empty";
+            return true;
+        }
+
+        if (command == "use") {
+            for (uint i = 0; i < m_inventory.slots.size(); ++i) {
+                if (!m_inventory.slots[i].IsEmpty() && m_inventory.slots[i].item == arguments.ToLower()) {
+                    Use(i);
+                    output = "used " + arguments;
+                    return true;
+                }
+            }
+            output = "no '" + arguments + "' in the inventory";
             return true;
         }
 

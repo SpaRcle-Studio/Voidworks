@@ -1,12 +1,11 @@
 /// Предметы на сервере: инвентари игроков и предметы, лежащие в мире. Геометрия серверу не нужна: где лечь
 /// предмету, решает выбросивший игрок. Сообщения разбирает NetworkConsole и передает сюда.
-/// Инвентарь привязан к номеру игрока (соединению) и не сохраняется, как и предметы мира.
+/// Инвентари лежат в записях игроков (PlayersServer.as).
 
 class ItemsServer
 {
-    /// инвентарь игрока m_players[i] - m_inventories[i]
-    private Vector<uint> m_players;
-    private Vector<Inventory> m_inventories;
+    /// выставляется при каждом сообщении
+    private PlayersServer@ m_players;
 
     private Vector<WorldItem> m_worldItems;
     private uint m_nextWorldItemId = 1;
@@ -17,22 +16,34 @@ class ItemsServer
 
     bool IsEmpty() const
     {
-        return m_players.size() == 0 && m_worldItems.size() == 0 && m_subscribers.size() == 0;
+        return m_worldItems.size() == 0 && m_subscribers.size() == 0;
     }
 
     void Clear()
     {
-        m_players.clear();
-        m_inventories.clear();
         m_worldItems.clear();
         m_subscribers.clear();
         m_subscribedBodies.clear();
         m_nextWorldItemId = 1;
     }
 
-    /// false - сообщение не о предметах
-    bool Handle(NetworkSession@ session, uint player, NetworkMessage@ message)
+    void Store(WorldSaveData&inout data) const
     {
+        data.items = m_worldItems;
+        data.nextItemId = m_nextWorldItemId;
+    }
+
+    void Restore(const WorldSaveData&in data)
+    {
+        Clear();
+        m_worldItems = data.items;
+        m_nextWorldItemId = data.nextItemId;
+    }
+
+    /// false - сообщение не о предметах. Игрок player уже известен players
+    bool Handle(NetworkSession@ session, PlayersServer@ players, uint player, NetworkMessage@ message)
+    {
+        @m_players = players;
         RemoveBurnedAway(session);
 
         if (cast<InventoryRequest>(message) !is null) {
@@ -43,7 +54,7 @@ class ItemsServer
         InventoryMoveCommand@ move = cast<InventoryMoveCommand>(message);
         if (move !is null) {
             const uint index = GetInventory(player);
-            m_inventories[index].Move(move.from, move.to, move.count);
+            m_players.records[index].inventory.Move(move.from, move.to, move.count);
             /// и при отказе: игрок уже переложил у себя
             SendInventory(session, player, index);
             return true;
@@ -64,7 +75,7 @@ class ItemsServer
         ItemGiveCommand@ give = cast<ItemGiveCommand>(message);
         if (give !is null) {
             const uint index = GetInventory(player);
-            m_inventories[index].Add(give.item, give.count);
+            m_players.records[index].inventory.Add(give.item, give.count);
             SendInventory(session, player, index);
             return true;
         }
@@ -120,8 +131,8 @@ class ItemsServer
         ItemBurnRequest@ burn = cast<ItemBurnRequest>(message);
         if (burn !is null) {
             const uint index = GetInventory(player);
-            if (m_inventories[index].IsValidSlot(burn.slot) && m_inventories[index].slots[burn.slot].item == burn.item
-                && m_inventories[index].Take(burn.slot, burn.count > 0 ? burn.count : 1) > 0)
+            if (m_players.records[index].inventory.IsValidSlot(burn.slot) && m_players.records[index].inventory.slots[burn.slot].item == burn.item
+                && m_players.records[index].inventory.Take(burn.slot, burn.count > 0 ? burn.count : 1) > 0)
                 SendInventory(session, player, index);
             return true;
         }
@@ -132,19 +143,19 @@ class ItemsServer
     private void Use(NetworkSession@ session, uint player, uint slot)
     {
         const uint index = GetInventory(player);
-        if (!m_inventories[index].IsValidSlot(slot))
+        if (!m_players.records[index].inventory.IsValidSlot(slot))
             return;
 
-        const String item = m_inventories[index].slots[slot].item;
+        const String item = m_players.records[index].inventory.slots[slot].item;
         ItemDefinition@ definition = Items::Get(item);
         if (definition is null || !definition.IsEdible())
             return;
 
         if (!definition.emptyItem.empty()) {
-            if (!m_inventories[index].ReplaceOne(slot, definition.emptyItem))
+            if (!m_players.records[index].inventory.ReplaceOne(slot, definition.emptyItem))
                 return;
         }
-        else if (m_inventories[index].Take(slot, 1) == 0) {
+        else if (m_players.records[index].inventory.Take(slot, 1) == 0) {
             return;
         }
 
@@ -161,14 +172,14 @@ class ItemsServer
     private void Fill(NetworkSession@ session, uint player, uint slot)
     {
         const uint index = GetInventory(player);
-        if (!m_inventories[index].IsValidSlot(slot))
+        if (!m_players.records[index].inventory.IsValidSlot(slot))
             return;
 
-        ItemDefinition@ definition = Items::Get(m_inventories[index].slots[slot].item);
+        ItemDefinition@ definition = Items::Get(m_players.records[index].inventory.slots[slot].item);
         if (definition is null || definition.filledItem.empty())
             return;
 
-        if (m_inventories[index].ReplaceOne(slot, definition.filledItem))
+        if (m_players.records[index].inventory.ReplaceOne(slot, definition.filledItem))
             SendInventory(session, player, index);
     }
 
@@ -179,32 +190,22 @@ class ItemsServer
             return;
 
         const uint index = GetInventory(player);
-        if (recipe.Craft(m_inventories[index]))
+        if (recipe.Craft(m_players.records[index].inventory))
             SendInventory(session, player, index);
     }
 
     /// ------------------------------------------ инвентари ------------------------------------------
 
-    /// Индекс инвентаря игрока; нового игрока заводит
-    private uint GetInventory(uint player)
+    /// Номер записи игрока в m_players
+    private uint GetInventory(uint player) const
     {
-        for (uint i = 0; i < m_players.size(); ++i) {
-            if (m_players[i] == player)
-                return i;
-        }
-
-        Inventory inventory;
-        inventory.Reset();
-
-        m_players.pushBack(player);
-        m_inventories.pushBack(inventory);
-        return m_players.size() - 1;
+        return uint(m_players.FindRecord(player));
     }
 
     private void SendInventory(NetworkSession@ session, uint player, uint index)
     {
         InventorySnapshot snapshot;
-        snapshot.slots = m_inventories[index].slots;
+        snapshot.slots = m_players.records[index].inventory.slots;
 
         SerializedValue data;
         if (data.Store(snapshot))
@@ -216,13 +217,13 @@ class ItemsServer
     private void Drop(NetworkSession@ session, uint player, ItemDropRequest@ request)
     {
         const uint index = GetInventory(player);
-        if (!m_inventories[index].IsValidSlot(request.slot))
+        if (!m_players.records[index].inventory.IsValidSlot(request.slot))
             return;
 
-        const String item = m_inventories[index].slots[request.slot].item;
+        const String item = m_players.records[index].inventory.slots[request.slot].item;
         ItemDefinition@ definition = Items::Get(item);
         const bool isPlaced = request.isPlaced && definition !is null && definition.isPlaceable;
-        const uint count = m_inventories[index].Take(request.slot, isPlaced ? 1 : request.count);
+        const uint count = m_players.records[index].inventory.Take(request.slot, isPlaced ? 1 : request.count);
         if (count == 0)
             return;
 
@@ -252,9 +253,9 @@ class ItemsServer
         const uint index = GetInventory(player);
         uint dropped = 0;
 
-        for (uint slot = 0; slot < m_inventories[index].slots.size(); ++slot) {
-            const String item = m_inventories[index].slots[slot].item;
-            const uint count = m_inventories[index].Take(slot, 0);
+        for (uint slot = 0; slot < m_players.records[index].inventory.slots.size(); ++slot) {
+            const String item = m_players.records[index].inventory.slots[slot].item;
+            const uint count = m_players.records[index].inventory.Take(slot, 0);
             if (count == 0)
                 continue;
 
@@ -321,7 +322,7 @@ class ItemsServer
             return;
 
         const uint index = GetInventory(player);
-        const uint left = m_inventories[index].Add(m_worldItems[worldIndex].item, m_worldItems[worldIndex].count);
+        const uint left = m_players.records[index].inventory.Add(m_worldItems[worldIndex].item, m_worldItems[worldIndex].count);
         if (left == m_worldItems[worldIndex].count)
             return;
 
@@ -353,10 +354,10 @@ class ItemsServer
             return;
 
         const uint index = GetInventory(player);
-        if (!m_inventories[index].IsValidSlot(request.slot))
+        if (!m_players.records[index].inventory.IsValidSlot(request.slot))
             return;
 
-        ItemDefinition@ fuel = Items::Get(m_inventories[index].slots[request.slot].item);
+        ItemDefinition@ fuel = Items::Get(m_players.records[index].inventory.slots[request.slot].item);
         if (fuel is null || fuel.fuel <= 0.0f)
             return;
 
@@ -364,7 +365,7 @@ class ItemsServer
         const double previous = m_worldItems[worldIndex].burnUntil;
         const double start = previous > now ? previous : now;
         const double limit = now + double(target.GetMaxBurnTime());
-        if (start >= limit - 1.0 || m_inventories[index].Take(request.slot, 1) == 0)
+        if (start >= limit - 1.0 || m_players.records[index].inventory.Take(request.slot, 1) == 0)
             return;
 
         const double burnUntil = start + double(fuel.fuel);
@@ -413,11 +414,11 @@ class ItemsServer
             return;
 
         const uint index = GetInventory(player);
-        if (!m_inventories[index].IsValidSlot(request.slot))
+        if (!m_players.records[index].inventory.IsValidSlot(request.slot))
             return;
 
-        ItemDefinition@ item = Items::Get(m_inventories[index].slots[request.slot].item);
-        if (item is null || item.boiledItem.empty() || !m_inventories[index].ReplaceOne(request.slot, item.boiledItem))
+        ItemDefinition@ item = Items::Get(m_players.records[index].inventory.slots[request.slot].item);
+        if (item is null || item.boiledItem.empty() || !m_players.records[index].inventory.ReplaceOne(request.slot, item.boiledItem))
             return;
 
         m_worldItems[worldIndex].burnUntil -= double(fire.boilFuel);

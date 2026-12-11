@@ -1,0 +1,50 @@
+{
+    "scenarios": [
+        {
+            "id": "clean", "name": "Clean start", "description": "Nothing in the pockets",
+            "commands": []
+        },
+        {
+            "id": "supplies", "name": "All items", "description": "Every item, morning",
+            "commands": [
+                "give stone 16", "give flint 16", "give stick 32", "give log 4", "give fiber 32", "give berries 16",
+                "give flask", "give flask_water", "give flask_boiled", "give campfire 2", "give bedroll", "give torch 4", "time 9"
+            ]
+        },
+        {
+            "id": "evening", "name": "First evening", "description": "Two hours before dark, materials for one campfire",
+            "commands": [ "give stone 4", "give stick 4", "give fiber 4", "give berries 4", "time 17" ]
+        },
+        {
+            "id": "camp", "name": "Night camp", "description": "Night, a burning campfire, a bedroll and fuel",
+            "commands": [
+                "give campfire", "give bedroll", "give log 4", "give stick 8", "give torch 2", "time 23", "vitals rest 30",
+                "wait 1", "use campfire"
+            ]
+        },
+        {
+            "id": "exhausted", "name": "Exhausted", "description": "Hunger, thirst, rest and warmth at 15%, no supplies",
+            "commands": [ "vitals hunger 15", "vitals thirst 15", "vitals rest 15", "vitals warmth 15" ]
+        },
+        {
+            "id": "storm", "name": "Storm", "description": "Skips to the nearest storm, torches and a campfire to test fire in the rain",
+            "commands": [ "give campfire", "give torch 4", "give stick 8", "weather storm" ]
+        },
+        {
+            "id": "winter", "name": "Winter", "description": "Middle of winter, no warm supplies. Mild at the equator",
+            "commands": [ "season winter", "time 8" ]
+        },
+        {
+            "id": "water", "name": "Digging and water", "description": "A pit in front of the player filled with 20 m3 of water",
+            "commands": [ "time 12", "dig 5 0 1.5 2.5 10", "wait 2", "water 20 4 5 0 1" ]
+        },
+        {
+            "id": "moon", "name": "Moon", "description": "Flight above the Moon, day side",
+            "commands": [ "tp moon" ]
+        },
+        {
+            "id": "mars", "name": "Mars", "description": "Flight above Mars, day side",
+            "commands": [ "tp mars" ]
+        }
+    ]
+}

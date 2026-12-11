@@ -13,9 +13,6 @@ use numeric depth: false
 			-a:packages
 				-k:i
 					-v:d
-						-s:Mina
-				-k:i
-					-v:d
 						-s:Animations Collection
 			-a:buildExcludedPaths
 				-k:i
@@ -39,4 +36,4 @@ use numeric depth: false
 			-v:enableCppScripts
 				-b:false
 			-v:networkVersion
-				-i:8
+				-i:9

@@ -9,12 +9,21 @@
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
 /// Появление в игре: все игроки - в одной точке тела spawnBody. Коллизия террейна строится не сразу и только рядом
 /// с игроком, поэтому он висит в точке без гравитации, пока луч вниз не найдет землю, и только тогда ставится на нее.
+/// Игрок, уже игравший в этом мире, появляется там, где его запомнил сервер (PlayerState): он висит в этой точке,
+/// пока не применены правки грунта и под ним нет земли.
 /// Стоящий на земле игрок - флаг Automation "player.spawned" (его ждут внешние тесты).
 /// Пока игрок спит или мертв (PlayerVitals), управления и обзора нет; после смерти PlayerVitals вызывает Respawn.
 /// Чит: Ctrl+1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
 /// Ctrl+0 - к Солнцу, в трёх радиусах от центра. Без Ctrl цифры выбирают ячейку инвентаря (PlayerInventory).
 /// Чит: колесо мыши - скорость игрового времени (GameClock), шаг timeScaleStep за щелчок.
 /// Консоль: tp <тело> - то же, что телепорт клавишами.
+
+namespace LocalPlayer
+{
+    /// Выставляет PlanetPlayer каждый кадр: глобальные переменные сбрасываются при перезагрузке скриптов
+    PlanetPlayer@ local;
+}
+
 class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 {
     EntityRef<GameObject> camera;
@@ -88,6 +97,13 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private float m_spawnScanTime = 0.0f;
     /// высота земли над радиусом тела, найденная прошлым появлением: следующее ищет с нее
     private float m_spawnGroundAltitude = 0.0f;
+
+    private bool m_isRestoring = false;
+    private PlayerState m_restoredState;
+    private float m_restoreTime = 0.0f;
+
+    /// настройка, уже применённая к камере
+    private float m_fieldOfView = 0.0f;
 
     /// ------------------------------------------ векторная математика ------------------------------------------
 
@@ -166,6 +182,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             @m_system = cast<CelestialSystem@>(systemObject.GetComponent("CelestialSystem"));
 
         m_isFlying = startFlying;
+        @LocalPlayer::local = this;
 
         ConsoleCommands::Register("tp", "tp <mercury|venus|earth|moon|mars|jupiter|saturn|uranus|neptune|sun>", "teleport to a body, on the day side", this);
     }
@@ -173,6 +190,9 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     void OnDestroy()
     {
         ConsoleCommands::Unregister(this);
+
+        if (LocalPlayer::local is this)
+            @LocalPlayer::local = null;
     }
 
     bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)
@@ -357,6 +377,87 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             m_spawnScanIndex = 0;
     }
 
+    /// ------------------------------------------ сохранение ------------------------------------------
+
+    /// Персонаж стоит в мире, а не ждёт земли в точке появления
+    bool IsSpawned() const
+    {
+        return m_isInGame && m_isInitialized && !m_isSpawning && !m_isRestoring;
+    }
+
+    /// Имя опорного тела, пусто - сцена без небесных тел
+    String GetBodyName() const
+    {
+        CelestialBody@ body = m_system !is null ? m_system.referenceBody.get() : null;
+        return body !is null ? body.GetGameObject().GetName() : "";
+    }
+
+    void StoreState(PlayerState@ state)
+    {
+        state.body = GetBodyName();
+        if (state.body.empty())
+            return;
+
+        state.position = gameObject.GetTransform().GetGlobalTranslation() - m_system.GetReferenceCenter();
+        state.up = m_up;
+        state.forward = m_forward;
+        state.pitch = m_pitch;
+        state.isFlying = m_isFlying;
+        state.isValid = true;
+    }
+
+    /// false - возвращать некуда, нужно обычное появление
+    private bool BeginRestore()
+    {
+        m_restoredState = Session::playerState;
+        if (!m_restoredState.isValid || m_restoredState.isDead || m_system is null || !m_system.SwitchReferenceByName(m_restoredState.body))
+            return false;
+
+        m_isRestoring = true;
+        m_restoreTime = 0.0f;
+        m_isFlying = true;
+        ApplyFlyMode();
+        UpdateRestore(0.0f);
+        return true;
+    }
+
+    private void UpdateRestore(float dt)
+    {
+        if (!IsReferenceBody(m_restoredState.body) && !m_system.SwitchReferenceByName(m_restoredState.body))
+            return;
+
+        const FVector3 position = m_system.GetReferenceCenter() + m_restoredState.position;
+        PlaceAt(position, m_restoredState.up);
+        m_forward = Norm(m_restoredState.forward - m_up * m_restoredState.forward.Dot(m_up), m_forward);
+        const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
+        gameObject.GetTransform().SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
+        m_pitch = m_restoredState.pitch;
+
+        m_restoreTime += dt;
+        if (!m_restoredState.isFlying && m_restoreTime < spawnSettleTime && !HasSupport(position))
+            return;
+
+        m_isRestoring = false;
+        m_isInitialized = true;
+        m_isFlying = m_restoredState.isFlying;
+        ApplyFlyMode();
+        Automation::Instance().SetFlag("player.spawned");
+    }
+
+    /// Под игроком построена земля или его держит вода. Секунда - чтобы чанки перестроились после правок грунта
+    private bool HasSupport(const FVector3&in position)
+    {
+        if (m_restoreTime < 1.0f || !TerrainEdits::IsSynced())
+            return false;
+
+        WaterSystem@ water = GetWater();
+        if (water !is null && water.IsUnderwater(position))
+            return true;
+
+        FVector3 ground;
+        return FindGround(position, -m_up, 5.0f, ground);
+    }
+
     /// Первое попадание луча не в сетевой объект: на точке появления могут стоять другие игроки
     private bool FindGround(const FVector3&in origin, const FVector3&in direction, float length, FVector3&out ground)
     {
@@ -485,12 +586,12 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         m_pitch = Math::Clamp(m_pitchSign * Math::Asin(sinPitch) * 57.2957795f, -89.0f, 89.0f);
     }
 
-    /// Без Host или Connect игрок стоит, курсор свободен для меню; в игре курсор свободен, пока открыт инвентарь
+    /// Без Host или Connect игрок стоит, курсор свободен для меню; в игре курсор свободен, пока открыто меню или инвентарь
     private bool UpdateInGame()
     {
         const bool isInGame = Session::IsInGame();
 
-        if (isInGame && !PlayerItems::IsInventoryOpen())
+        if (isInGame && !PlayerItems::IsInventoryOpen() && !Menu::IsOpen())
             m_cursorLock.Lock();
         else
             m_cursorLock.Unlock();
@@ -501,21 +602,43 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         m_isInGame = isInGame;
         Automation::Instance().ClearFlag("player.spawned");
 
-        if (isInGame)
+        m_isSpawning = false;
+        m_isRestoring = false;
+        if (isInGame && !BeginRestore())
             BeginSpawn();
-        else
-            m_isSpawning = false;
 
         return isInGame;
     }
 
+    private void ApplyFieldOfView()
+    {
+        const float fieldOfView = GameSettings::Get().fieldOfView;
+        GameObject@ cameraObject = camera.get();
+        if (cameraObject is null || Math::Abs(fieldOfView - m_fieldOfView) < 0.01f)
+            return;
+
+        Camera@ component;
+        if (cameraObject.GetComponent(@component)) {
+            component.FOV = fieldOfView;
+            m_fieldOfView = fieldOfView;
+        }
+    }
+
     void Update(float dt)
     {
+        @LocalPlayer::local = this;
+        ApplyFieldOfView();
+
         if (gameObject is null || !UpdateInGame())
             return;
 
         if (m_isSpawning) {
             UpdateSpawn(dt);
+            return;
+        }
+
+        if (m_isRestoring) {
+            UpdateRestore(dt);
             return;
         }
 
@@ -525,7 +648,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             ReadBasisFromTransform();
 
         Input@ input = Input::Instance();
-        const bool isIncapacitated = Vitals::IsIncapacitated();
+        const bool isIncapacitated = PlayerControl::IsBlocked();
 
         if (!isIncapacitated) {
             if (input.GetKeyDown(KeyCode::F)) {
@@ -552,12 +675,13 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             mouseDrag.x = 0.0f;
             mouseDrag.y = 0.0f;
         }
-        m_forward = Norm(RotateAround(m_forward, m_up, mouseDrag.x * mouseSensitivity), m_forward);
+        const float sensitivity = mouseSensitivity * GameSettings::Get().mouseSensitivity;
+        m_forward = Norm(RotateAround(m_forward, m_up, mouseDrag.x * sensitivity), m_forward);
 
         const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
         transform.SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
 
-        m_pitch += mouseDrag.y * mouseSensitivity;
+        m_pitch += mouseDrag.y * sensitivity;
         if (m_pitch < -89.0f) m_pitch = -89.0f;
         if (m_pitch > 89.0f) m_pitch = 89.0f;
 
@@ -573,7 +697,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     {
         Input@ input = Input::Instance();
         FVector3 direction = FVector3::Zero();
-        if (Vitals::IsIncapacitated())
+        if (PlayerControl::IsBlocked())
             return direction;
 
         const FVector3 right = m_up.Cross(m_forward);
@@ -668,7 +792,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         velocity += m_waterFlow * currentDrift;
 
         m_verticalSpeed = 0.0f;
-        if (input.GetKeyDown(KeyCode::Space) && !Vitals::IsIncapacitated() && m_controller.IsGrounded() && depth < floatDepth + 0.4f) {
+        if (input.GetKeyDown(KeyCode::Space) && !PlayerControl::IsBlocked() && m_controller.IsGrounded() && depth < floatDepth + 0.4f) {
             m_isSwimming = false;
             m_swimBlockTime = 0.6f;
             m_verticalSpeed = jumpSpeed;
@@ -711,7 +835,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         const bool grounded = m_verticalSpeed <= 0.0f && m_controller.IsGrounded();
         if (grounded) {
             m_verticalSpeed = 0.0f;
-            if (input.GetKeyDown(KeyCode::Space) && !Vitals::IsIncapacitated())
+            if (input.GetKeyDown(KeyCode::Space) && !PlayerControl::IsBlocked())
                 m_verticalSpeed = jumpSpeed;
         }
 

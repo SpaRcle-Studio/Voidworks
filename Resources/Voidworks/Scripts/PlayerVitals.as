@@ -17,7 +17,8 @@
 /// в sleepMetabolism раз медленнее; пока спят все игроки, сервер ускоряет время (SleepServer).
 /// Игрок просыпается, когда выспался, по Z или замерзая.
 /// Смерть (здоровье 0): инвентарь выпадает на месте, через respawnDelay секунд - точка появления.
-/// Значения свои у каждого игрока и не реплицируются; при входе в игру сбрасываются в полные.
+/// Значения свои у каждого игрока и не реплицируются; при входе в игру берутся из сохранённых сервером (PlayerState),
+/// у нового игрока - полные.
 /// Показывают их VitalsHud.as и ScreenEffects.as. Консоль: vitals [health|hunger|thirst|rest|warmth|all <0-100>].
 
 namespace Vitals
@@ -314,7 +315,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             m_isSleeping = false;
             m_isDead = false;
             if (isInGame)
-                Restore(1.0f);
+                RestoreState(Session::playerState);
         }
 
         if (!isInGame)
@@ -332,12 +333,19 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
         HandleInput();
         UpdateEnvironment(dt);
-        UpdateBreath(dt);
+        if (!GameClock::Instance().IsPaused())
+            UpdateBreath(dt);
         Simulate(gameDt);
         UpdateSleepState(dt);
 
         if (m_health <= 0.0f)
             Die();
+    }
+
+    /// Перемотанное в этом кадре время персонаж не проживает
+    void IgnoreTimeSkip()
+    {
+        m_hasGameTime = false;
     }
 
     /// Сколько игрового времени прошло с прошлого кадра; время, пошедшее назад (сброс часов), не считается
@@ -373,7 +381,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private void HandleInput()
     {
         Input@ input = Input::Instance();
-        if (input.IsKeyboardCaptured())
+        if (input.IsKeyboardCaptured() || Menu::IsOpen())
             return;
 
         if (input.GetKeyDown(KeyCode::E) && CanDrink())
@@ -634,6 +642,33 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         m_sickness = 0.0f;
         m_hunger = Math::Max(m_hunger, level);
         m_thirst = Math::Max(m_thirst, level);
+    }
+
+    /// ------------------------------------------ сохранение ------------------------------------------
+
+    void StoreState(PlayerState@ state) const
+    {
+        state.isDead = m_isDead;
+        state.sickness = m_sickness;
+        state.vitals.clear();
+        for (uint i = 0; i < Vitals::COUNT; ++i)
+            state.vitals.pushBack(Get(i));
+    }
+
+    /// Вещи умершего уже лежат у тела, поэтому загрузка продолжается сразу возрождением
+    private void RestoreState(const PlayerState&in state)
+    {
+        Restore(1.0f);
+        if (!state.isValid || state.vitals.size() != Vitals::COUNT)
+            return;
+
+        for (uint i = 0; i < Vitals::COUNT; ++i)
+            Set(i, state.vitals[i]);
+
+        if (state.isDead)
+            Restore(respawnLevel);
+        else
+            m_sickness = state.sickness;
     }
 
     /// ------------------------------------------ консоль ------------------------------------------

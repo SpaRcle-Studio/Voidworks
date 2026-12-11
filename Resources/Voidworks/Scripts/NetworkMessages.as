@@ -11,6 +11,54 @@ class ChatMessage : NetworkMessage
     String text;
 }
 
+/// Сообщение сервера игроку на экран
+class WorldNotice : NetworkMessage
+{
+    String text;
+}
+
+/// ------------------------------------------ вход игрока ------------------------------------------
+
+/// Состояние персонажа, которое считает сам игрок: сервер его только хранит
+class PlayerState
+{
+    /// false - персонаж ещё не появлялся
+    bool isValid = false;
+    bool isDead = false;
+    String body;
+    /// относительно центра тела body в его осях
+    FVector3 position;
+    FVector3 up;
+    FVector3 forward;
+    float pitch = 0.0f;
+    bool isFlying = false;
+    /// по номерам Vitals
+    Vector<float> vitals;
+    float sickness = 0.0f;
+}
+
+/// Первое сообщение игрока: id - постоянный номер из GameSettings. Играть можно после PlayerJoinReply
+class PlayerJoinRequest : NetworkMessage
+{
+    String id;
+    String name;
+}
+
+class PlayerJoinReply : NetworkMessage
+{
+    PlayerState state;
+}
+
+/// Сервер просит состояние персонажа сейчас, ответ - PlayerStateReport. Сам игрок присылает его и без запроса
+class PlayerStateRequest : NetworkMessage
+{
+}
+
+class PlayerStateReport : NetworkMessage
+{
+    PlayerState state;
+}
+
 /// Клиент просит сервер изменить скорость игрового времени у всех
 class TimeScaleCommand : NetworkMessage
 {

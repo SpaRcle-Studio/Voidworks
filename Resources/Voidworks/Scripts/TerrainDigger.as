@@ -28,6 +28,12 @@ namespace TerrainEdits
         if (digger !is null)
             digger.ApplySnapshot(snapshot);
     }
+
+    /// Все правки опорного тела применены
+    bool IsSynced()
+    {
+        return digger !is null && digger.IsSynced();
+    }
 }
 
 class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
@@ -57,6 +63,10 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     /// правки, применённые к террейнам с последнего сброса их тела, в порядке применения
     private Vector<TerrainEditCommand> m_appliedEdits;
 
+    /// выключенная вода, которую нужно включить через m_waterResetUpdates обновлений
+    private WaterSystem@ m_resetWater;
+    private uint m_waterResetUpdates = 0;
+
     private CelestialSystem@ m_system;
 
     void Awake()
@@ -67,6 +77,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
         @TerrainEdits::digger = this;
         ConsoleCommands::Register("dig", "dig <forward> <right> <down> [radius] [times] [fill]", "dig or fill terrain at an offset from the camera", this);
+        ConsoleCommands::Register("edits", "edits", "number of terrain edits applied to every body", this);
         ConsoleCommands::Register("water", "water [m3] [seconds] [<forward> <right> <up>] | water stop", "pour water at an offset from the camera or at the crosshair, 10 m3 over 1 s by default", this);
     }
 
@@ -80,6 +91,11 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     {
         if (command == "water")
             return PourCommand(arguments, output);
+
+        if (command == "edits") {
+            output = "terrain edits: " + m_appliedEdits.size();
+            return true;
+        }
 
         if (!(command == "dig"))
             return false;
@@ -135,8 +151,12 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     void Update(float dt)
     {
         @TerrainEdits::digger = this;
+        UpdateWaterReset();
 
         if (!Session::IsInGame()) {
+            if (!m_subscribedBody.empty())
+                ResetTerrains();
+
             m_subscribedBody = "";
             @m_subscribedBodyHandle = null;
             m_isSynced = false;
@@ -151,7 +171,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         Input@ input = Input::Instance();
-        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || TerrainObjectsNetwork::IsHarvesting() || Vitals::IsIncapacitated())
+        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || TerrainObjectsNetwork::IsHarvesting() || PlayerControl::IsBlocked())
             return;
 
         const bool isDigging = input.GetMouse(MouseCode::MouseLeft);
@@ -161,6 +181,51 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
         if (Edit(isFilling))
             m_cooldown = interval;
+    }
+
+    bool IsSynced() const
+    {
+        return m_isSynced;
+    }
+
+    /// Игра закончилась: следующий мир начинается с нетронутого грунта и воды
+    private void ResetTerrains()
+    {
+        Terrain@ reference = FindTerrain(m_subscribedBody);
+        if (reference !is null)
+            reference.ClearDeformations();
+
+        for (uint i = 0; i < m_appliedEdits.size(); ++i) {
+            if (m_appliedEdits[i].body == m_subscribedBody || (i > 0 && m_appliedEdits[i].body == m_appliedEdits[i - 1].body))
+                continue;
+
+            Terrain@ terrain = FindTerrain(m_appliedEdits[i].body);
+            if (terrain !is null)
+                terrain.ClearDeformations();
+        }
+        m_appliedEdits.clear();
+        m_waterTime = 0.0f;
+
+        @m_resetWater = PlanetWater::Find(m_system);
+        if (m_resetWater !is null) {
+            m_resetWater.SetEnabled(false);
+            m_waterResetUpdates = 2;
+        }
+    }
+
+    /// Выключенная вода забывает симуляцию и уровни водоёмов; выключение применяется не сразу
+    private void UpdateWaterReset()
+    {
+        if (m_resetWater is null)
+            return;
+
+        if (m_waterResetUpdates > 0) {
+            --m_waterResetUpdates;
+            return;
+        }
+
+        m_resetWater.SetEnabled(true);
+        @m_resetWater = null;
     }
 
     private bool PourCommand(const String&in arguments, String&out output)

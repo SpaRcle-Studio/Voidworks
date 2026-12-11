@@ -4,8 +4,10 @@
 ///
 /// Две сессии: сервер этого процесса и соединение игрока. Хост играет как обычный клиент своего сервера
 /// (подключен через ConnectLocal), поэтому код игрока одинаковый у хоста и у подключившихся.
+/// Подключившийся игрок сначала представляется (PlayerJoinRequest): до ответа сервера он не в игре, а остальные его
+/// сообщения сервер не принимает.
 
-class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
+class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
 {
     EntityRef<NetworkSession> server;
     EntityRef<NetworkSession> client;
@@ -21,16 +23,29 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
     private Vector<uint> m_terrainPlayers;
     private Vector<String> m_terrainBodies;
 
+    private WorldServer m_world;
+    private PlayersServer m_players;
     private ItemsServer m_items;
     private TerrainObjectsServer m_terrainObjects;
     private SleepServer m_sleep;
+
+    /// Session::isJoined, переживший перезагрузку скриптов
+    private bool m_isJoined = false;
+    private bool m_isJoinSent = false;
+    /// реальные секунды до следующей отправки состояния персонажа
+    private float m_stateTimer = 0.0f;
 
     /// нативный объект: локальная переменная создавалась бы в куче каждый кадр
     private SerializedValue m_received;
 
     void Awake()
     {
-        ConsoleCommands::Register("host", "host [port]", "start a server and join it", this);
+        ConsoleCommands::Register("host", "host [port]", "start a new world open to other players, it is not saved by itself", this);
+        ConsoleCommands::Register("world_new", "world_new <name>", "start a new single player world", this);
+        ConsoleCommands::Register("world_save", "world_save", "host: save the world", this);
+        ConsoleCommands::Register("world_load", "world_load <slot> [port]", "load a saved world, with a port - open to other players", this);
+        ConsoleCommands::Register("world_list", "world_list", "saved worlds", this);
+        ConsoleCommands::Register("world_delete", "world_delete <slot>", "delete a saved world", this);
         ConsoleCommands::Register("connect", "connect <address> [port]", "connect to a server", this);
         ConsoleCommands::Register("disconnect", "disconnect", "leave the game, stop the server", this);
         ConsoleCommands::Register("say", "say <text>", "send a message to other players", this);
@@ -42,7 +57,10 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
 
         /// хендлы на нативные объекты после перезагрузки скриптов null - берем заново здесь
         gameObject.GetComponent(@m_console);
+        @World::server = m_world;
+        Session::isJoined = m_isJoined;
         UpdateSessions();
+        GameSettings::Apply();
     }
 
     void OnDestroy()
@@ -50,11 +68,13 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
         ConsoleCommands::Unregister(this);
         @Session::server = null;
         @Session::client = null;
+        @World::server = null;
     }
 
     void Update(float dt)
     {
         UpdateSessions();
+        m_world.Update(Session::server, m_players, this, dt);
 
         if (Session::server !is null) {
             UpdateServer(Session::server);
@@ -66,8 +86,80 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
                 m_sleep.Clear();
         }
 
-        if (Session::client !is null)
+        if (Session::client !is null) {
             UpdateClient(Session::client);
+            UpdateJoin(Session::client, dt);
+        }
+    }
+
+    /// ------------------------------------------ мир для сохранения ------------------------------------------
+
+    void StoreWorld(WorldSaveData&inout data)
+    {
+        data.players = m_players.records;
+        data.terrainEdits = m_terrainEdits;
+        m_items.Store(data);
+        m_terrainObjects.Store(data);
+    }
+
+    void RestoreWorld(const WorldSaveData&in data)
+    {
+        m_players.Clear();
+        m_players.records = data.players;
+
+        m_terrainEdits = data.terrainEdits;
+        m_terrainPlayers.clear();
+        m_terrainBodies.clear();
+
+        m_items.Restore(data);
+        m_terrainObjects.Restore(data);
+    }
+
+    /// ------------------------------------------ вход игрока ------------------------------------------
+
+    private void UpdateJoin(NetworkSession@ session, float dt)
+    {
+        m_isJoined = m_isJoined && Session::isJoined;
+
+        if (!session.IsConnected()) {
+            m_isJoined = false;
+            m_isJoinSent = false;
+            Session::isJoined = false;
+            return;
+        }
+
+        if (!m_isJoined) {
+            if (m_isJoinSent)
+                return;
+
+            PlayerJoinRequest request;
+            request.id = GameSettings::Get().playerId;
+            request.name = GameSettings::Get().playerName;
+
+            SerializedValue data;
+            m_isJoinSent = data.Store(request) && session.Send(data);
+            return;
+        }
+
+        m_stateTimer -= dt;
+        if (m_stateTimer <= 0.0f)
+            SendPlayerState(session);
+    }
+
+    private void SendPlayerState(NetworkSession@ session)
+    {
+        m_stateTimer = 3.0f;
+
+        PlayerStateReport report;
+        if (LocalPlayer::local !is null && LocalPlayer::local.IsSpawned()) {
+            LocalPlayer::local.StoreState(report.state);
+            if (Vitals::local !is null)
+                Vitals::local.StoreState(report.state);
+        }
+
+        SerializedValue data;
+        if (data.Store(report))
+            session.Send(data);
     }
 
     private void UpdateSessions()
@@ -85,12 +177,18 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
             if (!data.Restore(@message))
                 continue;
 
+            if (m_players.Handle(session, session.GetMessageSender(), message))
+                continue;
+
+            if (m_players.FindRecord(session.GetMessageSender()) < 0)
+                continue;
+
             if (cast<ChatMessage>(message) !is null) {
                 session.SendToOthers(session.GetMessageSender(), data);
                 continue;
             }
 
-            if (m_items.Handle(session, session.GetMessageSender(), message))
+            if (m_items.Handle(session, m_players, session.GetMessageSender(), message))
                 continue;
 
             if (m_terrainObjects.Handle(session, session.GetMessageSender(), message, m_items))
@@ -123,6 +221,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
             m_terrainBodies.clear();
         }
 
+        if (!session.IsServer() && !m_players.IsEmpty())
+            m_players.Clear();
+
         if (!session.IsServer() && !m_items.IsEmpty())
             m_items.Clear();
 
@@ -144,6 +245,28 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
             if (!data.Restore(@message))
                 continue;
 
+            PlayerJoinReply@ joinReply = cast<PlayerJoinReply>(message);
+            if (joinReply !is null) {
+                Session::playerState = joinReply.state;
+                Session::isJoined = true;
+                m_isJoined = true;
+                m_stateTimer = 3.0f;
+                continue;
+            }
+
+            if (cast<PlayerStateRequest>(message) !is null) {
+                SendPlayerState(session);
+                continue;
+            }
+
+            WorldNotice@ notice = cast<WorldNotice>(message);
+            if (notice !is null) {
+                Print(notice.text);
+                if (Vitals::local !is null)
+                    Vitals::local.Notify(notice.text);
+                continue;
+            }
+
             if (PlayerItems::Handle(message))
                 continue;
 
@@ -162,6 +285,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
             TerrainEditsSnapshot@ terrainEdits = cast<TerrainEditsSnapshot>(message);
             if (terrainEdits !is null) {
                 TerrainEdits::ApplySnapshot(terrainEdits);
+                m_world.RestoreWater(terrainEdits.body);
                 Print("terrain edits received: " + terrainEdits.edits.size());
                 continue;
             }
@@ -253,6 +377,31 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
     {
         if (command == "host") {
             result = ExecuteHost(arguments);
+            return true;
+        }
+
+        if (command == "world_new") {
+            result = ExecuteNewWorld(arguments);
+            return true;
+        }
+
+        if (command == "world_save") {
+            result = ExecuteSaveWorld();
+            return true;
+        }
+
+        if (command == "world_load") {
+            result = ExecuteLoadWorld(arguments);
+            return true;
+        }
+
+        if (command == "world_list") {
+            result = GetWorldList();
+            return true;
+        }
+
+        if (command == "world_delete") {
+            result = WorldSaves::Delete(arguments) ? "deleted" : "can't delete '" + arguments + "'";
             return true;
         }
 
@@ -380,11 +529,70 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler
                 return "usage: host [port]";
         }
 
-        const String error = Session::Host(uint(port));
-        if (!error.empty())
-            return error;
+        if (Session::IsStarted())
+            return "already in a game, leave it first";
 
+        WorldStart start;
+        start.name = "Test world";
+        start.isPublic = true;
+        start.port = uint(port);
+        start.isTemporary = true;
+        m_world.StartNew(start);
         return "hosting on port " + port;
+    }
+
+    private String ExecuteNewWorld(const String&in arguments)
+    {
+        if (arguments.empty())
+            return "usage: world_new <name>";
+
+        WorldStart start;
+        start.name = arguments;
+        start.port = Session::DEFAULT_PORT;
+        m_world.StartNew(start);
+        return "starting '" + arguments + "'";
+    }
+
+    /// Результат записи - флаг Automation "world.saved" и сообщение на экране
+    private String ExecuteSaveWorld()
+    {
+        if (!Session::IsHost())
+            return "only the host can save the world";
+
+        m_world.Save();
+        return "saving '" + m_world.GetName() + "'";
+    }
+
+    private String ExecuteLoadWorld(const String&in arguments)
+    {
+        const String usage = "usage: world_load <slot> [port], see world_list";
+
+        Vector<String> words = arguments.SplitWords();
+        if (words.size() == 0 || words.size() > 2)
+            return usage;
+
+        const int port = words.size() == 2 ? Session::ParsePort(words[1]) : int(Session::DEFAULT_PORT);
+        if (port < 0)
+            return usage;
+
+        const String error = m_world.Load(words[0], words.size() == 2, uint(port));
+        return error.empty() ? "loading '" + words[0] + "'" : error;
+    }
+
+    private String GetWorldList()
+    {
+        const Vector<WorldSaveEntry> entries = WorldSaves::Enumerate();
+        if (entries.size() == 0)
+            return "no saved worlds";
+
+        String list;
+        for (uint i = 0; i < entries.size(); ++i) {
+            if (i > 0)
+                list += "\n";
+            list += entries[i].slot + "  -  " + entries[i].name + (entries[i].isAuto ? " (autosave), " : ", ") + entries[i].date + ", "
+                + WorldSaves::FormatPlayTime(entries[i].playTime);
+        }
+        return list;
     }
 
     private String ExecuteConnect(const String&in arguments)

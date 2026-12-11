@@ -1,6 +1,5 @@
 /// Объекты поверхности на сервере: наборы измененных областей. Геометрия серверу не нужна: первый набор области
 /// присылает изменивший ее игрок, дальше сервер меняет его сам. Сообщения разбирает NetworkConsole и передает сюда.
-/// Наборы не сохраняются, как и предметы мира.
 /// Добытый объект с regrowth (Harvest.as) сервер возвращает в набор по таймеру и убирает поставленную на его место замену.
 
 /// Добытый объект instance области (x, y, z) тела body, который вернется через timeLeft секунд вместо replacements
@@ -35,6 +34,19 @@ class TerrainObjectsServer
         m_regrowths.clear();
         m_subscribers.clear();
         m_subscribedBodies.clear();
+    }
+
+    void Store(WorldSaveData&inout data) const
+    {
+        data.objectAreas = m_areas;
+        data.objectRegrowths = m_regrowths;
+    }
+
+    void Restore(const WorldSaveData&in data)
+    {
+        Clear();
+        m_areas = data.objectAreas;
+        m_regrowths = data.objectRegrowths;
     }
 
     /// false - сообщение не об объектах поверхности

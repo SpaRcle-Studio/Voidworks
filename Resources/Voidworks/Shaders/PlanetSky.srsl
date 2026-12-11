@@ -1,0 +1,23 @@
+/// Небо движка, в котором Земля издали - с материками, морями и снегом своего рельефа. Параметры рельефа - densityParameters
+/// террейна Земли, их передаёт WaterSystem через ShaderGlobals. Другие опорные тела (радиус не тот) - цвета движка.
+
+[[uniform(SHARED)]] vec4 planetShape;
+[[uniform(SHARED)]] vec4 planetSeed;
+[[uniform(SHARED)]] vec4 planetLake;
+
+#include <Voidworks/Shaders/Climate.srsl>
+#include <Voidworks/Shaders/PlanetShape.srsl>
+#include <Voidworks/Shaders/PlanetWater.srsl>
+#include <Voidworks/Shaders/PlanetFar.srsl>
+
+vec4 skyReferenceSurface(vec3 up, float pixelMeters, float distance) {
+    if (abs(planetShape.x - WORLD_SHAPE.w) > 1.0) {
+        return vec4(0.0);
+    }
+
+    vec3 viewDir = normalize(up * WORLD_SHAPE.w + WORLD_SHAPE.xyz);
+    return vec4(planetFarSurface(up, pixelMeters, viewDir), 1.0);
+}
+
+#define SKY_CUSTOM_REFERENCE_SURFACE
+#include <Engine/Shaders/skybox-procedural.srsl>

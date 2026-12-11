@@ -16,7 +16,7 @@
 /// Сон (Z): бодрость восстанавливается за sleepDuration секунд, рядом с лежанкой быстрее, сытость и вода убывают
 /// в sleepMetabolism раз медленнее; пока спят все игроки, сервер ускоряет время (SleepServer).
 /// Игрок просыпается, когда выспался, по Z или замерзая.
-/// Смерть (здоровье 0): инвентарь выпадает на месте, через respawnDelay секунд - точка появления.
+/// Смерть (здоровье 0): инвентарь выпадает на месте, через respawnDelay секунд вылетает следующий персонаж (Prologue.as).
 /// Значения свои у каждого игрока и не реплицируются; при входе в игру берутся из сохранённых сервером (PlayerState),
 /// у нового игрока - полные.
 /// Показывают их VitalsHud.as и ScreenEffects.as. Консоль: vitals [health|hunger|thirst|rest|warmth|all <0-100>].
@@ -155,6 +155,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isSleeping = false;
     private bool m_isDead = false;
     private float m_deathTimer = 0.0f;
+    private String m_deathCause;
     private float m_sleepRepeatTimer = 0.0f;
 
     private float m_feltTemperature = 16.0f;
@@ -230,10 +231,21 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         return m_isDead;
     }
 
-    /// Секунд до возрождения
-    float GetRespawnTime() const
+    /// От чего умер последний раз: id из Prologue.json (causes)
+    String GetDeathCause() const
     {
-        return m_isDead ? Math::Max(m_deathTimer, 0.0f) : 0.0f;
+        return m_deathCause;
+    }
+
+    private String FindDeathCause() const
+    {
+        if (m_isHeadUnderwater && m_breath <= 0.0f) return "drowning";
+        if (m_warmth <= 0.0f) return "cold";
+        if (m_thirst <= 0.0f) return "thirst";
+        if (m_hunger <= 0.0f) return "hunger";
+        if (m_rest <= 0.0f) return "exhaustion";
+        if (m_sickness > 0.0f) return "sickness";
+        return "unknown";
     }
 
     float GetFeltTemperature() const
@@ -248,33 +260,33 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             return "";
 
         if (m_isHeadUnderwater && m_breath <= 0.0f)
-            return "Drowning - swim up!";
+            return Localization::Get("condition.drowning");
         if (m_isHeadUnderwater && m_breath < 0.35f)
-            return "Out of air";
+            return Localization::Get("condition.out_of_air");
 
         if (m_noticeTimer > 0.0f)
             return m_notice;
 
         if (m_sickness > 0.0f)
-            return "Sick from raw water";
+            return Localization::Get("condition.sick");
 
         const bool isLosingWarmth = m_feltTemperature < comfortTemperature;
         if (isLosingWarmth && m_warmth < 0.25f)
-            return "Freezing - find a fire";
+            return Localization::Get("condition.freezing");
         if (m_heat > 2.0f && m_warmth < 0.99f)
-            return "Warming up by the fire";
+            return Localization::Get("condition.warming");
         if (isLosingWarmth && m_warmth < 0.75f)
-            return "Cold";
+            return Localization::Get("condition.cold");
         if (m_thirst < 0.15f)
-            return "Dehydrated";
+            return Localization::Get("condition.dehydrated");
         if (m_hunger < 0.15f)
-            return "Starving";
+            return Localization::Get("condition.starving");
         if (m_rest < 0.25f)
-            return "Exhausted - [Z] to sleep";
+            return Localization::Get("condition.exhausted");
         if (m_isDrinkingRain && m_thirst < 0.99f)
-            return LocalWeather::isSnow ? "Catching snowflakes" : "Drinking the rain";
+            return Localization::Get(LocalWeather::isSnow ? "condition.snowflakes" : "condition.rain");
         if (m_feltTemperature > hotTemperature)
-            return "Too hot";
+            return Localization::Get("condition.hot");
         return "";
     }
 
@@ -300,7 +312,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         if (m_sickness <= 0.0f)
-            Notify("You feel sick - boil water before drinking");
+            Notify(Localization::Get("notice.got_sick"));
         m_sickness = sicknessDuration;
     }
 
@@ -320,6 +332,12 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
         if (!isInGame)
             return;
+
+        /// в капсуле персонаж ничего не тратит
+        if (Prologue::IsActive()) {
+            m_hasGameTime = false;
+            return;
+        }
 
         m_noticeTimer -= dt;
         const float gameDt = TakeGameTime();
@@ -396,12 +414,12 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         }
 
         if (m_rest >= sleepAllowedBelow) {
-            Notify("Not tired");
+            Notify(Localization::Get("notice.not_tired"));
             return;
         }
 
         if (m_warmth < wakeWarmth * 2.0f) {
-            Notify("Too cold to sleep");
+            Notify(Localization::Get("notice.too_cold_to_sleep"));
             return;
         }
 
@@ -421,19 +439,19 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private void Drink()
     {
         if (m_thirst >= 0.999f) {
-            Notify("Not thirsty");
+            Notify(Localization::Get("notice.not_thirsty"));
             return;
         }
 
         Add(Vitals::THIRST, drinkAmount);
-        Notify("Drinking");
+        Notify(Localization::Get("notice.drinking"));
         TryGetSick(drinkSicknessChance);
     }
 
     /// Подсказка под прицелом, пусто - нет
     String GetPrompt()
     {
-        return CanDrink() ? "[E] Drink" : "";
+        return CanDrink() ? Localization::Get("hud.drink") : "";
     }
 
     private void UpdateEnvironment(float dt)
@@ -560,13 +578,13 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
         if (m_warmth < wakeWarmth) {
             Wake();
-            Notify("Woke up from the cold");
+            Notify(Localization::Get("notice.woke_from_cold"));
             return;
         }
 
         if (m_rest >= 1.0f) {
             Wake();
-            Notify("Well rested");
+            Notify(Localization::Get("notice.rested"));
         }
     }
 
@@ -614,6 +632,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private void Die()
     {
         Wake();
+        m_deathCause = FindDeathCause();
         m_isDead = true;
         m_deathTimer = respawnDelay;
         m_noticeTimer = 0.0f;
@@ -649,6 +668,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     void StoreState(PlayerState@ state) const
     {
         state.isDead = m_isDead;
+        state.deathCause = m_deathCause;
         state.sickness = m_sickness;
         state.vitals.clear();
         for (uint i = 0; i < Vitals::COUNT; ++i)
@@ -661,6 +681,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         Restore(1.0f);
         if (!state.isValid || state.vitals.size() != Vitals::COUNT)
             return;
+
+        m_deathCause = state.deathCause;
 
         for (uint i = 0; i < Vitals::COUNT; ++i)
             Set(i, state.vitals[i]);

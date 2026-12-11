@@ -11,6 +11,8 @@
 /// с игроком, поэтому он висит в точке без гравитации, пока луч вниз не найдет землю, и только тогда ставится на нее.
 /// Игрок, уже игравший в этом мире, появляется там, где его запомнил сервер (PlayerState): он висит в этой точке,
 /// пока не применены правки грунта и под ним нет земли.
+/// Новый персонаж и следующий после смерти прилетают в капсуле (Prologue.as): пока она летит (m_isPassenger), положением,
+/// камерой и временем посадки управляет пролог, после посадки он зовёт Disembark.
 /// Стоящий на земле игрок - флаг Automation "player.spawned" (его ждут внешние тесты).
 /// Пока игрок спит или мертв (PlayerVitals), управления и обзора нет; после смерти PlayerVitals вызывает Respawn.
 /// Чит: Ctrl+1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
@@ -93,6 +95,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isInitialized = false;
     private bool m_isInGame = false;
     private bool m_isSpawning = false;
+    private bool m_isPassenger = false;
     private int m_spawnScanIndex = 0;
     private float m_spawnScanTime = 0.0f;
     /// высота земли над радиусом тела, найденная прошлым появлением: следующее ищет с нее
@@ -259,7 +262,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
     private void TeleportTo(const String&in bodyName, float altitude, float altitudeInRadii)
     {
-        if (m_system is null || !m_system.SwitchReferenceByName(bodyName))
+        if (m_system is null || m_isPassenger || !m_system.SwitchReferenceByName(bodyName))
             return;
 
         const FVector3 center = m_system.GetReferenceCenter();
@@ -297,14 +300,50 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
     /// ------------------------------------------ появление ------------------------------------------
 
-    /// Заново в точке появления, как при входе в игру (после смерти)
+    /// После смерти: следующий персонаж прилетает в капсуле, без пролога (тестовая сцена) - сразу в точке появления
     void Respawn()
     {
         if (!m_isInGame)
             return;
 
         Automation::Instance().ClearFlag("player.spawned");
-        BeginSpawn();
+        if (!Prologue::Begin(false))
+            BeginSpawn();
+    }
+
+    /// Капсула взяла персонажа: без коллизий и гравитации, трансформ двигает пролог
+    void Board()
+    {
+        m_isPassenger = true;
+        m_isSpawning = false;
+        m_isRestoring = false;
+        m_isFlying = true;
+        ApplyFlyMode();
+        Automation::Instance().ClearFlag("player.spawned");
+    }
+
+    /// Персонаж стоит в точке position, взгляд - вдоль forward с наклоном pitch (градусы, вниз - больше нуля)
+    void Disembark(const FVector3&in position, const FVector3&in up, const FVector3&in forward, float pitch)
+    {
+        PlaceAt(position, up);
+        m_forward = Norm(forward - m_up * forward.Dot(m_up), m_forward);
+        const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
+        gameObject.GetTransform().SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
+        m_pitch = pitch;
+
+        m_isPassenger = false;
+        m_isInitialized = true;
+        m_isFlying = startFlying;
+        ApplyFlyMode();
+        Automation::Instance().SetFlag("player.spawned");
+    }
+
+    /// Капсуле негде сесть: обычное появление
+    void CancelFlight()
+    {
+        m_isPassenger = false;
+        if (m_isInGame)
+            BeginSpawn();
     }
 
     /// Без небесных тел (тестовая сцена) игрок появляется там, где стоит в сцене
@@ -382,7 +421,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     /// Персонаж стоит в мире, а не ждёт земли в точке появления
     bool IsSpawned() const
     {
-        return m_isInGame && m_isInitialized && !m_isSpawning && !m_isRestoring;
+        return m_isInGame && m_isInitialized && !m_isSpawning && !m_isRestoring && !m_isPassenger;
     }
 
     /// Имя опорного тела, пусто - сцена без небесных тел
@@ -459,7 +498,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     }
 
     /// Первое попадание луча не в сетевой объект: на точке появления могут стоять другие игроки
-    private bool FindGround(const FVector3&in origin, const FVector3&in direction, float length, FVector3&out ground)
+    bool FindGround(const FVector3&in origin, const FVector3&in direction, float length, FVector3&out ground)
     {
         FVector3 start = origin;
         float remaining = length;
@@ -604,8 +643,12 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
         m_isSpawning = false;
         m_isRestoring = false;
-        if (isInGame && !BeginRestore())
-            BeginSpawn();
+        m_isPassenger = false;
+        if (isInGame && !BeginRestore()) {
+            const bool isDead = Session::playerState.isValid && Session::playerState.isDead;
+            if ((!Session::hasPrologue && !isDead) || !Prologue::Begin(!isDead))
+                BeginSpawn();
+        }
 
         return isInGame;
     }
@@ -629,7 +672,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         @LocalPlayer::local = this;
         ApplyFieldOfView();
 
-        if (gameObject is null || !UpdateInGame())
+        if (gameObject is null || !UpdateInGame() || m_isPassenger)
             return;
 
         if (m_isSpawning) {

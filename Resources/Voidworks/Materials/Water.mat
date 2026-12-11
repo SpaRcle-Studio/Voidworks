@@ -13,3 +13,20 @@ use numeric depth: false
 					-o:defaultShader
 						-v:shaderPath
 							-s:Voidworks/Shaders/PlanetWaterSurface.srsl
+						-a:uniforms
+							-k:i
+								-o:d
+									-v:id
+										-s:farFadeStart
+									-v:type
+										-s:Float
+									-v:value
+										-f:5000
+							-k:i
+								-o:d
+									-v:id
+										-s:farFadeEnd
+									-v:type
+										-s:Float
+									-v:value
+										-f:8000

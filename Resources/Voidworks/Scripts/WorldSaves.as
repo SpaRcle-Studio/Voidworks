@@ -18,6 +18,8 @@ class WorldSaveData
     double playTime = 0.0;
 
     Vector<PlayerRecord> players;
+    /// номер следующего персонажа
+    uint nextIteration = Iterations::FIRST;
 
     Vector<WorldItem> items;
     uint nextItemId = 1;
@@ -117,20 +119,20 @@ namespace WorldSaves
     {
         SaveSlot@ slot = SaveSystem::Instance().OpenSlot(GROUP, slotName);
         if (slot is null)
-            return "can't read the save: " + SaveSystem::Instance().GetError();
+            return Localization::Get("error.save_read", "error", SaveSystem::Instance().GetError());
 
         const bool hasFile = slot.HasFile(FILE);
         const String text = slot.GetFile(FILE);
         SaveSystem::Instance().CloseSlot(GROUP, slotName);
 
         if (!hasFile)
-            return "there is no save '" + slotName + "'";
+            return Localization::Get("error.save_missing", "slot", slotName);
 
         if (!DeserializeScriptValue(text, data))
-            return "the save is corrupted";
+            return Localization::Get("error.save_corrupted");
 
         if (data.version > VERSION)
-            return "the save was made by a newer version of the game";
+            return Localization::Get("error.save_newer");
 
         return "";
     }
@@ -145,7 +147,7 @@ namespace WorldSaves
 
         SaveSlot@ slot = SaveSystem::Instance().OpenSlot(GROUP, slotName);
         if (slot is null)
-            return "can't open the save: " + SaveSystem::Instance().GetError();
+            return Localization::Get("error.save_open", "error", SaveSystem::Instance().GetError());
 
         JsonValue metadata;
         metadata.MakeObject();
@@ -163,9 +165,9 @@ namespace WorldSaves
 
         String error;
         if (!slot.SetFile(FILE, SerializeScriptValue(data)))
-            error = "can't save: " + slot.GetError();
+            error = Localization::Get("error.save_write", "error", slot.GetError());
         else if (!SaveSystem::Instance().FlushSlot(GROUP, slotName))
-            error = "can't save: " + SaveSystem::Instance().GetError();
+            error = Localization::Get("error.save_write", "error", SaveSystem::Instance().GetError());
 
         /// открытый слот держал бы весь мир в памяти
         SaveSystem::Instance().CloseSlot(GROUP, slotName);
@@ -181,8 +183,6 @@ namespace WorldSaves
     String FormatPlayTime(double seconds)
     {
         const int minutes = int(seconds / 60.0);
-        if (minutes < 60)
-            return "" + minutes + " min";
-        return "" + (minutes / 60) + " h " + (minutes % 60) + " min";
+        return Localization::Get("world.play_time", "hours", "" + minutes / 60, "minutes", "" + minutes % 60);
     }
 }

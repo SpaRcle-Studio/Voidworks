@@ -23,6 +23,8 @@ class CraftingHud : ScriptBehaviour
     private Vector<CraftingHudRow@> m_rows;
     /// -1 - еще не выставлялось
     private int m_isShown = -1;
+    /// Localization::GetRevision, с которой собраны строки
+    private uint m_shownTexts = 0;
 
     void Awake()
     {
@@ -81,9 +83,10 @@ class CraftingHud : ScriptBehaviour
 
     private bool EnsureRows()
     {
-        if (m_panel !is null && m_rows.size() == Recipes::GetCount())
+        if (m_panel !is null && m_rows.size() == Recipes::GetCount() && m_shownTexts == Localization::GetRevision())
             return true;
 
+        m_shownTexts = Localization::GetRevision();
         @m_panel = gameObject.GetOrCreateChild("Panel");
         if (m_panel is null)
             return false;
@@ -106,7 +109,7 @@ class CraftingHud : ScriptBehaviour
                 return false;
             }
 
-            HudRows::SetText(object, "Name", Items::GetName(recipe.result) + (recipe.count > 1 ? " x" + recipe.count : ""));
+            HudRows::SetText(object, "Name", Localization::Get("hud.stack", "item", Items::GetNameLink(recipe.result), "count", "" + recipe.count));
             HudRows::SetText(object, "Cost", recipe.DescribeIngredients());
             m_rows.pushBack(row);
         }
@@ -158,5 +161,14 @@ namespace HudRows
         TextMesh@ mesh;
         if (child !is null && child.GetComponent(@mesh))
             mesh.text = text;
+    }
+
+    /// Сообщение локализации: текст сам меняется вместе с языком
+    void SetTextId(GameObject@ row, const String&in name, const String&in id)
+    {
+        GameObject@ child = row.GetOrCreateChild(name);
+        TextMesh@ mesh;
+        if (child !is null && child.GetComponent(@mesh))
+            mesh.SetTextId(id);
     }
 }

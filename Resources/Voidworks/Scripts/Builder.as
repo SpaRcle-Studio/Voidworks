@@ -32,6 +32,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
     /// место детали под прицелом
     private bool m_hasSite = false;
     private bool m_isValid = false;
+    /// id сообщения локализации, пусто - деталь можно ставить
     private String m_problem;
     private BuildPart m_part;
     private uint m_siteGrid = 0;
@@ -142,6 +143,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         m_promptKey.pushBack(int(m_selected));
         m_promptKey.pushBack(int(m_support + 0.5f));
         m_promptKey.pushBack(int(PlayerItems::local.GetRevision()));
+        m_promptKey.pushBack(int(Localization::GetRevision()));
         m_promptKey.pushBack(index < 0 ? -1 : int(m_targetGrid));
         m_promptKey.pushBack(index < 0 ? -1 : int(m_targetPart));
         if (index >= 0) {
@@ -184,10 +186,13 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
             return "";
 
         if (!m_hasSite)
-            return definition.name;
-        if (!m_isValid)
-            return definition.name + ": " + m_problem;
-        return "[RMB] " + definition.name + ", " + definition.DescribeMaterials() + "  -  support " + int(m_support + 0.5f);
+            return Localization::Get(definition.GetNameId());
+        if (!m_isValid) {
+            const String problem = Localization::Get(m_problem, "item", Items::GetNameLink(definition.GetNextItem(0)));
+            return Localization::Get("build.problem", "part", definition.GetNameLink(), "problem", problem);
+        }
+        return Localization::Get("build.place", "part", definition.GetNameLink(), "materials", definition.DescribeMaterials(),
+            "support", "" + int(m_support + 0.5f));
     }
 
     private String DescribeTarget() const
@@ -202,13 +207,14 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         const bool isFinished = part.installed >= definition.total;
 
         if (!IsActive())
-            return definition.IsDoor() && isFinished ? (part.isOpen ? "[E] Close" : "[E] Open") : "";
+            return definition.IsDoor() && isFinished ? Localization::Get(part.isOpen ? "build.close" : "build.open") : "";
         if (isFinished)
             return "";
 
         const String item = definition.GetNextItem(part.installed);
         const bool hasItem = PlayerItems::local !is null && PlayerItems::local.CountItem(item) > 0;
-        return (hasItem ? "[LMB] Add " : "Need ") + Items::GetName(item) + "  -  " + definition.name + " " + part.installed + "/" + definition.total;
+        return Localization::Get(hasItem ? "build.add" : "build.need", "item", Items::GetNameLink(item), "part", definition.GetNameLink(),
+            "installed", "" + part.installed, "total", "" + definition.total);
     }
 
     /// ------------------------------------------ кадр ------------------------------------------
@@ -453,13 +459,13 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
 
         m_problem = "";
         if (!isFree)
-            m_problem = "the place is taken";
+            m_problem = "build.taken";
         else if (m_support <= 0.0f)
-            m_problem = site is null ? "needs the ground" : "too far from a support";
+            m_problem = site is null ? "build.no_ground" : "build.no_support";
         else if (IsPlayerInside(definition))
-            m_problem = "you are in the way";
+            m_problem = "build.player_inside";
         else if (PlayerItems::local is null || PlayerItems::local.CountItem(definition.GetNextItem(0)) == 0)
-            m_problem = "need " + Items::GetName(definition.GetNextItem(0));
+            m_problem = "build.no_item";
         m_isValid = m_problem.empty();
     }
 
@@ -778,7 +784,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         SerializedValue data;
         if (!data.Store(command) || !Session::client.Send(data))
             return "not connected";
-        return "built " + definition.name + (command.part.isGrounded ? " on the ground" : "");
+        return "built " + definition.id + (command.part.isGrounded ? " on the ground" : "");
     }
 
     private Structure@ FindNearest() const

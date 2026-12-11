@@ -1,0 +1,79 @@
+{
+    "hud": {
+        "stack": "{item}{count, plural, =1{} other{ x#}}",
+        "pick_up": "<b>[E]</b> {@hud.stack}",
+        "drink": "<b>[E]</b> Пить",
+        "harvest": "<b>[ЛКМ]</b> {object}",
+        "harvest_hits": "<b>[ЛКМ]</b> {object} {hits}/{total}",
+        "fire": "{item}: {percent}%",
+        "fire_in_water": "{item}: в воде",
+        "fire_out": "{item} {item.gender, select, f{погасла} n{погасло} other{погас}}",
+        "fire_add": "<b>[R]</b> Подбросить {fuel.acc}  —  {state}",
+        "fire_boil": "<b>[R]</b> Вскипятить {item.content}  —  {state}",
+        "fire_weak": "Огня не хватит, чтобы вскипятить воду  —  {state}",
+        "use_fill": "<b>[R]</b> Наполнить {item.acc}",
+        "use_eat": "<b>[R]</b> Съесть {item.acc}",
+        "use_drink": "<b>[R]</b> Выпить {item.content}",
+        "use_place": "<b>[R]</b> Поставить {item.acc}",
+        "use_place_lit": "{@hud.use_place}  —  {percent}%",
+        "use_in_water": "Нельзя поставить {item.acc} в воде",
+        "capsule": "Итерация {iteration}",
+        "crafting": "ИЗГОТОВЛЕНИЕ"
+    },
+    "build": {
+        "title": "СТРОИТЕЛЬСТВО",
+        "hint": "<b>[R]</b> Поворот   <b>[T]</b> Наклон   <b>[B]</b> Детали   <b>[Ctrl]</b> Новая постройка",
+        "place": "<b>[ПКМ]</b> {part}, {materials}  —  опора {support}",
+        "problem": "{part}: {problem}",
+        "taken": "место занято",
+        "no_ground": "нужно ставить на землю",
+        "no_support": "слишком далеко от опоры",
+        "player_inside": "отойди, ты мешаешь",
+        "no_item": "нет {item.gen}",
+        "open": "<b>[E]</b> Открыть",
+        "close": "<b>[E]</b> Закрыть",
+        "add": "<b>[ЛКМ]</b> Добавить {item.acc}  —  {part} {installed}/{total}",
+        "need": "Нет {item.gen}  —  {part} {installed}/{total}"
+    },
+    "vitals": {
+        "health": "ЗДОРОВЬЕ",
+        "hunger": "ЕДА",
+        "thirst": "ВОДА",
+        "rest": "СИЛЫ",
+        "warmth": "ТЕПЛО"
+    },
+    "condition": {
+        "drowning": "Ты тонешь — всплывай!",
+        "out_of_air": "Кончается воздух",
+        "sick": "Болезнь от сырой воды",
+        "freezing": "Ты замерзаешь — найди огонь",
+        "warming": "Ты греешься у огня",
+        "cold": "Холодно",
+        "dehydrated": "Обезвоживание",
+        "starving": "Голод",
+        "exhausted": "Нет сил — <b>[Z]</b> спать",
+        "snowflakes": "Ты ловишь снежинки",
+        "rain": "Ты пьёшь дождь",
+        "hot": "Жарко"
+    },
+    "notice": {
+        "got_sick": "Тебе плохо — кипяти воду перед питьём",
+        "not_tired": "Спать не хочется",
+        "too_cold_to_sleep": "Слишком холодно, чтобы уснуть",
+        "not_thirsty": "Пить не хочется",
+        "drinking": "Ты пьёшь",
+        "woke_from_cold": "Тебя разбудил холод",
+        "rested": "Сон вернул силы",
+        "went_out": "{item} {item.gender, select, f{погасла} n{погасло} other{погас}} в воде",
+        "no_room": "В рюкзаке нет места",
+        "saved": "Мир сохранён",
+        "autosaved": "Автосохранение",
+        "save_failed": "Мир не сохранён"
+    },
+    "screen": {
+        "died": "СМЕРТЬ",
+        "died_hint": "Твои вещи остались на месте гибели",
+        "sleeping": "Сон",
+        "sleeping_hint": "<b>[Z]</b> проснуться"
+    }
+}

@@ -14,7 +14,8 @@ class HarvestDefinition
     String layer;
     /// пусто - все прототипы слоя
     String prototype;
-    String name;
+    /// название - Localization/<язык>/Content.json: harvest.<id>
+    String id;
     uint hits = 1;
     /// прототип того же слоя, который встает на место добытого объекта; пусто - объект исчезает
     String replacement;
@@ -49,7 +50,7 @@ namespace Harvest
 
             HarvestDefinition definition;
             definition.layer = String(entry.Get("layer").GetString());
-            definition.name = entry.Has("name") ? String(entry.Get("name").GetString()) : definition.layer;
+            definition.id = String(entry.Get("id").GetString());
             const int64 hits = entry.Has("hits") ? entry.Get("hits").GetInt() : 1;
             definition.hits = hits < 1 ? 1 : uint(hits);
             if (entry.Has("prototype"))

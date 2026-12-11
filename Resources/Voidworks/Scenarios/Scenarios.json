@@ -1,29 +1,33 @@
 {
     "scenarios": [
         {
-            "id": "clean", "name": "Clean start", "description": "Nothing in the pockets",
+            "id": "clean",
             "commands": []
         },
         {
-            "id": "supplies", "name": "All items", "description": "Every item, morning",
+            "id": "prologue",
+            "commands": [ "prologue full" ]
+        },
+        {
+            "id": "supplies",
             "commands": [
                 "give stone 16", "give flint 16", "give stick 32", "give log 4", "give fiber 32", "give berries 16",
                 "give flask", "give flask_water", "give flask_boiled", "give campfire 2", "give bedroll", "give torch 4", "time 9"
             ]
         },
         {
-            "id": "evening", "name": "First evening", "description": "Two hours before dark, materials for one campfire",
+            "id": "evening",
             "commands": [ "give stone 4", "give stick 4", "give fiber 4", "give berries 4", "time 17" ]
         },
         {
-            "id": "camp", "name": "Night camp", "description": "Night, a burning campfire, a bedroll and fuel",
+            "id": "camp",
             "commands": [
                 "give campfire", "give bedroll", "give log 4", "give stick 8", "give torch 2", "time 23", "vitals rest 30",
                 "wait 1", "use campfire"
             ]
         },
         {
-            "id": "hut", "name": "Hut", "description": "A finished hut in front of the player, a mallet and materials to build more",
+            "id": "hut",
             "commands": [
                 "give mallet", "give stone 16", "give stick 32", "give log 8", "give fiber 32", "give campfire",
                 "give bedroll", "time 9", "build_site 6", "build foundation 4 4 4", "wait 0.5",
@@ -48,27 +52,27 @@
             ]
         },
         {
-            "id": "exhausted", "name": "Exhausted", "description": "Hunger, thirst, rest and warmth at 15%, no supplies",
+            "id": "exhausted",
             "commands": [ "vitals hunger 15", "vitals thirst 15", "vitals rest 15", "vitals warmth 15" ]
         },
         {
-            "id": "storm", "name": "Storm", "description": "Skips to the nearest storm, torches and a campfire to test fire in the rain",
+            "id": "storm",
             "commands": [ "give campfire", "give torch 4", "give stick 8", "weather storm" ]
         },
         {
-            "id": "winter", "name": "Winter", "description": "Middle of winter, snow and frost, no supplies",
+            "id": "winter",
             "commands": [ "season winter", "time 8" ]
         },
         {
-            "id": "water", "name": "Digging and water", "description": "A pit in front of the player filled with 20 m3 of water",
+            "id": "water",
             "commands": [ "time 12", "dig 5 0 1.5 2.5 10", "wait 2", "water 20 4 5 0 1" ]
         },
         {
-            "id": "moon", "name": "Moon", "description": "Flight above the Moon, day side",
+            "id": "moon",
             "commands": [ "tp moon" ]
         },
         {
-            "id": "mars", "name": "Mars", "description": "Flight above Mars, day side",
+            "id": "mars",
             "commands": [ "tp mars" ]
         }
     ]

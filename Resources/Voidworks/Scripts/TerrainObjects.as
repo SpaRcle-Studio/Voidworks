@@ -139,10 +139,11 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             return "";
 
         const uint index = uint(m_targetDefinition);
+        const String object = "@harvest." + Harvest::definitions[index].id;
         if (m_hits == 0)
-            return "[LMB] " + Harvest::definitions[index].name;
+            return Localization::Get("hud.harvest", "object", object);
 
-        return "[LMB] " + Harvest::definitions[index].name + " " + m_hits + "/" + Harvest::definitions[index].hits;
+        return Localization::Get("hud.harvest_hits", "object", object, "hits", "" + m_hits, "total", "" + Harvest::definitions[index].hits);
     }
 
     private void UpdateInGame()

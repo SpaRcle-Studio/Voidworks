@@ -10,6 +10,8 @@ use numeric depth: false
 				-s:Voidworks
 			-v:mainScene
 				-s:Voidworks/Scenes/Planet.scene
+			-v:localizationFolder
+				-s:Voidworks/Localization
 			-a:packages
 				-k:i
 					-v:d
@@ -36,4 +38,4 @@ use numeric depth: false
 			-v:enableCppScripts
 				-b:false
 			-v:networkVersion
-				-i:10
+				-i:11

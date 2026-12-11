@@ -136,19 +136,19 @@ class WorldList : ScriptBehaviour
         if (m_page >= pages)
             m_page = pages - 1;
 
-        Menu::SetText(object, "Title", m_isScenarios ? "Debug scenarios" : "Load world");
+        Menu::SetText(object, "Title", Localization::Get(m_isScenarios ? "menu.scenarios" : "menu.load_world"));
         Menu::SetText(object, "Page", pages > 1 ? "" + (m_page + 1) + " / " + pages : "");
         Menu::SetEnabled(object, "PreviousButton", pages > 1);
         Menu::SetEnabled(object, "NextButton", pages > 1);
         Menu::SetEnabled(object, "DeleteButton", !m_isScenarios);
-        Menu::SetText(object, "Empty", count == 0 ? "No saved worlds" : "");
+        Menu::SetText(object, "Empty", count == 0 ? Localization::Get("world.empty") : "");
 
         for (uint i = 0; i < WorldListMenu::ROWS_COUNT; ++i)
             RefreshRow(object.GetOrCreateChild("Row" + i), m_page * WorldListMenu::ROWS_COUNT + i, count);
 
         GameObject@ start = object.GetOrCreateChild("StartButton");
         if (start !is null)
-            Menu::SetText(start, "Label", m_isScenarios ? "Start" : "Load");
+            Menu::SetText(start, "Label", Localization::Get(m_isScenarios ? "menu.start" : "menu.load"));
 
         Menu::SetInteractable(object, "StartButton", m_selected >= 0);
         Menu::SetInteractable(object, "DeleteButton", m_selected >= 0);
@@ -170,8 +170,10 @@ class WorldList : ScriptBehaviour
             Menu::SetText(row, "Info", DebugScenarios::GetDescription(index));
         }
         else {
-            Menu::SetText(row, "Name", m_worlds[index].name + (m_worlds[index].isAuto ? "  (autosave)" : ""));
-            Menu::SetText(row, "Info", m_worlds[index].date + ",  played " + WorldSaves::FormatPlayTime(m_worlds[index].playTime));
+            const String name = m_worlds[index].name;
+            Menu::SetText(row, "Name", m_worlds[index].isAuto ? Localization::Get("world.autosave", "name", name) : name);
+            Menu::SetText(row, "Info", Localization::Get("world.info", "date", m_worlds[index].date,
+                "time", WorldSaves::FormatPlayTime(m_worlds[index].playTime)));
         }
         Menu::SetEnabled(row, "Selected", int(index) == m_selected);
     }
@@ -233,7 +235,7 @@ class WorldList : ScriptBehaviour
         int port = Session::ParsePort(portField.GetText().Trim());
         if (port < 0) {
             if (isPublic) {
-                SetStatus("enter a port from 0 to 65535");
+                SetStatus(Localization::Get("error.port"));
                 return;
             }
             port = int(Session::DEFAULT_PORT);
@@ -241,7 +243,7 @@ class WorldList : ScriptBehaviour
 
         if (m_isScenarios) {
             DebugScenarios::Start(uint(m_selected), isPublic, uint(port));
-            Menu::main.SetStatus("starting...");
+            Menu::main.SetStatus(Localization::Get("status.starting"));
             Menu::main.Show(MenuScreen::Main);
             return;
         }
@@ -258,7 +260,7 @@ class WorldList : ScriptBehaviour
             return;
         }
 
-        Menu::main.SetStatus("loading...");
+        Menu::main.SetStatus(Localization::Get("status.loading"));
         Menu::main.Show(MenuScreen::Main);
     }
 }

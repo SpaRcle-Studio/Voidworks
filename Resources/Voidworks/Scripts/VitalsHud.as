@@ -294,15 +294,6 @@ class VitalsHud : ScriptBehaviour
         return "Warmth";
     }
 
-    private String GetCaption(uint vital)
-    {
-        if (vital == Vitals::HEALTH) return "HEALTH";
-        if (vital == Vitals::HUNGER) return "FOOD";
-        if (vital == Vitals::THIRST) return "WATER";
-        if (vital == Vitals::REST) return "REST";
-        return "WARMTH";
-    }
-
     /// Строка, созданная прежним экземпляром скрипта, находится по имени; иначе создается из префаба
     private GameObject@ GetRowObject(const String&in name, const FVector2&in position)
     {
@@ -378,7 +369,7 @@ class VitalsHud : ScriptBehaviour
         if (row.fill !is null)
             row.fill.SetMaterial(material);
         if (row.label !is null)
-            row.label.text = GetCaption(vital);
+            row.label.SetTextId("vitals." + Vitals::GetId(vital));
 
         return row;
     }

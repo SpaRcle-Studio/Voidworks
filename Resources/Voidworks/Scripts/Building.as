@@ -124,7 +124,6 @@ class BuildVisual
 class BuildPartDefinition
 {
     String id;
-    String name;
     IVector3 size;
     int step = 8;
     float sink = 0.0f;
@@ -188,8 +187,20 @@ class BuildPartDefinition
     {
         String result;
         for (uint i = 0; i < materials.size(); ++i)
-            result += (i > 0 ? ", " : "") + Items::GetName(materials[i].item) + " x" + materials[i].count;
+            result += (i > 0 ? ", " : "") + Items::DescribeCount(materials[i].item, materials[i].count);
         return result;
+    }
+
+    /// Название - Localization/<язык>/Content.json
+    String GetNameId() const
+    {
+        return "part." + id;
+    }
+
+    /// Деталь как значение подстановки
+    String GetNameLink() const
+    {
+        return "@part." + id;
     }
 }
 
@@ -234,7 +245,6 @@ namespace BuildParts
 
             BuildPartDefinition@ definition = BuildPartDefinition();
             definition.id = String(entry.Get("id").GetString());
-            definition.name = String(entry.Get("name").GetString());
 
             JsonValueView@ size = entry.Get("size");
             definition.size = BuildMath::MakePoint(int(size.At(0).GetInt()), int(size.At(1).GetInt()), int(size.At(2).GetInt()));

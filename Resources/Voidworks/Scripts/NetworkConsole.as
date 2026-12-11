@@ -30,8 +30,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
     private BuildServer m_building;
     private SleepServer m_sleep;
 
-    /// Session::isJoined, переживший перезагрузку скриптов
+    /// Session::isJoined и iteration, пережившие перезагрузку скриптов
     private bool m_isJoined = false;
+    private uint m_iteration = 0;
     private bool m_isJoinSent = false;
     /// реальные секунды до следующей отправки состояния персонажа
     private float m_stateTimer = 0.0f;
@@ -60,6 +61,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
         gameObject.GetComponent(@m_console);
         @World::server = m_world;
         Session::isJoined = m_isJoined;
+        Session::iteration = m_iteration;
         UpdateSessions();
         GameSettings::Apply();
     }
@@ -98,6 +100,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
     void StoreWorld(WorldSaveData&inout data)
     {
         data.players = m_players.records;
+        data.nextIteration = m_players.nextIteration;
         data.terrainEdits = m_terrainEdits;
         m_items.Store(data);
         m_terrainObjects.Store(data);
@@ -108,6 +111,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
     {
         m_players.Clear();
         m_players.records = data.players;
+        m_players.nextIteration = data.nextIteration;
 
         m_terrainEdits = data.terrainEdits;
         m_terrainPlayers.clear();
@@ -257,9 +261,20 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
             PlayerJoinReply@ joinReply = cast<PlayerJoinReply>(message);
             if (joinReply !is null) {
                 Session::playerState = joinReply.state;
+                m_iteration = joinReply.iteration;
+                Session::iteration = m_iteration;
+                Session::hasPrologue = joinReply.hasPrologue;
                 Session::isJoined = true;
                 m_isJoined = true;
                 m_stateTimer = 3.0f;
+                continue;
+            }
+
+            IterationReply@ iterationReply = cast<IterationReply>(message);
+            if (iterationReply !is null) {
+                Session::lostIteration = iterationReply.iteration == m_iteration ? m_iteration - 1 : m_iteration;
+                m_iteration = iterationReply.iteration;
+                Session::iteration = m_iteration;
                 continue;
             }
 
@@ -270,9 +285,10 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
 
             WorldNotice@ notice = cast<WorldNotice>(message);
             if (notice !is null) {
-                Print(notice.text);
+                const String text = Localization::Get(notice.textId);
+                Print(text);
                 if (Vitals::local !is null)
-                    Vitals::local.Notify(notice.text);
+                    Vitals::local.Notify(text);
                 continue;
             }
 

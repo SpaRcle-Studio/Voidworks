@@ -12,6 +12,11 @@ namespace Session
     /// Сервер узнал игрока и прислал состояние его персонажа (PlayerJoinReply)
     bool isJoined = false;
     PlayerState playerState;
+    /// номер персонажа и нужен ли ему пролог (PlayersServer)
+    uint iteration = 0;
+    /// номер прошлого, погибшего персонажа
+    uint lostIteration = 0;
+    bool hasPrologue = false;
 
     /// Игрок в игре. Без Host или Connect играть нельзя
     bool IsInGame()
@@ -46,18 +51,18 @@ namespace Session
     String Host(uint port, bool isPublic)
     {
         if (server is null || client is null)
-            return "network sessions are not set";
+            return Localization::Get("error.no_sessions");
 
         if (IsStarted())
-            return "already in a game, leave it first";
+            return Localization::Get("error.in_game");
 
         const bool isHosted = isPublic ? server.Host(uint16(port)) : server.HostLocal(uint16(port));
         if (!isHosted)
-            return isPublic ? "can't open port " + port + ", it may be busy" : "failed to host, see the log";
+            return Localization::Get(isPublic ? "error.open_port" : "error.host", "port", "" + port);
 
         if (!client.ConnectLocal(uint16(port))) {
             server.Stop();
-            return "failed to join the own server, see the log";
+            return Localization::Get("error.join_own");
         }
 
         return "";
@@ -67,13 +72,13 @@ namespace Session
     String Connect(const String&in address, uint port)
     {
         if (client is null)
-            return "network sessions are not set";
+            return Localization::Get("error.no_sessions");
 
         if (IsStarted())
-            return "already in a game, leave it first";
+            return Localization::Get("error.in_game");
 
         if (!client.Connect(address, uint16(port)))
-            return "failed to connect, see the log";
+            return Localization::Get("error.connect");
 
         return "";
     }

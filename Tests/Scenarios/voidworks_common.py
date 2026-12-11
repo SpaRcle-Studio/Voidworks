@@ -12,6 +12,8 @@ PROJECT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".
 PLANET = "Voidworks/Scenes/Planet.scene"
 SPAWN_AREA = "400 -18234 8414 764"
 SPAWN_TIMEOUT = 180.0
+# the capsule, two pieces of the parachute cloth and the cord
+LANDING_ITEMS = 4
 
 OBJECTS_PATTERN = re.compile(r"objects within \S+ m: (\d+), checksum (\S+); .*world items (\d+)")
 
@@ -31,6 +33,13 @@ def Port():
 
 def WaitSpawned(engine):
     engine.WaitFlag("player.spawned", timeout=SPAWN_TIMEOUT)
+
+
+def SkipPrologue(engine):
+    """A new player of a saved world arrives from the Moon, worlds of "host" and of the debug scenarios start on the ground"""
+    engine.WaitFlag("prologue.active", timeout=SPAWN_TIMEOUT)
+    engine.Console("prologue skip")
+    WaitSpawned(engine)
 
 
 def LaunchHost(session, port, name="host"):

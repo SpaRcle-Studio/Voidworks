@@ -1,6 +1,12 @@
 /// Игроки мира на сервере: инвентарь и состояние каждого, кто когда-либо заходил. Игрок узнаётся по постоянному номеру
 /// из GameSettings, номер соединения у него каждый раз новый.
 /// Состояние персонажа считает сам игрок и присылает его раз в несколько секунд и перед сохранением.
+/// Каждый персонаж - новая итерация: номера выдаются подряд на весь мир, первому игроку - Iterations::FIRST.
+
+namespace Iterations
+{
+    const uint FIRST = 413;
+}
 
 class PlayerRecord
 {
@@ -8,11 +14,16 @@ class PlayerRecord
     String name;
     Inventory inventory;
     PlayerState state;
+    /// 0 - номер ещё не выдан
+    uint iteration = 0;
+    /// номер выдан, а капсула ещё не приземлилась: повторная просьба номер не тратит
+    bool isInFlight = false;
 }
 
 class PlayersServer
 {
     Vector<PlayerRecord> records;
+    uint nextIteration = Iterations::FIRST;
 
     /// соединение m_connections[i] - игрок records[m_indices[i]]
     private Vector<uint> m_connections;
@@ -29,6 +40,7 @@ class PlayersServer
     void Clear()
     {
         records.clear();
+        nextIteration = Iterations::FIRST;
         m_connections.clear();
         m_indices.clear();
         m_awaited.clear();
@@ -62,7 +74,30 @@ class PlayersServer
             return true;
         }
 
+        if (cast<IterationRequest>(message) !is null) {
+            const int index = FindRecord(connection);
+            if (index < 0)
+                return true;
+
+            if (!records[uint(index)].isInFlight)
+                AssignIteration(uint(index));
+
+            IterationReply reply;
+            reply.iteration = records[uint(index)].iteration;
+
+            SerializedValue data;
+            if (data.Store(reply))
+                session.SendTo(connection, data);
+            return true;
+        }
+
         return false;
+    }
+
+    private void AssignIteration(uint index)
+    {
+        records[index].iteration = nextIteration++;
+        records[index].isInFlight = true;
     }
 
     /// ------------------------------------------ состояние перед сохранением ------------------------------------------
@@ -128,6 +163,13 @@ class PlayersServer
 
         PlayerJoinReply reply;
         reply.state = records[uint(index)].state;
+        reply.hasPrologue = !reply.state.isValid && World::server !is null && !World::server.IsTemporary();
+
+        if (records[uint(index)].iteration == 0) {
+            AssignIteration(uint(index));
+            records[uint(index)].isInFlight = reply.hasPrologue;
+        }
+        reply.iteration = records[uint(index)].iteration;
 
         SerializedValue data;
         if (data.Store(reply))

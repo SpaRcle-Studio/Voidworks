@@ -1,0 +1,88 @@
+{
+    "menu": {
+        "continue": "Continue",
+        "new_game": "New game",
+        "load_world": "Load world",
+        "join": "Join a game",
+        "settings": "Settings",
+        "scenarios": "Debug scenarios",
+        "quit": "Quit",
+        "paused": "Paused",
+        "resume": "Resume",
+        "save_world": "Save world",
+        "leave": "Leave to menu",
+        "world_name": "World name",
+        "default_world_name": "New world",
+        "public": "Open to other players",
+        "port": "Port",
+        "server": "Server address and port",
+        "start": "Start",
+        "load": "Load",
+        "delete": "Delete",
+        "connect": "Join",
+        "back": "Back",
+        "cancel": "Cancel"
+    },
+    "settings": {
+        "language": "Language",
+        "player_name": "Player name",
+        "volume": "Volume",
+        "sensitivity": "Mouse sensitivity",
+        "field_of_view": "Field of view",
+        "autosave": "Autosave every",
+        "fullscreen": "Fullscreen",
+        "minutes": "{count, plural, =0{off} other{# min}}"
+    },
+    "world": {
+        "autosave": "{name}  (autosave)",
+        "info": "{date},  played {time}",
+        "play_time": "{hours, plural, =0{{minutes} min} other{# h {minutes} min}}",
+        "empty": "No saved worlds",
+        "single": "{name}  -  single player",
+        "public": "{name}  -  port {port}, players: {players}",
+        "remote": "Playing on a server, ping {ping} ms"
+    },
+    "status": {
+        "loading": "loading...",
+        "starting": "starting...",
+        "connecting": "connecting to {address}:{port}...",
+        "saving": "Saving...",
+        "saved": "World saved",
+        "host_saves": "The host saves this world",
+        "disconnected": "disconnected: {reason}"
+    },
+    "question": {
+        "leave": "Save the world before leaving?",
+        "leave_save": "Save and leave",
+        "leave_discard": "Leave without saving",
+        "quit": "Save the world before quitting?",
+        "quit_save": "Save and quit",
+        "quit_discard": "Quit without saving",
+        "delete": "Delete '{name}'?",
+        "load": "Load '{name}'? Unsaved progress of the current world will be lost."
+    },
+    "disconnect": {
+        "Remote": "the server closed the game",
+        "Refused": "the server did not accept the connection",
+        "Timeout": "the server does not answer",
+        "VersionMismatch": "the server runs another version of the game",
+        "Error": "connection error"
+    },
+    "error": {
+        "port": "enter a port from 0 to 65535",
+        "address": "enter an address and a port from 0 to 65535",
+        "no_sessions": "network sessions are not set",
+        "in_game": "already in a game, leave it first",
+        "open_port": "can't open port {port}, it may be busy",
+        "host": "failed to host, see the log",
+        "join_own": "failed to join the own server, see the log",
+        "connect": "failed to connect, see the log",
+        "host_only": "only the host can save the world",
+        "save_read": "can't read the save: {error}",
+        "save_open": "can't open the save: {error}",
+        "save_write": "can't save: {error}",
+        "save_missing": "there is no save '{slot}'",
+        "save_corrupted": "the save is corrupted",
+        "save_newer": "the save was made by a newer version of the game"
+    }
+}

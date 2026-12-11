@@ -1,37 +1,37 @@
 {
     "objects": [
         {
-            "layer": "Broadleaf trees", "name": "Tree", "hits": 5, "replacement": "Stump", "regrowth": 900,
+            "layer": "Broadleaf trees", "id": "tree", "hits": 5, "replacement": "Stump", "regrowth": 900,
             "trunkRadius": 0.45, "trunkHeight": 4.0,
             "drops": [ { "item": "log", "count": 3 }, { "item": "stick", "count": 2 } ]
         },
         {
-            "layer": "Pines", "name": "Pine", "hits": 5, "replacement": "Stump", "regrowth": 900,
+            "layer": "Pines", "id": "pine", "hits": 5, "replacement": "Stump", "regrowth": 900,
             "trunkRadius": 0.45, "trunkHeight": 5.0,
             "drops": [ { "item": "log", "count": 2 }, { "item": "stick", "count": 3 } ]
         },
         {
-            "layer": "Dead trees", "name": "Dead tree", "hits": 3, "replacement": "Stump", "regrowth": 900,
+            "layer": "Dead trees", "id": "dead_tree", "hits": 3, "replacement": "Stump", "regrowth": 900,
             "trunkRadius": 0.5, "trunkHeight": 5.0,
             "drops": [ { "item": "log", "count": 1 }, { "item": "stick", "count": 4 } ]
         },
         {
-            "layer": "Bushes", "prototype": "Bush", "name": "Bush", "hits": 2, "regrowth": 300,
+            "layer": "Bushes", "prototype": "Bush", "id": "bush", "hits": 2, "regrowth": 300,
             "trunkRadius": 0.8, "trunkHeight": 1.2,
             "drops": [ { "item": "fiber", "count": 2 }, { "item": "stick", "count": 1 } ]
         },
         {
-            "layer": "Bushes", "prototype": "Bush flowers", "name": "Berry bush", "hits": 2, "regrowth": 300,
+            "layer": "Bushes", "prototype": "Bush flowers", "id": "berry_bush", "hits": 2, "regrowth": 300,
             "trunkRadius": 0.8, "trunkHeight": 1.2,
             "drops": [ { "item": "berries", "count": 3 }, { "item": "fiber", "count": 1 } ]
         },
         {
-            "layer": "Bushes", "prototype": "Fern", "name": "Fern", "hits": 1, "regrowth": 180,
+            "layer": "Bushes", "prototype": "Fern", "id": "fern", "hits": 1, "regrowth": 180,
             "trunkRadius": 1.2, "trunkHeight": 1.5,
             "drops": [ { "item": "fiber", "count": 2 } ]
         },
         {
-            "layer": "Rocks", "name": "Rock", "hits": 6, "regrowth": 1800,
+            "layer": "Rocks", "id": "rock", "hits": 6, "regrowth": 1800,
             "trunkRadius": 1.4, "trunkHeight": 1.8,
             "drops": [ { "item": "stone", "count": 3 }, { "item": "flint", "count": 1 } ]
         }

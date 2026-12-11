@@ -4,9 +4,8 @@
 
 class DebugScenario
 {
+    /// название и описание - Localization/<язык>/Content.json: scenario.<id> и scenario.<id>.description
     String id;
-    String name;
-    String description;
     Vector<String> commands;
 }
 
@@ -36,8 +35,6 @@ namespace DebugScenarios
 
             DebugScenario scenario;
             scenario.id = String(entry.Get("id").GetString());
-            scenario.name = String(entry.Get("name").GetString());
-            scenario.description = String(entry.Get("description").GetString());
 
             JsonValueView@ commands = entry.Get("commands");
             for (uint j = 0; j < commands.GetCount(); ++j)
@@ -56,12 +53,12 @@ namespace DebugScenarios
 
     String GetName(uint index)
     {
-        return index < GetCount() ? definitions[index].name : "";
+        return index < GetCount() ? Localization::Get("scenario." + definitions[index].id) : "";
     }
 
     String GetDescription(uint index)
     {
-        return index < GetCount() ? definitions[index].description : "";
+        return index < GetCount() ? Localization::Get("scenario." + definitions[index].id + ".description") : "";
     }
 
     void Start(uint index, bool isPublic, uint port)
@@ -99,7 +96,7 @@ class DebugScenarioRunner : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         WorldStart start;
-        start.name = scenario.name;
+        start.name = Localization::Get("scenario." + scenario.id);
         start.isPublic = isPublic;
         start.port = port;
         start.isTemporary = true;
@@ -165,7 +162,7 @@ class DebugScenarioRunner : ScriptBehaviour, IConsoleCommandHandler
         for (uint i = 0; i < DebugScenarios::GetCount(); ++i) {
             if (DebugScenarios::definitions[i].id == arguments) {
                 DebugScenarios::Start(i, false, Session::DEFAULT_PORT);
-                output = "starting '" + DebugScenarios::definitions[i].name + "'";
+                output = "starting '" + arguments + "'";
                 return true;
             }
             ids += (i > 0 ? ", " : "") + DebugScenarios::definitions[i].id;

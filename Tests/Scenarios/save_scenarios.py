@@ -6,8 +6,8 @@ import time
 
 from srengine_automation import scenario
 
-from voidworks_common import (PLANET, PROJECT, SPAWN_AREA, SPAWN_TIMEOUT, HarvestNearSpawn, LaunchClient, LaunchHost, Objects, Port,
-                              WaitLoaded, WaitSpawned)
+from voidworks_common import (LANDING_ITEMS, PLANET, PROJECT, SPAWN_AREA, SPAWN_TIMEOUT, HarvestNearSpawn, LaunchClient, LaunchHost,
+                              Objects, Port, SkipPrologue, WaitLoaded, WaitSpawned)
 
 VITALS_PATTERN = re.compile(r"(\w+) (\d+)")
 WORLD_PATTERN = re.compile(r"^(\w+)  -  (.*)$", re.MULTILINE)
@@ -81,12 +81,12 @@ def SaveAndLoadWorld(session):
 
     session.Step("start a world and change it")
     host.Console(f"world_new {name}")
-    WaitSpawned(host)
+    SkipPrologue(host)
     untouched = WaitLoaded(session, host)[1]
     host.Console("skip 6")
     ChangeWorld(session, host)
     expected = Describe(host)
-    session.Expect(expected["objects"] != untouched and expected["items"] > 0, f"the world did not change: {expected}")
+    session.Expect(expected["objects"] != untouched and expected["items"] > LANDING_ITEMS, f"the world did not change: {expected}")
 
     try:
         session.Step("save")
@@ -98,10 +98,10 @@ def SaveAndLoadWorld(session):
         session.Step("a new world is clean")
         host.Console(f"world_new {name} other")
         host.WaitFlag("player.spawned", value=False)
-        WaitSpawned(host)
+        SkipPrologue(host)
         WaitLoaded(session, host)
         clean = Describe(host)
-        session.Expect(clean == {"objects": untouched, "items": 0, "inventory": "empty", "edits": "terrain edits: 0"},
+        session.Expect(clean == {"objects": untouched, "items": LANDING_ITEMS, "inventory": "empty", "edits": "terrain edits: 0"},
                        f"the new world kept changes: {clean}")
         session.Expect(GameTime(host) < 300, "the new world kept the game time")
 
@@ -187,7 +187,7 @@ def MenuKeepsWorld(session):
         session.Screenshot("host", "menu_new_game")
         Press(host, "NewGameMenu/PublicToggle", "UIToggle")
         Press(host, "NewGameMenu/StartButton")
-        WaitSpawned(host)
+        SkipPrologue(host)
         host.Console("give stone 3")
 
         session.Step("pause stops the game time")

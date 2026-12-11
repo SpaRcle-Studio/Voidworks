@@ -4,7 +4,6 @@
 class ItemDefinition
 {
     String id;
-    String name;
     uint maxStack = 1;
     /// как предмет выглядит в мире; пусто - не виден, но подбирается
     String prefab;
@@ -29,6 +28,10 @@ class ItemDefinition
     float boilFuel = 0.0f;
     /// ставится в мир использованием (PlayerInventory::Use); heat и restBonus действуют только у поставленного
     bool isPlaceable = false;
+    /// поставленный предмет не подбирается
+    bool isFixed = false;
+    /// под поставленным предметом не растёт трава: половина стороны площадки, м; 0 - растёт
+    float footprint = 0.0f;
     /// на сколько метров взгляд может пройти мимо поставленного предмета, чтобы его выбрать; 0 - как у мелких
     float pickRadius = 0.0f;
     /// поставленный предмет греет: градусы в центре, к heatRadius метрам спадают до нуля
@@ -109,7 +112,6 @@ namespace Items
 
             ItemDefinition definition;
             definition.id = String(entry.Get("id").GetString());
-            definition.name = String(entry.Get("name").GetString());
             const int64 maxStack = entry.Has("maxStack") ? entry.Get("maxStack").GetInt() : 1;
             definition.maxStack = maxStack < 1 ? 1 : uint(maxStack);
             if (entry.Has("prefab"))
@@ -132,6 +134,8 @@ namespace Items
                 definition.boiledItem = String(entry.Get("boiledItem").GetString());
             definition.boilFuel = GetFloat(entry, "boilFuel", 0.0f);
             definition.isPlaceable = entry.Has("placeable") && entry.Get("placeable").GetBool();
+            definition.isFixed = entry.Has("fixed") && entry.Get("fixed").GetBool();
+            definition.footprint = GetFloat(entry, "footprint", 0.0f);
             definition.pickRadius = GetFloat(entry, "pickRadius", 0.0f);
             definition.heat = GetFloat(entry, "heat", 0.0f);
             definition.heatRadius = GetFloat(entry, "heatRadius", 0.0f);
@@ -178,12 +182,32 @@ namespace Items
         return index < 0 ? 0 : definitions[uint(index)].maxStack;
     }
 
-    String GetName(const String&in id)
+    /// Тексты предмета - Localization/<язык>/Content.json: item.<id> и его формы (item.<id>.acc и другие)
+    String GetNameId(const String&in id)
     {
-        const int index = Find(id);
-        if (index < 0)
-            return id;
-        return definitions[uint(index)].name;
+        return "item." + id;
+    }
+
+    /// Название для узкой ячейки: item.<id>.short, а без него обычное
+    String GetShortNameId(const String&in id)
+    {
+        const String form = GetNameId(id) + ".short";
+        return Localization::Has(form) ? form : GetNameId(id);
+    }
+
+    /// Предмет как значение подстановки: нужную форму выбирает перевод, "{item.acc}"
+    String GetNameLink(const String&in id)
+    {
+        return "@item." + id;
+    }
+
+    /// "4 камня", "Факел x2"
+    String DescribeCount(const String&in id, uint count)
+    {
+        const String form = GetNameId(id) + ".count";
+        if (Localization::Has(form))
+            return Localization::Get(form, "count", "" + count);
+        return Localization::Get("hud.stack", "item", GetNameLink(id), "count", "" + count);
     }
 
     String GetPrefab(const String&in id)
@@ -244,6 +268,33 @@ namespace Items
         transform.SetTranslation(FVector3::Zero());
         transform.SetQuaternion(Quaternion::Identity());
         return object;
+    }
+
+    /// Касательная к поверхности с нормалью up, от которой отсчитывается WorldItem::yaw
+    FVector3 GetSurfaceTangent(const FVector3&in up)
+    {
+        const FVector3 helper = Math::Abs(up.y) < 0.9f ? FVector3(0.0f, 1.0f, 0.0f) : FVector3(1.0f, 0.0f, 0.0f);
+        return (helper - up * helper.Dot(up)).Normalized();
+    }
+
+    /// Ось Y - по нормали, поворот вокруг нее на yaw градусов
+    Quaternion GetSurfaceRotation(const FVector3&in normal, float yaw)
+    {
+        FVector3 up = normal.Normalized();
+        if (up.Length() < 0.5f)
+            up = FVector3(0.0f, 1.0f, 0.0f);
+
+        const FVector3 tangent = GetSurfaceTangent(up);
+        const float angle = yaw * 0.0174532925f;
+        const FVector3 forward = tangent * Math::Cos(angle) + up.Cross(tangent) * Math::Sin(angle);
+        return Quaternion::FromBasis(up.Cross(forward), up, forward);
+    }
+
+    /// Обратное к GetSurfaceRotation: yaw предмета, ось Z которого смотрит вдоль forward. up - единичный
+    float GetSurfaceYaw(const FVector3&in up, const FVector3&in forward)
+    {
+        const FVector3 tangent = GetSurfaceTangent(up);
+        return Math::Atan2(forward.Dot(up.Cross(tangent)), forward.Dot(tangent)) * 57.2957795f;
     }
 
     /// Горит: поставлен, горючий и топливо не кончилось
@@ -478,4 +529,6 @@ class WorldItem
     bool isPlaced = false;
     /// игровое время (GameClock), когда погаснет; у негорючих 0
     double burnUntil = 0.0;
+    /// надпись на предмете, пусто - нет
+    String note;
 }

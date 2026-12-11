@@ -1,0 +1,7 @@
+{
+    "fallback": "en",
+    "languages": [
+        { "code": "en", "name": "English", "decimal": ".", "group": " " },
+        { "code": "ru", "name": "Русский", "decimal": ",", "group": " " }
+    ]
+}

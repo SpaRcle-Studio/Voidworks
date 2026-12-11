@@ -172,7 +172,7 @@ class BuildServer
         BuildPart part = grid.record.parts[uint(index)];
         if (!items.GiveItem(session, players, player, grid.shapes[uint(index)].definition.GetNextItem(part.installed - 1))) {
             WorldNotice notice;
-            notice.text = "No room in the backpack";
+            notice.textId = "notice.no_room";
 
             SerializedValue data;
             if (data.Store(notice))

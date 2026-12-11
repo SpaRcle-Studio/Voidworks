@@ -1,0 +1,60 @@
+{
+    "prologue": {
+        "title": "VOIDWORKS",
+        "short_title": "Iteration {iteration}",
+        "skip": "Hold <b>[Space]</b> to skip",
+        "skipping": "Landing...",
+        "time": {
+            "year": "T+1 year",
+            "century": "T+100 years",
+            "long": "T+10 500 years",
+            "now": "T+11 400 years"
+        },
+        "journal": {
+            "lost_earth": "Contact lost: Earth. All channels.",
+            "lost_base": "Contact lost: base personnel.",
+            "request": "Request. No answer.",
+            "conclusion": "Conclusion: there is no one left to answer.",
+            "protocol": "REVIVAL PROTOCOL: START",
+            "ready": "Iteration {iteration}: ready."
+        },
+        "record": {
+            "lost": "Iteration {previous}: signal lost.",
+            "cause": "Cause: {cause}.",
+            "conclusion": "Conclusion: {conclusion}."
+        },
+        "cause": {
+            "cold": "hypothermia",
+            "thirst": "dehydration",
+            "hunger": "exhaustion of reserves",
+            "exhaustion": "no sleep",
+            "drowning": "drowning",
+            "sickness": "infection from raw water",
+            "unknown": "unknown"
+        },
+        "lesson": {
+            "cold": "fire is needed before the night",
+            "thirst": "stay close to water",
+            "hunger": "food has to be gathered in advance",
+            "exhaustion": "the body has to rest",
+            "drowning": "air is needed",
+            "sickness": "water has to be boiled",
+            "unknown": "none"
+        },
+        "speech": {
+            "live": "Iteration {iteration}. Your task is to live.",
+            "build": "When you can live, build.",
+            "return": "When you can build the thing that sent you, come back.",
+            "descent": "Descent has begun. Iteration {iteration}, remember: before the first nig"
+        },
+        "telemetry": {
+            "distance": "DISTANCE TO SURFACE      {distance, number, 0} km   (reference: 384 400)",
+            "estimated_speed": "ESTIMATED ENTRY SPEED      11.0 km/s",
+            "actual_speed": "ACTUAL ENTRY SPEED      0.6 km/s",
+            "mismatch": "MISMATCH ACCEPTED",
+            "altitude": "ALTITUDE      {altitude, number, 1} km",
+            "no_lights": "ARTIFICIAL LIGHT SOURCES ON THE NIGHT SIDE      0",
+            "height": "ALTITUDE      {height, number, 0} m"
+        }
+    }
+}

@@ -19,6 +19,14 @@
         {
             "id": "mallet", "result": "mallet", "count": 1,
             "ingredients": [ { "item": "stick", "count": 1 }, { "item": "stone", "count": 1 }, { "item": "fiber", "count": 1 } ]
+        },
+        {
+            "id": "bedroll_cloth", "result": "bedroll", "count": 1,
+            "ingredients": [ { "item": "cloth", "count": 2 }, { "item": "cord", "count": 1 } ]
+        },
+        {
+            "id": "torch_cloth", "result": "torch", "count": 2,
+            "ingredients": [ { "item": "cloth", "count": 1 }, { "item": "stick", "count": 2 } ]
         }
     ]
 }

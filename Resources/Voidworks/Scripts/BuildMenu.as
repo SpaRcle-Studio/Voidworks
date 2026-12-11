@@ -17,6 +17,8 @@ class BuildMenu : ScriptBehaviour
     private int m_isShown = -1;
     private int m_isHintShown = -1;
     private int m_shownSelected = -1;
+    /// Localization::GetRevision, с которой собраны строки
+    private uint m_shownTexts = 0;
 
     void Awake()
     {
@@ -69,9 +71,10 @@ class BuildMenu : ScriptBehaviour
 
     private bool EnsureRows()
     {
-        if (m_panel !is null && m_buttons.size() == BuildParts::GetCount())
+        if (m_panel !is null && m_buttons.size() == BuildParts::GetCount() && m_shownTexts == Localization::GetRevision())
             return true;
 
+        m_shownTexts = Localization::GetRevision();
         @m_panel = gameObject.GetOrCreateChild("Panel");
         @m_hint = gameObject.GetOrCreateChild("Hint");
         if (m_panel is null || m_hint is null)
@@ -92,7 +95,7 @@ class BuildMenu : ScriptBehaviour
             }
             object.GetComponent(@background);
 
-            HudRows::SetText(object, "Name", definition.name);
+            HudRows::SetTextId(object, "Name", definition.GetNameId());
             HudRows::SetText(object, "Cost", definition.DescribeMaterials());
             m_buttons.pushBack(button);
             m_backgrounds.pushBack(background);

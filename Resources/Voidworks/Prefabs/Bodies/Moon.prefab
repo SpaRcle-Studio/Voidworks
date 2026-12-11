@@ -187,6 +187,19 @@ use numeric depth: false
 																	-f:29
 																-v:z
 																	-f:137
+													-k:i
+														-o:d
+															-v:name
+																-s:moonBase
+															-o:value
+																-v:x
+																	-f:0.0976364
+																-v:y
+																	-f:0.7100819
+																-v:z
+																	-f:-0.6973169
+																-v:w
+																	-f:360
 												-v:vertexHashTableSize
 													-i:262144
 										-o:chunkGenerator
@@ -306,11 +319,11 @@ use numeric depth: false
 																							-s:Vec3
 																						-o:value
 																							-v:x
-																								-f:0.42
+																								-f:0.25
 																							-v:y
-																								-f:0.42
+																								-f:0.49
 																							-v:z
-																								-f:0.44
+																								-f:0.96
 																				-k:i
 																					-o:d
 																						-v:id
@@ -319,11 +332,11 @@ use numeric depth: false
 																							-s:Vec3
 																						-o:value
 																							-v:x
-																								-f:0.75
+																								-f:0.44
 																							-v:y
-																								-f:0.75
+																								-f:0.87
 																							-v:z
-																								-f:0.78
+																								-f:1.71
 																				-k:i
 																					-o:d
 																						-v:id
@@ -332,11 +345,11 @@ use numeric depth: false
 																							-s:Vec3
 																						-o:value
 																							-v:x
-																								-f:0.62
+																								-f:0.46
 																							-v:y
-																								-f:0.62
+																								-f:0.61
 																							-v:z
-																								-f:0.66
+																								-f:0.98
 																			-a:samplers
 																				-k:i
 																					-o:d
@@ -460,6 +473,37 @@ use numeric depth: false
 											-v:type
 												-s:Transform3D
 											-o:ptr
+							-k:i
+								-o:d
+									-v:type
+										-s:GameObject
+									-o:ptr
+										-v:entityId
+											-i:7340032000000300046
+										-v:name
+											-s:Phoenix Base
+										-v:prefab
+											-s:Voidworks/Prefabs/Prologue/PhoenixBase.prefab
+										-o:transform
+											-v:type
+												-s:Transform3D
+											-o:ptr
+												-o:translation
+													-v:x
+														-f:533.4367
+													-v:y
+														-f:3879.5325
+													-v:z
+														-f:-3809.7907
+												-o:quaternion
+													-v:x
+														-f:-0.1875166
+													-v:y
+														-f:0.7338329
+													-v:z
+														-f:-0.3313557
+													-v:w
+														-f:0.5626102
 						-v:isEnabled
 							-b:false
 						-o:transform

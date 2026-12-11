@@ -1,39 +1,45 @@
 {
     "items": [
-        { "id": "stone", "name": "Stone", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Stone.prefab" },
-        { "id": "flint", "name": "Flint", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab" },
-        { "id": "stick", "name": "Stick", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab", "fuel": 240 },
-        { "id": "log", "name": "Log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab", "fuel": 900 },
-        { "id": "fiber", "name": "Plant fiber", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Fiber.prefab" },
-        { "id": "berries", "name": "Berries", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab", "food": 0.08, "water": 0.08 },
-        { "id": "flask", "name": "Empty flask", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab", "filledItem": "flask_water" },
+        { "id": "stone", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Stone.prefab" },
+        { "id": "flint", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab" },
+        { "id": "stick", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab", "fuel": 240 },
+        { "id": "log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab", "fuel": 900 },
+        { "id": "fiber", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Fiber.prefab" },
+        { "id": "berries", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab", "food": 0.08, "water": 0.08 },
+        { "id": "flask", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab", "filledItem": "flask_water" },
         {
-            "id": "flask_water", "name": "Flask of water", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
+            "id": "flask_water", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
             "water": 0.35, "emptyItem": "flask", "sicknessChance": 0.35, "boiledItem": "flask_boiled"
         },
         {
-            "id": "flask_boiled", "name": "Flask of boiled water", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
+            "id": "flask_boiled", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab",
             "water": 0.35, "emptyItem": "flask"
         },
         {
-            "id": "campfire", "name": "Campfire", "maxStack": 1, "placeable": true,
+            "id": "campfire", "maxStack": 1, "placeable": true,
             "prefab": "Voidworks/Prefabs/Items/Campfire.prefab", "effect": "Voidworks/Prefabs/Effects/CampfireFire.prefab",
             "litPrefab": "Voidworks/Prefabs/Items/CampfireEmbers.prefab",
             "heat": 22, "heatRadius": 5, "burnTime": 1200, "maxBurnTime": 2700, "pickRadius": 0.6, "boilFuel": 90
         },
         {
-            "id": "bedroll", "name": "Bedroll", "maxStack": 1, "placeable": true,
+            "id": "bedroll", "maxStack": 1, "placeable": true,
             "prefab": "Voidworks/Prefabs/Items/Bedroll.prefab", "restBonus": 2, "restRadius": 2.5
         },
         {
-            "id": "torch", "name": "Torch", "maxStack": 4, "placeable": true, "holdable": true,
+            "id": "torch", "maxStack": 4, "placeable": true, "holdable": true,
             "prefab": "Voidworks/Prefabs/Items/Torch.prefab", "droppedPrefab": "Voidworks/Prefabs/Items/TorchDropped.prefab",
             "effect": "Voidworks/Prefabs/Effects/TorchFire.prefab",
             "heat": 5, "heatRadius": 2, "heldHeat": 3, "burnTime": 900, "burnsAway": true, "heldBurnTime": 900
         },
         {
-            "id": "mallet", "name": "Mallet", "maxStack": 1, "holdable": true, "tool": "build",
+            "id": "mallet", "maxStack": 1, "holdable": true, "tool": "build",
             "prefab": "Voidworks/Prefabs/Items/Mallet.prefab"
+        },
+        { "id": "cloth", "maxStack": 8, "prefab": "Voidworks/Prefabs/Items/Cloth.prefab" },
+        { "id": "cord", "maxStack": 8, "prefab": "Voidworks/Prefabs/Items/Cord.prefab" },
+        {
+            "id": "capsule", "maxStack": 1, "fixed": true, "pickRadius": 1.2, "footprint": 1.45,
+            "prefab": "Voidworks/Prefabs/Prologue/CapsuleLanded.prefab"
         }
     ]
 }

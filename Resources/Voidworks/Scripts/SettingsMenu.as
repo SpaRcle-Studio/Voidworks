@@ -1,6 +1,6 @@
 /// Экран настроек (GameSettings.as): изменения действуют сразу, на диск попадают при закрытии экрана (MainMenu).
 
-class SettingsMenu : ScriptBehaviour
+class SettingsMenu : ScriptBehaviour, IConsoleCommandHandler
 {
     EntityRef<GameObject> panel;
     EntityRef<UIInputField> playerNameInput;
@@ -13,6 +13,16 @@ class SettingsMenu : ScriptBehaviour
     private bool m_isOpen = false;
     /// элементы ещё получают значения из настроек: их события настройки не меняют
     private bool m_isLoading = false;
+
+    void Awake()
+    {
+        ConsoleCommands::Register("language", "language [code]", "show or select the language of the texts", this);
+    }
+
+    void OnDestroy()
+    {
+        ConsoleCommands::Unregister(this);
+    }
 
     void Update(float dt)
     {
@@ -64,7 +74,63 @@ class SettingsMenu : ScriptBehaviour
         Menu::SetText(object, "VolumeValue", "" + int(settings.volume * 100.0f + 0.5f) + "%");
         Menu::SetText(object, "SensitivityValue", "" + int(settings.mouseSensitivity * 100.0f + 0.5f) + "%");
         Menu::SetText(object, "FieldOfViewValue", "" + int(settings.fieldOfView + 0.5f));
-        Menu::SetText(object, "AutosaveValue", settings.autosaveInterval < 0.5f ? "off" : "" + int(settings.autosaveInterval + 0.5f) + " min");
+        Menu::SetText(object, "AutosaveValue", Localization::Get("settings.minutes", "count", "" + int(settings.autosaveInterval + 0.5f)));
+
+        GameObject@ languageButton = object.GetOrCreateChild("LanguageButton");
+        if (languageButton !is null)
+            Menu::SetText(languageButton, "Label", GetLanguageName());
+    }
+
+    private int FindLanguage()
+    {
+        LocalizationManager@ localization = LocalizationManager::Instance();
+        const String code = localization.GetLanguage();
+        for (uint i = 0; i < localization.GetLanguagesCount(); ++i) {
+            if (localization.GetLanguageCode(i) == code)
+                return int(i);
+        }
+        return -1;
+    }
+
+    private String GetLanguageName()
+    {
+        const int index = FindLanguage();
+        return index < 0 ? "" : LocalizationManager::Instance().GetLanguageName(uint(index));
+    }
+
+    private void SelectLanguage(const String&in code)
+    {
+        GameSettings::Get().language = code;
+        GameSettings::Apply();
+        if (m_isOpen)
+            ShowValues();
+    }
+
+    /// Кнопка с названием языка: следующий по кругу
+    void OnLanguage()
+    {
+        LocalizationManager@ localization = LocalizationManager::Instance();
+        const uint count = localization.GetLanguagesCount();
+        if (count > 0)
+            SelectLanguage(localization.GetLanguageCode(uint(FindLanguage() + 1) % count));
+    }
+
+    bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)
+    {
+        if (!(command == "language"))
+            return false;
+
+        LocalizationManager@ localization = LocalizationManager::Instance();
+        if (arguments.empty()) {
+            output = "language " + localization.GetLanguage() + "; languages:";
+            for (uint i = 0; i < localization.GetLanguagesCount(); ++i)
+                output += " " + localization.GetLanguageCode(i);
+            return true;
+        }
+
+        SelectLanguage(arguments);
+        output = "language " + localization.GetLanguage();
+        return true;
     }
 
     /// Изменился любой элемент экрана

@@ -134,6 +134,22 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return m_worldItems.size();
     }
 
+    /// Площадки поставленных предметов, под которыми не растёт трава; player - относительно центра тела
+    void CollectFootprints(StructureFootprints@ footprints, const FVector3&in player) const
+    {
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (!m_worldItems[i].isPlaced)
+                continue;
+
+            ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
+            if (definition is null || definition.footprint <= 0.0f)
+                continue;
+
+            footprints.Add(m_worldItems[i].position, Items::GetSurfaceRotation(m_worldItems[i].up, m_worldItems[i].yaw),
+                definition.footprint, definition.footprint, (m_worldItems[i].position - player).Length());
+        }
+    }
+
     uint GetSlotsCount() const
     {
         return m_inventory.slots.size();
@@ -169,10 +185,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (definition !is null && item.isPlaced && definition.IsBurnable())
             return GetFirePrompt(item, definition);
 
-        String text = "[E] " + Items::GetName(item.item);
-        if (item.count > 1)
-            text += " x" + item.count;
-        return text;
+        if (definition !is null && item.isPlaced && definition.isFixed)
+            return item.note.IsInteger() ? Localization::Get("hud.capsule", "iteration", item.note) : item.note;
+
+        return Localization::Get("hud.pick_up", "item", Items::GetNameLink(item.item), "count", "" + item.count);
     }
 
     bool HasTarget() const
@@ -213,22 +229,23 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     /// Горящий не подбирается: вместо [E] - запас топлива и [R], если выбрано топливо
     private String GetFirePrompt(const WorldItem&in item, ItemDefinition@ definition) const
     {
+        const String name = Items::GetNameLink(definition.id);
         if (m_isTargetFlooded)
-            return definition.name + ": in water";
+            return Localization::Get("hud.fire_in_water", "item", name);
 
         const float level = Items::GetFuelLevel(item, GameClock::Instance().GetTime());
-        String text = definition.name + (level > 0.0f ? ": " + FormatPercent(level) : ": burned out");
+        const String text = Localization::Get(level > 0.0f ? "hud.fire" : "hud.fire_out", "item", name, "percent", FormatPercent(level));
 
         ItemDefinition@ fuel = GetSelectedFuel();
         if (fuel !is null && !definition.burnsAway)
-            return "[R] Add " + fuel.name + "  -  " + text;
+            return Localization::Get("hud.fire_add", "fuel", Items::GetNameLink(fuel.id), "state", text);
 
         ItemDefinition@ boiled = GetSelectedBoilable();
         if (boiled !is null && definition.boilFuel > 0.0f) {
             const double now = GameClock::Instance().GetTime();
             if (Items::IsBurning(item, now) && item.burnUntil - now >= double(definition.boilFuel))
-                return "[R] Boil " + boiled.name + "  -  " + text;
-            return "Not enough fire to boil  -  " + text;
+                return Localization::Get("hud.fire_boil", "item", Items::GetNameLink(boiled.id), "state", text);
+            return Localization::Get("hud.fire_weak", "state", text);
         }
         return text;
     }
@@ -245,7 +262,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
     private String FormatPercent(float level) const
     {
-        return "" + int(level * 100.0f + 0.5f) + "%";
+        return "" + int(level * 100.0f + 0.5f);
     }
 
     /// null - выбранный в панели предмет не топливо
@@ -322,18 +339,17 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (definition is null)
             return "";
 
-        String fuel;
-        if (definition.heldBurnTime > 0.0f && GetHeldDefinition() is definition)
-            fuel = "  -  " + FormatPercent(GetHeldFuelLevel(definition));
-
+        const String name = Items::GetNameLink(definition.id);
         if (!definition.filledItem.empty())
-            return GetWaterDistance() >= 0.0f ? "[R] Fill " + definition.name : "";
+            return GetWaterDistance() >= 0.0f ? Localization::Get("hud.use_fill", "item", name) : "";
         if (definition.IsEdible())
-            return (definition.food > 0.0f ? "[R] Eat " : "[R] Drink ") + definition.name;
+            return Localization::Get(definition.food > 0.0f ? "hud.use_eat" : "hud.use_drink", "item", name);
         if (definition.isPlaceable) {
             if (definition.IsBurnable() && IsDropPointFlooded())
-                return "Can't place " + definition.name + " in water";
-            return "[R] Place " + definition.name + fuel;
+                return Localization::Get("hud.use_in_water", "item", name);
+            if (definition.heldBurnTime > 0.0f && GetHeldDefinition() is definition)
+                return Localization::Get("hud.use_place_lit", "item", name, "percent", FormatPercent(GetHeldFuelLevel(definition)));
+            return Localization::Get("hud.use_place", "item", name);
         }
         return "";
     }
@@ -578,8 +594,9 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         const bool isTargetFire = target !is null && m_worldItems[uint(m_target)].isPlaced && target.IsBurnable();
         m_isTargetFlooded = isTargetFire && IsFireFlooded(m_worldItems[uint(m_target)]);
         const bool canFeedTarget = isTargetFire && !m_isTargetFlooded;
+        const bool isTargetFixed = target !is null && m_worldItems[uint(m_target)].isPlaced && target.isFixed;
 
-        if (input.GetKeyDown(KeyCode::E) && m_target >= 0 && !isTargetFire)
+        if (input.GetKeyDown(KeyCode::E) && m_target >= 0 && !isTargetFire && !isTargetFixed)
             RequestPickup(m_worldItems[uint(m_target)].id);
 
         if (input.GetKeyDown(KeyCode::Q))
@@ -613,7 +630,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
             m_heldBurned = 0.0f;
             if (Vitals::local !is null)
-                Vitals::local.Notify(Items::GetName(request.item) + " went out in the water");
+                Vitals::local.Notify(Localization::Get("notice.went_out", "item", Items::GetNameLink(request.item)));
         }
 
         m_isHandUnderwater = isUnderwater;
@@ -1015,7 +1032,15 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             CreateContainer();
 
         if (m_container !is null)
-            m_container.GetTransform().SetGlobalTranslation(GetBodyOrigin());
+            PlaceContainer();
+    }
+
+    /// CelestialSystem при смене опорного тела поворачивает свободные объекты, а оси контейнера - всегда оси тела
+    private void PlaceContainer()
+    {
+        Transform@ transform = m_container.GetTransform();
+        transform.SetGlobalTranslation(GetBodyOrigin());
+        transform.SetQuaternion(Quaternion::Identity());
     }
 
     private void CreateContainer()
@@ -1033,7 +1058,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (m_container is null)
             return;
 
-        m_container.GetTransform().SetGlobalTranslation(GetBodyOrigin());
+        PlaceContainer();
 
         const double now = GameClock::Instance().GetTime();
         for (uint i = 0; i < m_worldItems.size(); ++i)
@@ -1074,7 +1099,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         Transform@ transform = object.GetTransform();
         transform.SetTranslation(item.position);
-        transform.SetQuaternion(GetSurfaceRotation(item.up, item.yaw));
+        transform.SetQuaternion(Items::GetSurfaceRotation(item.up, item.yaw));
     }
 
     private void DestroyVisual(uint index)
@@ -1085,21 +1110,6 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         GameObject@ object = m_container.GetOrCreateChild(GetVisualName(m_worldItems[index].id));
         if (object !is null)
             object.Destroy();
-    }
-
-    /// Ось Y - по нормали, поворот вокруг нее на yaw градусов
-    private Quaternion GetSurfaceRotation(const FVector3&in normal, float yaw) const
-    {
-        FVector3 up = normal.Normalized();
-        if (up.Length() < 0.5f)
-            up = FVector3(0.0f, 1.0f, 0.0f);
-
-        const FVector3 helper = Math::Abs(up.y) < 0.9f ? FVector3(0.0f, 1.0f, 0.0f) : FVector3(1.0f, 0.0f, 0.0f);
-        const FVector3 tangent = (helper - up * helper.Dot(up)).Normalized();
-
-        const float angle = yaw * 0.0174532925f;
-        const FVector3 forward = tangent * Math::Cos(angle) + up.Cross(tangent) * Math::Sin(angle);
-        return Quaternion::FromBasis(up.Cross(forward), up, forward);
     }
 
     /// ------------------------------------------ консоль ------------------------------------------
@@ -1172,7 +1182,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return true;
         }
 
-        output = "given " + count + " " + Items::GetName(item);
+        output = "given " + count + " " + item;
         return true;
     }
 
@@ -1193,6 +1203,6 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return "not enough items: " + recipe.DescribeIngredients();
 
         RequestCraft(recipe.id);
-        return "crafting " + Items::GetName(recipe.result);
+        return "crafting " + recipe.result;
     }
 }

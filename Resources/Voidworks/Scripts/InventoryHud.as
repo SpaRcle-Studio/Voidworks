@@ -162,7 +162,7 @@ class InventoryHud : ScriptBehaviour
         if (!(m_shownNames[slot] == item)) {
             m_shownNames[slot] = item;
             if (m_names[slot] !is null)
-                m_names[slot].text = item.empty() ? "" : Items::GetName(item);
+                m_names[slot].SetTextId(item.empty() ? "" : Items::GetShortNameId(item));
         }
 
         if (m_shownCounts[slot] != count) {

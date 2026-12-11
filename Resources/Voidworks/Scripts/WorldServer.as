@@ -103,6 +103,11 @@ class WorldServer
         return m_world.isPublic;
     }
 
+    bool IsTemporary() const
+    {
+        return m_world.isTemporary;
+    }
+
     uint GetPort() const
     {
         return m_world.port;
@@ -172,7 +177,7 @@ class WorldServer
         }
 
         if (!Session::IsHost()) {
-            m_saveError = "only the host can save the world";
+            m_saveError = Localization::Get("error.host_only");
             m_saveStatus = WorldSaveStatus::Failed;
             return;
         }
@@ -255,7 +260,10 @@ class WorldServer
             Debug::Instance().Warn("WorldServer::Write() : " + m_saveError);
 
         WorldNotice notice;
-        notice.text = m_saveError.empty() ? (m_isAutosave ? "Autosaved" : "World saved") : m_saveError;
+        if (!m_saveError.empty())
+            notice.textId = "notice.save_failed";
+        else
+            notice.textId = m_isAutosave ? "notice.autosaved" : "notice.saved";
 
         SerializedValue message;
         if (message.Store(notice))

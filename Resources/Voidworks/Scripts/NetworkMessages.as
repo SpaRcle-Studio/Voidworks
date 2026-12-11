@@ -11,10 +11,10 @@ class ChatMessage : NetworkMessage
     String text;
 }
 
-/// Сообщение сервера игроку на экран
+/// Сообщение сервера игроку на экран: язык у каждого игрока свой, поэтому передаётся id сообщения локализации
 class WorldNotice : NetworkMessage
 {
-    String text;
+    String textId;
 }
 
 /// ------------------------------------------ вход игрока ------------------------------------------
@@ -35,6 +35,8 @@ class PlayerState
     /// по номерам Vitals
     Vector<float> vitals;
     float sickness = 0.0f;
+    /// от чего умер (Prologue.json: causes)
+    String deathCause;
 }
 
 /// Первое сообщение игрока: id - постоянный номер из GameSettings. Играть можно после PlayerJoinReply
@@ -47,6 +49,32 @@ class PlayerJoinRequest : NetworkMessage
 class PlayerJoinReply : NetworkMessage
 {
     PlayerState state;
+    /// номер персонажа: у каждого новой, общий счёт на весь мир
+    uint iteration = 0;
+    /// персонаж ещё не высаживался: пролог с начала. В отладочных мирах - сразу на земле
+    bool hasPrologue = false;
+}
+
+/// Прошлый персонаж умер, следующий вылетает: ответ - IterationReply с его номером
+class IterationRequest : NetworkMessage
+{
+}
+
+class IterationReply : NetworkMessage
+{
+    uint iteration = 0;
+}
+
+/// Капсула персонажа стоит на земле: сервер оставляет её в мире. Положение - как у WorldItem
+class CapsuleLanded : NetworkMessage
+{
+    String body;
+    FVector3 position;
+    FVector3 up;
+    float yaw = 0.0f;
+    /// парашют уцелел: куда лёг; пусто - сгорел
+    Vector<FVector3> clothPositions;
+    Vector<FVector3> clothUps;
 }
 
 /// Сервер просит состояние персонажа сейчас, ответ - PlayerStateReport. Сам игрок присылает его и без запроса

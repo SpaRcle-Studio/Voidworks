@@ -32,6 +32,16 @@ use numeric depth: false
 						-v:behaviourName
 							-s:HeldItem
 						-o:data
+			-k:i
+				-o:d
+					-v:type
+						-s:Behaviour
+					-o:ptr
+						-v:entityId
+							-i:7340032000000301003
+						-v:behaviourName
+							-s:CapsuleView
+						-o:data
 		-v:name
 			-s:Remote Player
 		-a:children

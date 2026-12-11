@@ -104,13 +104,13 @@ class ScreenEffects : ScriptBehaviour
             if (vitals.IsDead()) {
                 blackoutTarget = deathDarkness;
                 hurtTarget = hurtMax;
-                title = "YOU DIED";
-                subtitle = "Your belongings stay where you fell. Respawning in " + int(Math::Ceiling(vitals.GetRespawnTime()));
+                title = Localization::Get("screen.died");
+                subtitle = Localization::Get("screen.died_hint");
             }
             else if (vitals.IsSleeping()) {
                 blackoutTarget = sleepDarkness;
-                title = "Sleeping";
-                subtitle = "[Z] wake up";
+                title = Localization::Get("screen.sleeping");
+                subtitle = Localization::Get("screen.sleeping_hint");
             }
         }
         else {

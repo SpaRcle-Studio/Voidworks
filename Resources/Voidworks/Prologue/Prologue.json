@@ -1,0 +1,44 @@
+{
+    "journal": [
+        { "time": "T+00:00:01", "text": "prologue.journal.lost_earth", "pause": 1.0 },
+        { "time": "T+00:00:01", "text": "prologue.journal.lost_base", "pause": 1.4 },
+        { "time": "T+00:04:00", "text": "prologue.journal.request", "pause": 1.6 },
+        { "time": "prologue.time.year", "text": "prologue.journal.request", "pause": 1.9 },
+        { "time": "prologue.time.century", "text": "prologue.journal.request", "pause": 2.3 },
+        { "time": "prologue.time.long", "text": "prologue.journal.request", "pause": 3.0 },
+        { "text": "prologue.journal.conclusion", "pause": 2.0 },
+        { "text": "prologue.journal.protocol", "pause": 2.4 },
+        { "time": "prologue.time.now", "text": "prologue.journal.ready", "pause": 2.6 }
+    ],
+    "record": [
+        { "text": "prologue.record.lost", "pause": 0.9 },
+        { "text": "prologue.record.cause", "pause": 0.9 },
+        { "text": "prologue.record.conclusion", "pause": 1.6 },
+        { "text": "prologue.journal.ready", "pause": 1.2 }
+    ],
+    "speech": {
+        "cruise": [
+            { "at": 5.0, "duration": 5.0, "text": "prologue.speech.live" },
+            { "at": 11.5, "duration": 4.5, "text": "prologue.speech.build" },
+            { "at": 17.5, "duration": 6.5, "text": "prologue.speech.return" }
+        ],
+        "entry": [
+            { "at": 1.5, "duration": 4.0, "text": "prologue.speech.descent" }
+        ]
+    },
+    "telemetry": {
+        "cruise": [
+            { "at": 2.0, "text": "prologue.telemetry.distance" },
+            { "at": 6.0, "text": "prologue.telemetry.estimated_speed" },
+            { "at": 9.0, "text": "prologue.telemetry.actual_speed" },
+            { "at": 12.0, "text": "prologue.telemetry.mismatch" }
+        ],
+        "approach": [
+            { "at": 0.0, "text": "prologue.telemetry.altitude" },
+            { "at": 4.0, "text": "prologue.telemetry.no_lights" }
+        ],
+        "parachute": [
+            { "at": 1.5, "text": "prologue.telemetry.height" }
+        ]
+    }
+}

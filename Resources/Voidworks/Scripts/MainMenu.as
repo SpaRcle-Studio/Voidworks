@@ -135,7 +135,6 @@ class MainMenu : ScriptBehaviour
         SetFieldText(addressInput.get(), defaultAddress);
         SetFieldText(portInput.get(), "" + Session::DEFAULT_PORT);
         SetFieldText(worldPortInput.get(), "" + Session::DEFAULT_PORT);
-        SetFieldText(worldNameInput.get(), "New world");
 
         m_wasInGame = Session::IsInGame();
         m_wasStarted = Session::IsStarted();
@@ -248,11 +247,11 @@ class MainMenu : ScriptBehaviour
 
         String text;
         if (!isHost)
-            text = "The host saves this world";
+            text = Localization::Get("status.host_saves");
         else if (status == WorldSaveStatus::Saving)
-            text = "Saving...";
+            text = Localization::Get("status.saving");
         else if (status == WorldSaveStatus::Done)
-            text = "World saved";
+            text = Localization::Get("status.saved");
         else if (status == WorldSaveStatus::Failed)
             text = World::server.GetSaveError();
         Menu::SetText(panel, "Status", text);
@@ -261,12 +260,12 @@ class MainMenu : ScriptBehaviour
     private String GetWorldText(bool isHost)
     {
         if (!isHost)
-            return "Playing on a server, ping " + int(Session::client.GetRoundTripTime() * 1000.0f + 0.5f) + " ms";
+            return Localization::Get("world.remote", "ping", "" + int(Session::client.GetRoundTripTime() * 1000.0f + 0.5f));
 
         const String name = World::server.GetName();
         if (!World::server.IsPublic())
-            return name + "  -  single player";
-        return name + "  -  port " + World::server.GetPort() + ", players: " + Session::server.GetPeersCount();
+            return Localization::Get("world.single", "name", name);
+        return Localization::Get("world.public", "name", name, "port", "" + World::server.GetPort(), "players", "" + Session::server.GetPeersCount());
     }
 
     private void SetGamePaused(bool isPaused)
@@ -325,7 +324,7 @@ class MainMenu : ScriptBehaviour
             return World::server.GetStartError();
 
         const String reason = Session::GetLeaveReason();
-        return reason.empty() ? "" : "disconnected: " + reason;
+        return reason.empty() ? "" : Localization::Get("status.disconnected", "reason", "@disconnect." + reason);
     }
 
     /// ------------------------------------------ кнопки ------------------------------------------
@@ -340,7 +339,8 @@ class MainMenu : ScriptBehaviour
             return;
         }
 
-        if (m_screen == MenuScreen::Settings)
+        /// тесты работают с настройками игрока и не должны их менять
+        if (m_screen == MenuScreen::Settings && !Automation::Instance().IsEnabled())
             GameSettings::Save();
 
         if (m_screen == MenuScreen::Pause) {
@@ -358,12 +358,13 @@ class MainMenu : ScriptBehaviour
             return;
 
         const String error = World::server.Load(slot, false, Session::DEFAULT_PORT);
-        SetStatus(error.empty() ? "loading..." : error);
+        SetStatus(error.empty() ? Localization::Get("status.loading") : error);
     }
 
     void OnOpenNewGame()
     {
         SetStatus("");
+        SetFieldText(worldNameInput.get(), Localization::Get("menu.default_world_name"));
         Show(MenuScreen::NewGame);
     }
 
@@ -377,19 +378,19 @@ class MainMenu : ScriptBehaviour
 
         const int port = Session::ParsePort(portField.GetText().Trim());
         if (publicToggle.GetValue() && port < 0) {
-            SetStatus("enter a port from 0 to 65535");
+            SetStatus(Localization::Get("error.port"));
             return;
         }
 
         WorldStart start;
         start.name = nameField.GetText().Trim();
         if (start.name.empty())
-            start.name = "New world";
+            start.name = Localization::Get("menu.default_world_name");
         start.isPublic = publicToggle.GetValue();
         start.port = port < 0 ? Session::DEFAULT_PORT : uint(port);
 
         World::server.StartNew(start);
-        SetStatus("starting...");
+        SetStatus(Localization::Get("status.starting"));
         Show(MenuScreen::Main);
     }
 
@@ -431,13 +432,13 @@ class MainMenu : ScriptBehaviour
         const int port = Session::ParsePort(portField.GetText().Trim());
 
         if (address.empty() || port < 0) {
-            SetStatus("enter an address and a port from 0 to 65535");
+            SetStatus(Localization::Get("error.address"));
             return;
         }
 
         const String error = Session::Connect(address, uint(port));
         Show(MenuScreen::Main);
-        SetStatus(error.empty() ? "connecting to " + address + ":" + port + "..." : error);
+        SetStatus(error.empty() ? Localization::Get("status.connecting", "address", address, "port", "" + port) : error);
     }
 
     void OnSave()
@@ -449,7 +450,7 @@ class MainMenu : ScriptBehaviour
     void OnLeave()
     {
         if (Session::IsHost())
-            Ask(MenuAction::Leave, "Save the world before leaving?", "Save and leave", "Leave without saving");
+            Ask(MenuAction::Leave, Localization::Get("question.leave"), "question.leave_save", "question.leave_discard");
         else
             Session::Leave();
     }
@@ -457,7 +458,7 @@ class MainMenu : ScriptBehaviour
     void OnQuit()
     {
         if (Session::IsInGame() && Session::IsHost())
-            Ask(MenuAction::Quit, "Save the world before quitting?", "Save and quit", "Quit without saving");
+            Ask(MenuAction::Quit, Localization::Get("question.quit"), "question.quit_save", "question.quit_discard");
         else
             Quit();
     }
@@ -481,13 +482,13 @@ class MainMenu : ScriptBehaviour
         m_actionPort = port;
 
         if (action == MenuAction::DeleteWorld)
-            Ask(action, "Delete '" + name + "'?", "Delete", "");
+            Ask(action, Localization::Get("question.delete", "name", name), "menu.delete", "");
         else
-            Ask(action, "Load '" + name + "'? Unsaved progress of the current world will be lost.", "Load", "");
+            Ask(action, Localization::Get("question.load", "name", name), "menu.load", "");
     }
 
-    /// Второй кнопки нет, если secondText пуст
-    private void Ask(MenuAction action, const String&in question, const String&in firstText, const String&in secondText)
+    /// Подписи кнопок - id сообщений; второй кнопки нет, если secondId пуст
+    private void Ask(MenuAction action, const String&in question, const String&in firstId, const String&in secondId)
     {
         GameObject@ panel = confirmPanel.get();
         if (panel is null)
@@ -498,9 +499,9 @@ class MainMenu : ScriptBehaviour
         m_confirmOrigin = m_screen;
 
         Menu::SetText(panel, "Question", question);
-        SetButtonText(panel, "FirstButton", firstText);
-        SetButtonText(panel, "SecondButton", secondText);
-        Menu::SetEnabled(panel, "SecondButton", !secondText.empty());
+        SetButtonText(panel, "FirstButton", Localization::Get(firstId));
+        SetButtonText(panel, "SecondButton", Localization::Get(secondId));
+        Menu::SetEnabled(panel, "SecondButton", !secondId.empty());
         Show(MenuScreen::Confirm);
         SetConfirmInteractable(true);
     }
@@ -531,7 +532,7 @@ class MainMenu : ScriptBehaviour
         if (m_action == MenuAction::Leave || m_action == MenuAction::Quit) {
             m_isActionSaving = true;
             SetConfirmInteractable(false);
-            Menu::SetText(confirmPanel.get(), "Question", "Saving...");
+            Menu::SetText(confirmPanel.get(), "Question", Localization::Get("status.saving"));
             World::server.Save();
             return;
         }

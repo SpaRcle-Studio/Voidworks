@@ -41,14 +41,14 @@ class Recipe
         return true;
     }
 
-    /// "4 Stone, 3 Stick"
+    /// "4 камня, 3 палки"
     String DescribeIngredients() const
     {
         String text;
         for (uint i = 0; i < ingredients.size(); ++i) {
             if (i > 0)
                 text += ", ";
-            text += ingredients[i].count + " " + Items::GetName(ingredients[i].item);
+            text += Items::DescribeCount(ingredients[i].item, ingredients[i].count);
         }
         return text;
     }

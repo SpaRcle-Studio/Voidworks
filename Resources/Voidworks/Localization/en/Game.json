@@ -1,0 +1,79 @@
+{
+    "hud": {
+        "stack": "{item}{count, plural, =1{} other{ x#}}",
+        "pick_up": "<b>[E]</b> {@hud.stack}",
+        "drink": "<b>[E]</b> Drink",
+        "harvest": "<b>[LMB]</b> {object}",
+        "harvest_hits": "<b>[LMB]</b> {object} {hits}/{total}",
+        "fire": "{item}: {percent}%",
+        "fire_in_water": "{item}: in water",
+        "fire_out": "{item}: burned out",
+        "fire_add": "<b>[R]</b> Add {fuel}  -  {state}",
+        "fire_boil": "<b>[R]</b> Boil {item}  -  {state}",
+        "fire_weak": "Not enough fire to boil  -  {state}",
+        "use_fill": "<b>[R]</b> Fill {item}",
+        "use_eat": "<b>[R]</b> Eat {item}",
+        "use_drink": "<b>[R]</b> Drink {item}",
+        "use_place": "<b>[R]</b> Place {item}",
+        "use_place_lit": "{@hud.use_place}  -  {percent}%",
+        "use_in_water": "Can't place {item} in water",
+        "capsule": "Iteration {iteration}",
+        "crafting": "CRAFTING"
+    },
+    "build": {
+        "title": "BUILDING",
+        "hint": "<b>[R]</b> Rotate   <b>[T]</b> Tilt   <b>[B]</b> Parts   <b>[Ctrl]</b> New structure",
+        "place": "<b>[RMB]</b> {part}, {materials}  -  support {support}",
+        "problem": "{part}: {problem}",
+        "taken": "the place is taken",
+        "no_ground": "needs the ground",
+        "no_support": "too far from a support",
+        "player_inside": "you are in the way",
+        "no_item": "need {item}",
+        "open": "<b>[E]</b> Open",
+        "close": "<b>[E]</b> Close",
+        "add": "<b>[LMB]</b> Add {item}  -  {part} {installed}/{total}",
+        "need": "Need {item}  -  {part} {installed}/{total}"
+    },
+    "vitals": {
+        "health": "HEALTH",
+        "hunger": "FOOD",
+        "thirst": "WATER",
+        "rest": "REST",
+        "warmth": "WARMTH"
+    },
+    "condition": {
+        "drowning": "Drowning - swim up!",
+        "out_of_air": "Out of air",
+        "sick": "Sick from raw water",
+        "freezing": "Freezing - find a fire",
+        "warming": "Warming up by the fire",
+        "cold": "Cold",
+        "dehydrated": "Dehydrated",
+        "starving": "Starving",
+        "exhausted": "Exhausted - <b>[Z]</b> to sleep",
+        "snowflakes": "Catching snowflakes",
+        "rain": "Drinking the rain",
+        "hot": "Too hot"
+    },
+    "notice": {
+        "got_sick": "You feel sick - boil water before drinking",
+        "not_tired": "Not tired",
+        "too_cold_to_sleep": "Too cold to sleep",
+        "not_thirsty": "Not thirsty",
+        "drinking": "Drinking",
+        "woke_from_cold": "Woke up from the cold",
+        "rested": "Well rested",
+        "went_out": "{item} went out in the water",
+        "no_room": "No room in the backpack",
+        "saved": "World saved",
+        "autosaved": "Autosaved",
+        "save_failed": "The world is not saved"
+    },
+    "screen": {
+        "died": "YOU DIED",
+        "died_hint": "Your belongings stay where you fell",
+        "sleeping": "Sleeping",
+        "sleeping_hint": "<b>[Z]</b> wake up"
+    }
+}

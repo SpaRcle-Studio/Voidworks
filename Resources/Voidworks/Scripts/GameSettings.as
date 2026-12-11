@@ -5,6 +5,8 @@ class GameSettingsData
     /// по нему сервер находит игрока в сохранённом мире
     String playerId;
     String playerName = "Player";
+    /// код языка из Localization/Languages.json; пусто - язык системы
+    String language;
     float volume = 1.0f;
     float mouseSensitivity = 1.0f;
     float fieldOfView = 60.0f;
@@ -47,6 +49,10 @@ namespace GameSettings
             data.playerId = "player_" + Random::Instance().Int64();
             Save();
         }
+
+        /// тесты не зависят от языка игрока
+        if (Automation::Instance().IsEnabled())
+            data.language = "en";
     }
 
     void Save()
@@ -60,6 +66,8 @@ namespace GameSettings
     void Apply()
     {
         AudioMixer::Instance().SetMasterVolume(Get().volume);
+
+        LocalizationManager::Instance().SetLanguage(Get().language);
 
         if (Automation::Instance().IsEnabled())
             return;

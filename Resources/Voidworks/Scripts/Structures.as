@@ -31,6 +31,66 @@ namespace Structures
     }
 }
 
+/// Площадки без травы, от ближней к дальней: в шейдере их не больше MAX_FOOTPRINTS
+class StructureFootprints
+{
+    private Vector<FVector3> m_centers;
+    private Vector<FVector3> m_axesX;
+    private Vector<FVector3> m_axesZ;
+    private Vector<float> m_distances;
+
+    /// center - относительно центра тела, halfX и halfZ - половины сторон, distance - до игрока
+    void Add(const FVector3&in center, const Quaternion&in rotation, float halfX, float halfZ, float distance)
+    {
+        uint place = m_distances.size();
+        while (place > 0 && m_distances[place - 1] > distance)
+            --place;
+        if (place >= Structures::MAX_FOOTPRINTS)
+            return;
+
+        m_centers.pushBack(center);
+        m_axesX.pushBack(rotation * FVector3(1.0f / halfX, 0.0f, 0.0f));
+        m_axesZ.pushBack(rotation * FVector3(0.0f, 0.0f, 1.0f / halfZ));
+        m_distances.pushBack(distance);
+        for (uint i = m_distances.size() - 1; i > place; --i)
+            Swap(i, i - 1);
+
+        if (m_distances.size() > Structures::MAX_FOOTPRINTS) {
+            m_centers.resize(Structures::MAX_FOOTPRINTS);
+            m_axesX.resize(Structures::MAX_FOOTPRINTS);
+            m_axesZ.resize(Structures::MAX_FOOTPRINTS);
+            m_distances.resize(Structures::MAX_FOOTPRINTS);
+        }
+    }
+
+    void Apply() const
+    {
+        ShaderGlobals@ globals = ShaderGlobals::Instance();
+        for (uint i = 0; i < m_centers.size(); ++i) {
+            globals.SetArrayElement("footprintCenters", i, m_centers[i].x, m_centers[i].y, m_centers[i].z, 0.0f);
+            globals.SetArrayElement("footprintAxesX", i, m_axesX[i].x, m_axesX[i].y, m_axesX[i].z, 0.0f);
+            globals.SetArrayElement("footprintAxesZ", i, m_axesZ[i].x, m_axesZ[i].y, m_axesZ[i].z, 0.0f);
+        }
+        globals.SetVector("footprintCount", float(m_centers.size()), 0.0f, 0.0f, 0.0f);
+    }
+
+    private void Swap(uint a, uint b)
+    {
+        const FVector3 center = m_centers[a];
+        const FVector3 axisX = m_axesX[a];
+        const FVector3 axisZ = m_axesZ[a];
+        const float distance = m_distances[a];
+        m_centers[a] = m_centers[b];
+        m_axesX[a] = m_axesX[b];
+        m_axesZ[a] = m_axesZ[b];
+        m_distances[a] = m_distances[b];
+        m_centers[b] = center;
+        m_axesX[b] = axisX;
+        m_axesZ[b] = axisZ;
+        m_distances[b] = distance;
+    }
+}
+
 class StructureChunk
 {
     int x = 0;
@@ -123,6 +183,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
 
     private bool m_areFootprintsDirty = true;
     private FVector3 m_footprintsPlayer;
+    /// сколько предметов лежало в мире: площадка есть и у них (ItemDefinition::footprint)
+    private uint m_footprintsItems = 0;
 
     /// всё, кроме построек: луч, начатый внутри коробки детали, из неё не вышел бы
     private LayerMask m_groundLayers;
@@ -734,6 +796,12 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     /// Ближайшие к игроку площадки - в шейдер травы: их больше, чем помещается, только в большом посёлке
     private void UpdateFootprints()
     {
+        const uint itemsCount = PlayerItems::local !is null ? PlayerItems::local.GetWorldItemsCount() : 0;
+        if (itemsCount != m_footprintsItems) {
+            m_footprintsItems = itemsCount;
+            m_areFootprintsDirty = true;
+        }
+
         const FVector3 player = gameObject.GetTransform().GetGlobalTranslation() - GetBodyOrigin();
         if (!m_areFootprintsDirty && (player - m_footprintsPlayer).Length() < 10.0f)
             return;
@@ -741,10 +809,9 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         m_areFootprintsDirty = false;
         m_footprintsPlayer = player;
 
-        Vector<FVector3> centers;
-        Vector<FVector3> axesX;
-        Vector<FVector3> axesZ;
-        Vector<float> distances;
+        StructureFootprints footprints;
+        if (PlayerItems::local !is null)
+            PlayerItems::local.CollectFootprints(footprints, player);
 
         for (uint i = 0; i < m_structures.size(); ++i) {
             const BuildGridRecord@ record = m_structures[i].grid.record;
@@ -755,48 +822,11 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
 
                 const FVector3 center = record.position + record.rotation * ((chunk.footprintMin + chunk.footprintMax) * 0.5f);
                 const FVector3 half = (chunk.footprintMax - chunk.footprintMin) * 0.5f;
-                const float distance = (center - player).Length();
-
-                uint place = distances.size();
-                while (place > 0 && distances[place - 1] > distance)
-                    --place;
-                if (place >= Structures::MAX_FOOTPRINTS)
-                    continue;
-
-                centers.pushBack(center);
-                axesX.pushBack(record.rotation * FVector3(1.0f / half.x, 0.0f, 0.0f));
-                axesZ.pushBack(record.rotation * FVector3(0.0f, 0.0f, 1.0f / half.z));
-                distances.pushBack(distance);
-                for (uint k = distances.size() - 1; k > place; --k) {
-                    const FVector3 otherCenter = centers[k - 1];
-                    const FVector3 otherX = axesX[k - 1];
-                    const FVector3 otherZ = axesZ[k - 1];
-                    const float otherDistance = distances[k - 1];
-                    centers[k - 1] = centers[k];
-                    axesX[k - 1] = axesX[k];
-                    axesZ[k - 1] = axesZ[k];
-                    distances[k - 1] = distances[k];
-                    centers[k] = otherCenter;
-                    axesX[k] = otherX;
-                    axesZ[k] = otherZ;
-                    distances[k] = otherDistance;
-                }
-                if (distances.size() > Structures::MAX_FOOTPRINTS) {
-                    centers.resize(Structures::MAX_FOOTPRINTS);
-                    axesX.resize(Structures::MAX_FOOTPRINTS);
-                    axesZ.resize(Structures::MAX_FOOTPRINTS);
-                    distances.resize(Structures::MAX_FOOTPRINTS);
-                }
+                footprints.Add(center, record.rotation, half.x, half.z, (center - player).Length());
             }
         }
 
-        ShaderGlobals@ globals = ShaderGlobals::Instance();
-        for (uint i = 0; i < centers.size(); ++i) {
-            globals.SetArrayElement("footprintCenters", i, centers[i].x, centers[i].y, centers[i].z, 0.0f);
-            globals.SetArrayElement("footprintAxesX", i, axesX[i].x, axesX[i].y, axesX[i].z, 0.0f);
-            globals.SetArrayElement("footprintAxesZ", i, axesZ[i].x, axesZ[i].y, axesZ[i].z, 0.0f);
-        }
-        globals.SetVector("footprintCount", float(centers.size()), 0.0f, 0.0f, 0.0f);
+        footprints.Apply();
     }
 
     /// ------------------------------------------ консоль ------------------------------------------

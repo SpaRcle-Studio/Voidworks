@@ -30,6 +30,9 @@ struct Voxel {
 [[const], [uniform]] vec4 moonShape = vec4(5463.5, 1.0, 0.7, 0.0);
 /// xyz - смещение шума (сид), w - не используется
 [[const], [uniform]] vec4 moonSeed = vec4(71.0, 29.0, 137.0, 0.0);
+/// Ровная площадка под постройки на высоте moonShape.x: xyz - направление от центра, w - радиус (м), дальше до трёх
+/// радиусов рельеф возвращается к обычному; w = 0 - площадки нет
+[[const], [uniform]] vec4 moonBase = vec4(0.0, 1.0, 0.0, 0.0);
 
 /// ------------------------------------------ шум ------------------------------------------
 /// Хеш по перестановке mod 289 в float - точный для любых координат (int-перестановка переполнялась бы)
@@ -201,7 +204,11 @@ float surfaceHeight(vec3 q, float lodMeters) {
         cellSize *= 0.32;
     }
 
-    return (height + craters) * moonShape.y;
+    float total = (height + craters) * moonShape.y;
+    if (moonBase.w > 0.0) {
+        total *= smoothstep(moonBase.w, moonBase.w * 3.0, length(q - moonBase.xyz * radius));
+    }
+    return total;
 }
 
 /// ------------------------------------------ основная функция ------------------------------------------

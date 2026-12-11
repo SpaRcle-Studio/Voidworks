@@ -104,6 +104,12 @@ class ItemsServer
             return true;
         }
 
+        CapsuleLanded@ landed = cast<CapsuleLanded>(message);
+        if (landed !is null) {
+            LandCapsule(session, player, landed);
+            return true;
+        }
+
         CraftRequest@ craft = cast<CraftRequest>(message);
         if (craft !is null) {
             Craft(session, player, craft.recipe);
@@ -218,6 +224,32 @@ class ItemsServer
 
         SendInventory(session, player, index);
         return true;
+    }
+
+    /// Капсула остаётся в мире навсегда, ткань и стропы парашюта - обычные предметы
+    private void LandCapsule(NetworkSession@ session, uint player, CapsuleLanded@ landed)
+    {
+        const uint index = GetInventory(player);
+        if (!m_players.records[index].isInFlight)
+            return;
+
+        m_players.records[index].isInFlight = false;
+
+        WorldItem capsule;
+        capsule.id = m_nextWorldItemId++;
+        capsule.body = landed.body;
+        capsule.item = "capsule";
+        capsule.count = 1;
+        capsule.position = landed.position;
+        capsule.up = landed.up;
+        capsule.yaw = landed.yaw;
+        capsule.isPlaced = true;
+        capsule.note = "" + m_players.records[index].iteration;
+        m_worldItems.pushBack(capsule);
+        SendWorldItem(session, capsule);
+
+        for (uint i = 0; i < landed.clothPositions.size() && i < landed.clothUps.size(); ++i)
+            SpawnItem(session, landed.body, i % 2 == 0 ? "cloth" : "cord", 1, landed.clothPositions[i], landed.clothUps[i]);
     }
 
     void SpawnItem(NetworkSession@ session, const String&in body, const String&in item, uint count, const FVector3&in position, const FVector3&in up)
@@ -362,7 +394,7 @@ class ItemsServer
 
         const uint worldIndex = uint(found);
         ItemDefinition@ definition = Items::Get(m_worldItems[worldIndex].item);
-        if (m_worldItems[worldIndex].isPlaced && definition !is null && definition.IsBurnable())
+        if (m_worldItems[worldIndex].isPlaced && definition !is null && (definition.IsBurnable() || definition.isFixed))
             return;
 
         const uint index = GetInventory(player);

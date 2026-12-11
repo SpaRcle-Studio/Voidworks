@@ -194,6 +194,50 @@ class ItemsServer
             SendInventory(session, player, index);
     }
 
+    /// ------------------------------------------ для других систем сервера ------------------------------------------
+
+    /// Одна штука item из инвентаря игрока. false - её нет
+    bool TakeItem(NetworkSession@ session, PlayersServer@ players, uint player, const String&in item)
+    {
+        @m_players = players;
+        const uint index = GetInventory(player);
+        if (!m_players.records[index].inventory.Remove(item, 1))
+            return false;
+
+        SendInventory(session, player, index);
+        return true;
+    }
+
+    /// Одна штука item в инвентарь игрока. false - не поместилась
+    bool GiveItem(NetworkSession@ session, PlayersServer@ players, uint player, const String&in item)
+    {
+        @m_players = players;
+        const uint index = GetInventory(player);
+        if (m_players.records[index].inventory.Add(item, 1) > 0)
+            return false;
+
+        SendInventory(session, player, index);
+        return true;
+    }
+
+    void SpawnItem(NetworkSession@ session, const String&in body, const String&in item, uint count, const FVector3&in position, const FVector3&in up)
+    {
+        if (!Items::Exists(item) || count == 0)
+            return;
+
+        WorldItem worldItem;
+        worldItem.id = m_nextWorldItemId++;
+        worldItem.body = body;
+        worldItem.item = item;
+        worldItem.count = count;
+        worldItem.position = position;
+        worldItem.up = up;
+        worldItem.yaw = float((worldItem.id * 137) % 360);
+        m_worldItems.pushBack(worldItem);
+
+        SendWorldItem(session, worldItem);
+    }
+
     /// ------------------------------------------ инвентари ------------------------------------------
 
     /// Номер записи игрока в m_players

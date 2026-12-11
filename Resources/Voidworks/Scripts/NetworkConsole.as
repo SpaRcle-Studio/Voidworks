@@ -27,6 +27,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
     private PlayersServer m_players;
     private ItemsServer m_items;
     private TerrainObjectsServer m_terrainObjects;
+    private BuildServer m_building;
     private SleepServer m_sleep;
 
     /// Session::isJoined, переживший перезагрузку скриптов
@@ -100,6 +101,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
         data.terrainEdits = m_terrainEdits;
         m_items.Store(data);
         m_terrainObjects.Store(data);
+        m_building.Store(data);
     }
 
     void RestoreWorld(const WorldSaveData&in data)
@@ -113,6 +115,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
 
         m_items.Restore(data);
         m_terrainObjects.Restore(data);
+        m_building.Restore(data);
     }
 
     /// ------------------------------------------ вход игрока ------------------------------------------
@@ -194,6 +197,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
             if (m_terrainObjects.Handle(session, session.GetMessageSender(), message, m_items))
                 continue;
 
+            if (m_building.Handle(session, m_players, session.GetMessageSender(), message, m_items))
+                continue;
+
             if (m_sleep.Handle(session.GetMessageSender(), message))
                 continue;
 
@@ -229,6 +235,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
 
         if (!session.IsServer() && !m_terrainObjects.IsEmpty())
             m_terrainObjects.Clear();
+
+        if (!session.IsServer() && !m_building.IsEmpty())
+            m_building.Clear();
 
         const uint playersCount = session.IsServer() ? session.GetPeersCount() : 0;
         if (playersCount != m_lastPlayersCount) {
@@ -274,6 +283,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
                 continue;
 
             if (TerrainObjectsNetwork::Handle(message))
+                continue;
+
+            if (Structures::Handle(message))
                 continue;
 
             TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);

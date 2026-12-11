@@ -27,6 +27,9 @@ class WorldSaveData
     Vector<TerrainObjectsArea> objectAreas;
     Vector<TerrainObjectsRegrowth> objectRegrowths;
 
+    Vector<BuildGridRecord> grids;
+    uint nextGridId = 1;
+
     Vector<WaterSave> water;
 }
 

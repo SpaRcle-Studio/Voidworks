@@ -1968,6 +1968,50 @@ use numeric depth: false
 						-k:i
 							-o:d
 								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
+										-i:7340032000000200050
+									-v:behaviourName
+										-s:StructuresView
+									-o:data
+										-o:solarSystem
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+											-v:entityId
+												-i:6686999761925215857
+										-o:m_groundLayers
+											-v:type
+												-s:LayerMask
+											-v:scriptType
+												-s:LayerMask
+						-k:i
+							-o:d
+								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
+										-i:7340032000000200051
+									-v:behaviourName
+										-s:Builder
+									-o:data
+										-o:camera
+											-v:type
+												-s:EntityRef<GameObject>
+											-v:scriptType
+												-s:EntityRef<GameObject>
+											-v:entityId
+												-i:3195570113849221453
+										-o:m_anyLayers
+											-v:type
+												-s:LayerMask
+											-v:scriptType
+												-s:LayerMask
+						-k:i
+							-o:d
+								-v:type
 									-s:NetworkObject
 								-o:ptr
 									-v:entityId

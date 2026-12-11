@@ -143,6 +143,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         }
 
         const FVector3 local = terrain.ToTerrainSpace(point);
+        Structures::OnTerrainEdited(local, brush);
         output = (isAdditive ? "filled" : "dug") + " " + times + "x r " + brush + " at " + String::FromFloat(local.x, 1) + " "
             + String::FromFloat(local.y, 1) + " " + String::FromFloat(local.z, 1);
         return true;
@@ -171,7 +172,8 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         Input@ input = Input::Instance();
-        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || TerrainObjectsNetwork::IsHarvesting() || PlayerControl::IsBlocked())
+        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || TerrainObjectsNetwork::IsHarvesting() || PlayerControl::IsBlocked()
+            || Building::IsActive())
             return;
 
         const bool isDigging = input.GetMouse(MouseCode::MouseLeft);
@@ -382,6 +384,10 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         if (hit is null || !hit.hasValue())
             return false;
 
+        /// пол и стены заслоняют грунт
+        if (Structures::local !is null && Structures::local.FindByObject(hit.get().GetSceneObject()) !is null)
+            return false;
+
         TerrainEditCommand command;
         command.body = body.GetGameObject().GetName();
         command.position = terrain.ToTerrainSpace(hit.get().position);
@@ -390,6 +396,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         command.isAdditive = isAdditive;
 
         Apply(command);
+        Structures::OnTerrainEdited(command.position, command.radius);
 
         SerializedValue data;
         if (data.Store(command))

@@ -1,0 +1,133 @@
+{
+    "parts": [
+        {
+            "id": "foundation", "name": "Stone foundation", "size": [ 8, 8, 8 ], "sink": 0.6,
+            "strength": 100, "lossUp": 5, "lossSide": 35, "lossHang": 70,
+            "materials": [ { "item": "stone", "count": 6 } ],
+            "visuals": [
+                { "model": "foundation_bottom", "material": "Stone" },
+                { "model": "foundation_middle", "material": "Stone", "from": 0.5 },
+                { "model": "foundation_top", "material": "Stone", "from": 1 }
+            ],
+            "boxes": [ [ -0.5, -0.5, -0.5, 0.5, 0.5, 0.5 ] ]
+        },
+        {
+            "id": "beam", "name": "Log beam", "size": [ 0, 8, 0 ], "sink": 0.1, "tilts": [ 0, 2 ],
+            "strength": 80, "lossUp": 8, "lossSide": 14, "lossHang": 14,
+            "materials": [ { "item": "log", "count": 1 } ],
+            "visuals": [ { "model": "beam", "material": "Log" } ],
+            "boxes": [ [ -0.1, -0.5, -0.1, 0.1, 0.5, 0.1 ] ]
+        },
+        {
+            "id": "floor", "name": "Log floor", "size": [ 8, 0, 8 ],
+            "strength": 60, "lossUp": 8, "lossSide": 16, "lossHang": 25,
+            "materials": [ { "item": "stick", "count": 2 }, { "item": "log", "count": 2 } ],
+            "visuals": [
+                { "model": "floor_joists", "material": "Log" },
+                { "model": "floor_planks_a", "material": "Plank", "from": 0.75 },
+                { "model": "floor_planks_b", "material": "Plank", "from": 1 }
+            ],
+            "boxes": [ [ -0.5, -0.1, -0.5, 0.5, 0.04, 0.5 ] ]
+        },
+        {
+            "id": "wicker_wall", "name": "Wicker wall", "size": [ 8, 8, 0 ], "sink": 0.1,
+            "strength": 50, "lossUp": 10, "lossSide": 18, "lossHang": 25,
+            "materials": [ { "item": "stick", "count": 4 }, { "item": "fiber", "count": 4 } ],
+            "visuals": [
+                { "model": "wicker_frame", "material": "Log" },
+                { "model": "wicker_lower", "material": "Wicker", "from": 0.5 },
+                { "model": "wicker_upper", "material": "Wicker", "from": 1 }
+            ],
+            "boxes": [ [ -0.5, -0.5, -0.06, 0.5, 0.5, 0.06 ] ]
+        },
+        {
+            "id": "wicker_window", "name": "Wicker window", "size": [ 8, 8, 0 ], "sink": 0.1,
+            "strength": 50, "lossUp": 10, "lossSide": 18, "lossHang": 25,
+            "materials": [ { "item": "stick", "count": 5 }, { "item": "fiber", "count": 3 } ],
+            "visuals": [
+                { "model": "window_frame", "material": "Log" },
+                { "model": "window_wicker", "material": "Wicker", "from": 1 }
+            ],
+            "boxes": [
+                [ -0.5, -0.5, -0.06, 0.5, -0.14, 0.06 ], [ -0.5, 0.27, -0.06, 0.5, 0.5, 0.06 ],
+                [ -0.5, -0.14, -0.06, -0.21, 0.27, 0.06 ], [ 0.21, -0.14, -0.06, 0.5, 0.27, 0.06 ]
+            ]
+        },
+        {
+            "id": "door", "name": "Wicker door", "size": [ 8, 16, 0 ], "sink": 0.1,
+            "strength": 50, "lossUp": 10, "lossSide": 18, "lossHang": 40,
+            "materials": [ { "item": "log", "count": 2 }, { "item": "stick", "count": 4 }, { "item": "fiber", "count": 4 } ],
+            "visuals": [
+                { "model": "door_frame", "material": "Log" },
+                { "model": "door_leaf_frame", "material": "Log", "from": 0.6, "isLeaf": true },
+                { "model": "door_leaf_wicker", "material": "Wicker", "from": 1, "isLeaf": true }
+            ],
+            "hinge": -0.47,
+            "boxes": [ [ -0.53, -1, -0.05, -0.47, 1, 0.05 ], [ 0.47, -1, -0.05, 0.53, 1, 0.05 ], [ -0.5, 0.93, -0.05, 0.5, 1, 0.05 ] ],
+            "closedBoxes": [ [ -0.46, -0.98, -0.03, 0.46, 0.92, 0.03 ] ],
+            "openBoxes": [ [ -0.52, -0.98, 0.05, -0.47, 0.92, 0.9 ] ]
+        },
+        {
+            "id": "log_wall", "name": "Log wall", "size": [ 8, 8, 0 ], "sink": 0.1,
+            "strength": 70, "lossUp": 7, "lossSide": 14, "lossHang": 30,
+            "materials": [ { "item": "log", "count": 4 } ],
+            "visuals": [
+                { "model": "log_wall_0", "material": "Log" },
+                { "model": "log_wall_1", "material": "Log", "from": 0.5 },
+                { "model": "log_wall_2", "material": "Log", "from": 0.75 },
+                { "model": "log_wall_3", "material": "Log", "from": 1 }
+            ],
+            "boxes": [ [ -0.5, -0.5, -0.12, 0.5, 0.5, 0.12 ] ]
+        },
+        {
+            "id": "roof", "name": "Thatch roof", "size": [ 8, 8, 8 ],
+            "strength": 50, "lossUp": 6, "lossSide": 12, "lossHang": 25,
+            "materials": [ { "item": "stick", "count": 4 }, { "item": "fiber", "count": 6 } ],
+            "visuals": [
+                { "model": "roof_frame", "material": "Log" },
+                { "model": "roof_thatch_lower", "material": "Thatch", "from": 0.7 },
+                { "model": "roof_thatch_upper", "material": "Thatch", "from": 1 }
+            ],
+            "boxes": [
+                [ -0.5, -0.5, -0.5, 0.5, -0.2, -0.25 ], [ -0.5, -0.32, -0.25, 0.5, 0.05, 0 ],
+                [ -0.5, -0.07, 0, 0.5, 0.3, 0.25 ], [ -0.5, 0.18, 0.25, 0.5, 0.5, 0.5 ]
+            ]
+        },
+        {
+            "id": "gable", "name": "Wicker gable", "size": [ 8, 8, 0 ],
+            "strength": 50, "lossUp": 10, "lossSide": 18, "lossHang": 25,
+            "materials": [ { "item": "stick", "count": 3 }, { "item": "fiber", "count": 2 } ],
+            "visuals": [
+                { "model": "gable_frame", "material": "Log" },
+                { "model": "gable_wicker", "material": "Wicker", "from": 1 }
+            ],
+            "boxes": [
+                [ -0.5, -0.5, -0.06, 0.5, -0.375, 0.06 ], [ -0.25, -0.375, -0.06, 0.5, -0.125, 0.06 ],
+                [ 0, -0.125, -0.06, 0.5, 0.125, 0.06 ], [ 0.25, 0.125, -0.06, 0.5, 0.375, 0.06 ]
+            ]
+        },
+        {
+            "id": "stairs", "name": "Log stairs", "size": [ 8, 8, 8 ],
+            "strength": 60, "lossUp": 8, "lossSide": 16, "lossHang": 25,
+            "materials": [ { "item": "stick", "count": 2 }, { "item": "log", "count": 2 } ],
+            "visuals": [
+                { "model": "stairs_frame", "material": "Log" },
+                { "model": "stairs_step_0", "material": "Plank", "from": 0.75 },
+                { "model": "stairs_step_1", "material": "Plank", "from": 0.75 },
+                { "model": "stairs_step_2", "material": "Plank", "from": 1 },
+                { "model": "stairs_step_3", "material": "Plank", "from": 1 }
+            ],
+            "boxes": [
+                [ -0.48, -0.5, -0.5, 0.48, -0.25, -0.2 ], [ -0.48, -0.32, -0.25, 0.48, 0, 0.05 ],
+                [ -0.48, -0.07, 0, 0.48, 0.25, 0.3 ], [ -0.48, 0.18, 0.25, 0.48, 0.5, 0.5 ]
+            ]
+        },
+        {
+            "id": "stone_small", "name": "Small stone block", "size": [ 4, 4, 4 ], "step": 2, "sink": 0.1,
+            "strength": 60, "lossUp": 4, "lossSide": 25, "lossHang": 60,
+            "materials": [ { "item": "stone", "count": 1 } ],
+            "visuals": [ { "model": "stone_small", "material": "Stone" } ],
+            "boxes": [ [ -0.25, -0.25, -0.25, 0.25, 0.25, 0.25 ] ]
+        }
+    ]
+}

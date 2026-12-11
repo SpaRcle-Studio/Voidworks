@@ -40,6 +40,8 @@ class ItemDefinition
     /// выбранный в панели предмет игрок держит в руке (HeldItem.as), и он греет на heldHeat градусов
     bool isHoldable = false;
     float heldHeat = 0.0f;
+    /// чем работает предмет в руке: build - строит (Builder.as); пусто - не инструмент
+    String tool;
 
     /// Горение, секунды игрового времени. Поставленный предмет горит burnTime, топливо продлевает до maxBurnTime;
     /// погасший работает (греет) снова только после топлива, а с burnsAway исчезает. Горящий не подбирается.
@@ -137,6 +139,8 @@ namespace Items
             definition.restRadius = GetFloat(entry, "restRadius", 0.0f);
             definition.isHoldable = entry.Has("holdable") && entry.Get("holdable").GetBool();
             definition.heldHeat = GetFloat(entry, "heldHeat", 0.0f);
+            if (entry.Has("tool"))
+                definition.tool = String(entry.Get("tool").GetString());
             definition.burnTime = GetFloat(entry, "burnTime", 0.0f);
             definition.maxBurnTime = GetFloat(entry, "maxBurnTime", 0.0f);
             definition.burnsAway = entry.Has("burnsAway") && entry.Get("burnsAway").GetBool();

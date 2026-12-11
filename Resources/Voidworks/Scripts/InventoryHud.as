@@ -47,16 +47,19 @@ class InventoryHud : ScriptBehaviour
         const bool isShown = inventory !is null && Session::IsInGame();
         const bool isOpen = isShown && inventory.IsOpen();
 
-        m_isHotbarShown = SetShown(hotbar.get(), isShown, m_isHotbarShown);
+        m_isHotbarShown = SetShown(hotbar.get(), isShown && !Building::IsMenuOpen(), m_isHotbarShown);
         m_isBackpackShown = SetShown(backpack.get(), isOpen, m_isBackpackShown);
-        m_isCrosshairShown = SetShown(crosshair.get(), isShown && !isOpen && !Vitals::IsIncapacitated(), m_isCrosshairShown);
+        m_isCrosshairShown = SetShown(crosshair.get(), isShown && !isOpen && !Building::IsMenuOpen() && !Vitals::IsIncapacitated(),
+            m_isCrosshairShown);
 
         if (!isOpen)
             m_picked = -1;
 
         String prompt;
         if (isShown && !isOpen && !Vitals::IsIncapacitated()) {
-            prompt = inventory.GetPrompt();
+            prompt = Building::GetPrompt();
+            if (prompt.empty())
+                prompt = inventory.GetPrompt();
             if (prompt.empty())
                 prompt = TerrainObjectsNetwork::GetPrompt();
             if (prompt.empty())

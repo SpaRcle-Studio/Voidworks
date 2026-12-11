@@ -11829,7 +11829,7 @@ use numeric depth: false
 															-o:ptr
 																-o:translation
 																	-v:y
-																		-f:48
+																		-f:111
 																-o:size
 																	-v:x
 																		-f:624
@@ -11839,12 +11839,12 @@ use numeric depth: false
 																	-v:x
 																		-f:-312
 																	-v:y
-																		-f:36
+																		-f:99
 																-o:offsetMax
 																	-v:x
 																		-f:312
 																	-v:y
-																		-f:60
+																		-f:123
 																-v:localPriority
 																	-i:1
 										-v:isEnabled
@@ -11855,12 +11855,12 @@ use numeric depth: false
 											-o:ptr
 												-o:translation
 													-v:y
-														-f:334
+														-f:397
 												-o:size
 													-v:x
 														-f:648
 													-v:y
-														-f:132
+														-f:258
 												-o:offsetMin
 													-v:x
 														-f:-324
@@ -11870,7 +11870,7 @@ use numeric depth: false
 													-v:x
 														-f:324
 													-v:y
-														-f:400
+														-f:526
 												-o:anchors
 													-o:min
 														-v:x
@@ -12158,6 +12158,211 @@ use numeric depth: false
 														-f:-9
 												-v:localPriority
 													-i:2
+						-o:transform
+							-v:type
+								-s:TransformRect
+							-o:ptr
+								-o:size
+								-o:anchors
+									-o:min
+									-o:max
+										-v:x
+											-f:1
+										-v:y
+											-f:1
+			-k:i
+				-o:d
+					-v:type
+						-s:GameObject
+					-o:ptr
+						-v:entityId
+							-i:7340032000000200104
+						-a:components
+							-k:i
+								-o:d
+									-v:type
+										-s:Behaviour
+									-o:ptr
+										-v:entityId
+											-i:7340032000000200105
+										-v:behaviourName
+											-s:BuildMenu
+						-v:name
+							-s:BuildMenu
+						-a:children
+							-k:i
+								-o:d
+									-v:type
+										-s:GameObject
+									-o:ptr
+										-v:entityId
+											-i:7340032000000200101
+										-a:components
+											-k:i
+												-o:d
+													-v:type
+														-s:Sprite
+													-o:ptr
+														-v:entityId
+															-i:7340032000000200106
+														-o:material
+															-v:type
+																-s:Material
+															-o:ptr
+																-o:source
+																	-v:mode
+																		-s:File
+																	-v:path
+																		-s:Voidworks/Materials/UI/Panel.mat
+														-v:pixelsPerUnitMultiplier
+															-f:5.68
+										-v:name
+											-s:Panel
+										-a:children
+											-k:i
+												-o:d
+													-v:type
+														-s:GameObject
+													-o:ptr
+														-v:entityId
+															-i:7340032000000200102
+														-a:components
+															-k:i
+																-o:d
+																	-v:type
+																		-s:TextMesh
+																	-o:ptr
+																		-v:entityId
+																			-i:7340032000000200107
+																		-o:material
+																			-v:type
+																				-s:Material
+																			-o:ptr
+																				-o:source
+																					-v:mode
+																						-s:File
+																					-v:path
+																						-s:Engine/Materials/UI/text-mesh.mat
+																		-v:text
+																			-s:BUILDING
+																		-v:wordWrap
+																			-b:false
+																		-v:fontSize
+																			-f:16
+																		-v:horizontalAlignment
+																			-s:Center
+																		-v:verticalAlignment
+																			-s:Middle
+														-v:name
+															-s:Title
+														-o:transform
+															-v:type
+																-s:TransformRect
+															-o:ptr
+																-o:translation
+																	-v:y
+																		-f:220
+																-o:size
+																	-v:x
+																		-f:620
+																	-v:y
+																		-f:28
+																-o:offsetMin
+																	-v:x
+																		-f:-310
+																	-v:y
+																		-f:206
+																-o:offsetMax
+																	-v:x
+																		-f:310
+																	-v:y
+																		-f:234
+										-v:isEnabled
+											-b:false
+										-o:transform
+											-v:type
+												-s:TransformRect
+											-o:ptr
+												-o:translation
+													-v:y
+														-f:10
+												-o:size
+													-v:x
+														-f:660
+													-v:y
+														-f:480
+												-o:offsetMin
+													-v:x
+														-f:-330
+													-v:y
+														-f:-230
+												-o:offsetMax
+													-v:x
+														-f:330
+													-v:y
+														-f:250
+												-v:localPriority
+													-i:1
+							-k:i
+								-o:d
+									-v:type
+										-s:GameObject
+									-o:ptr
+										-v:entityId
+											-i:7340032000000200103
+										-a:components
+											-k:i
+												-o:d
+													-v:type
+														-s:TextMesh
+													-o:ptr
+														-v:entityId
+															-i:7340032000000200108
+														-o:material
+															-v:type
+																-s:Material
+															-o:ptr
+																-o:source
+																	-v:mode
+																		-s:File
+																	-v:path
+																		-s:Engine/Materials/UI/text-mesh.mat
+														-v:text
+															-s:[R] Rotate   [T] Tilt   [B] Parts   [Ctrl] New structure
+														-v:wordWrap
+															-b:false
+														-v:fontSize
+															-f:14
+														-v:horizontalAlignment
+															-s:Center
+														-v:verticalAlignment
+															-s:Middle
+										-v:name
+											-s:Hint
+										-v:isEnabled
+											-b:false
+										-o:transform
+											-v:type
+												-s:TransformRect
+											-o:ptr
+												-o:translation
+													-v:y
+														-f:-84
+												-o:size
+													-v:x
+														-f:600
+													-v:y
+														-f:26
+												-o:offsetMin
+													-v:x
+														-f:-300
+													-v:y
+														-f:-97
+												-o:offsetMax
+													-v:x
+														-f:300
+													-v:y
+														-f:-71
 						-o:transform
 							-v:type
 								-s:TransformRect

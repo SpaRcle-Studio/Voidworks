@@ -15,7 +15,7 @@ class CraftingHudRow
 class CraftingHud : ScriptBehaviour
 {
     String rowPrefab = "Voidworks/Prefabs/UI/CraftRow.prefab";
-    float firstRowY = 14.0f;
+    float firstRowY = 77.0f;
     float rowStep = 42.0f;
     float unavailableOpacity = 0.4f;
 
@@ -91,7 +91,7 @@ class CraftingHud : ScriptBehaviour
         m_rows.clear();
         for (uint i = 0; i < Recipes::GetCount(); ++i) {
             Recipe@ recipe = Recipes::Get(i);
-            GameObject@ object = GetRowObject("Recipe " + recipe.id, FVector2(0.0f, firstRowY - rowStep * float(i)));
+            GameObject@ object = HudRows::Get(m_panel, rowPrefab, "Recipe " + recipe.id, FVector2(0.0f, firstRowY - rowStep * float(i)));
             if (object is null) {
                 m_rows.clear();
                 return false;
@@ -106,8 +106,8 @@ class CraftingHud : ScriptBehaviour
                 return false;
             }
 
-            SetText(object, "Name", Items::GetName(recipe.result) + (recipe.count > 1 ? " x" + recipe.count : ""));
-            SetText(object, "Cost", recipe.DescribeIngredients());
+            HudRows::SetText(object, "Name", Items::GetName(recipe.result) + (recipe.count > 1 ? " x" + recipe.count : ""));
+            HudRows::SetText(object, "Cost", recipe.DescribeIngredients());
             m_rows.pushBack(row);
         }
 
@@ -115,10 +115,15 @@ class CraftingHud : ScriptBehaviour
         return true;
     }
 
-    /// Строка, созданная прежним экземпляром скрипта, находится по имени; иначе создается из префаба
-    private GameObject@ GetRowObject(const String&in name, const FVector2&in position)
+}
+
+/// Строки списков, которые создаются из префаба детьми панели (изготовление, детали построек)
+namespace HudRows
+{
+    /// Строка, созданная прежним экземпляром скрипта, находится по имени; иначе создается из prefab
+    GameObject@ Get(GameObject@ panel, const String&in prefab, const String&in name, const FVector2&in position)
     {
-        GameObject@ object = m_panel.GetOrCreateChild(name);
+        GameObject@ object = panel.GetOrCreateChild(name);
         UIButton@ button;
         if (object !is null && object.GetComponent(@button))
             return object;
@@ -127,13 +132,13 @@ class CraftingHud : ScriptBehaviour
         if (object !is null)
             object.Destroy();
 
-        @object = cast<GameObject>(gameObject.GetScene().InstanceFromFile(Path(rowPrefab)));
+        @object = cast<GameObject>(panel.GetScene().InstanceFromFile(Path(prefab)));
         if (object is null)
             return null;
 
         object.SetName(name);
         object.SetLayer("UI");
-        if (!object.MoveToTree(m_panel)) {
+        if (!object.MoveToTree(panel)) {
             object.Destroy();
             return null;
         }
@@ -147,7 +152,7 @@ class CraftingHud : ScriptBehaviour
         return object;
     }
 
-    private void SetText(GameObject@ row, const String&in name, const String&in text)
+    void SetText(GameObject@ row, const String&in name, const String&in text)
     {
         GameObject@ child = row.GetOrCreateChild(name);
         TextMesh@ mesh;

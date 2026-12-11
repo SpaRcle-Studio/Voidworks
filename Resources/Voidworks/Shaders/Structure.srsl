@@ -1,0 +1,34 @@
+/// Детали построек (Models/Building): текстура, перекрашенная в tint, и снег на верхних гранях - только у того, что всегда
+/// под открытым небом (snowCover кровли): закрыта ли грань крышей, шейдер не знает.
+
+#include <Voidworks/Shaders/Climate.srsl>
+
+/// Цвет умножается на текстуру, от которой остаётся доля цвета saturation
+[[uniform], [public]] vec3 tint = vec3(1.0, 1.0, 1.0);
+[[uniform], [public]] float saturation = 1.0;
+/// Доля снега на верхних гранях
+[[uniform], [public]] float snowCover = 0.0;
+
+vec2 fragment_uv() {
+    return UV;
+}
+
+vec4 fragment_diffuse(vec2 tiledUV) {
+    vec4 albedo = texture(diffuse, tiledUV);
+    float luminance = dot(albedo.rgb, vec3(0.299, 0.587, 0.114));
+    albedo.rgb = mix(vec3(luminance), albedo.rgb, saturation) * tint;
+
+    if (snowCover > 0.0 && climateIsEnabled()) {
+        float snow = climateCover(climateBase(VERTEX), climateLocalPrecipitation()).x * snowCover;
+        float up = dot(normalize(NORMAL), climateUp(VERTEX));
+        albedo.rgb = mix(albedo.rgb, climateSnowColor(), clamp(snow * smoothstep(0.15, 0.6, up), 0.0, 1.0));
+    }
+    return albedo;
+}
+
+vec2 fragment_normal(vec2 uv) {
+    return texture(normal, uv).rg;
+}
+
+#define STANDARD_SHADER_CUSTOM_FRAGMENT
+#include <Engine/Shaders/standard.srsl>

@@ -1,0 +1,245 @@
+"""Generates models of building parts: Resources/Voidworks/Models/Building/*.obj
+
+    python Tools/build_structure_models.py
+
+One file is one mesh with one material, see "visuals" in Resources/Voidworks/Building/Parts.json. The origin is the part center,
+meters, UV - meters as well. Part axes: +Y up, a wall lies in XY, roofs and stairs rise towards +Z, a gable towards +X."""
+
+import math
+import os
+import random
+
+OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Voidworks", "Models", "Building")
+
+
+def Sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def Cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def Normalized(v):
+    length = math.sqrt(sum(x * x for x in v)) or 1.0
+    return (v[0] / length, v[1] / length, v[2] / length)
+
+
+class Mesh:
+    def __init__(self):
+        self.positions, self.uvs, self.normals, self.faces = [], [], [], []
+
+    def Quad(self, points, uvs, normals=None):
+        if normals is None:
+            normals = [Normalized(Cross(Sub(points[1], points[0]), Sub(points[2], points[0])))] * len(points)
+        first = len(self.positions) + 1
+        self.positions += points
+        self.uvs += uvs
+        self.normals += normals
+        self.faces += [(first, first + i, first + i + 1) for i in range(1, len(points) - 1)]
+
+    def Box(self, low, high, bevel=0.0, transform=lambda p: p, shift=0.0):
+        """bevel - the share of the top face narrowing, as of a roughly hewn stone"""
+        (x0, y0, z0), (x1, y1, z1) = low, high
+        b = bevel
+        top = [(x0 + b, y1, z0 + b), (x0 + b, y1, z1 - b), (x1 - b, y1, z1 - b), (x1 - b, y1, z0 + b)]
+        bottom = [(x0 + b, y0, z0 + b), (x1 - b, y0, z0 + b), (x1 - b, y0, z1 - b), (x0 + b, y0, z1 - b)]
+        levels = [(y0, b), (y0 + b, 0.0), (y1 - b, 0.0), (y1, b)] if b > 0.0 else [(y0, 0.0), (y1, 0.0)]
+        faces = [(top, 0, 2), (bottom, 0, 2)]
+        for (ya, ba), (yb, bb) in zip(levels, levels[1:]):
+            faces += [
+                ([(x0 + ba, ya, z1 - ba), (x1 - ba, ya, z1 - ba), (x1 - bb, yb, z1 - bb), (x0 + bb, yb, z1 - bb)], 0, 1),
+                ([(x1 - ba, ya, z0 + ba), (x0 + ba, ya, z0 + ba), (x0 + bb, yb, z0 + bb), (x1 - bb, yb, z0 + bb)], 0, 1),
+                ([(x1 - ba, ya, z1 - ba), (x1 - ba, ya, z0 + ba), (x1 - bb, yb, z0 + bb), (x1 - bb, yb, z1 - bb)], 2, 1),
+                ([(x0 + ba, ya, z0 + ba), (x0 + ba, ya, z1 - ba), (x0 + bb, yb, z1 - bb), (x0 + bb, yb, z0 + bb)], 2, 1),
+            ]
+        for points, u, v in faces:
+            self.Quad([transform(p) for p in points], [(p[u] + shift, p[v] + shift * 0.7) for p in points])
+
+    def Rod(self, start, end, radius, sides=7, endRadius=None, shift=0.0):
+        """A log or a stick: the bark texture runs along the axis"""
+        endRadius = radius if endRadius is None else endRadius
+        axis = Normalized(Sub(end, start))
+        length = math.sqrt(sum(x * x for x in Sub(end, start)))
+        helper = (0.0, 0.0, 1.0) if abs(axis[2]) < 0.9 else (1.0, 0.0, 0.0)
+        side = Normalized(Cross(helper, axis))
+        other = Cross(axis, side)
+
+        def Ring(center, ringRadius):
+            result = []
+            for i in range(sides + 1):
+                angle = 2.0 * math.pi * i / sides
+                normal = tuple(side[k] * math.cos(angle) + other[k] * math.sin(angle) for k in range(3))
+                result.append((tuple(center[k] + normal[k] * ringRadius for k in range(3)), normal))
+            return result
+
+        low, high = Ring(start, radius), Ring(end, endRadius)
+        around = max(2.0 * math.pi * radius, 0.15)
+        for i in range(sides):
+            self.Quad(
+                [low[i][0], low[i + 1][0], high[i + 1][0], high[i][0]],
+                [(shift + around * i / sides, shift), (shift + around * (i + 1) / sides, shift),
+                 (shift + around * (i + 1) / sides, shift + length), (shift + around * i / sides, shift + length)],
+                [low[i][1], low[i + 1][1], high[i + 1][1], high[i][1]])
+        for ring, direction in ((low, -1.0), (high, 1.0)):
+            points = [point for point, _ in ring[:-1]]
+            uvs = [(0.04 * math.cos(2.0 * math.pi * i / sides), 0.04 * math.sin(2.0 * math.pi * i / sides)) for i in range(sides)]
+            if direction < 0.0:
+                points, uvs = points[::-1], uvs[::-1]
+            self.Quad(points, uvs)
+
+    def Save(self, name):
+        """The engine imports models into left-handed axes: Z is written negated"""
+        os.makedirs(OUTPUT, exist_ok=True)
+        with open(os.path.join(OUTPUT, name + ".obj"), "w", newline="\n") as file:
+            file.write(f"o {name}\n")
+            for x, y, z in self.positions:
+                file.write("v %.5f %.5f %.5f\n" % (x, y, -z))
+            for uv in self.uvs:
+                file.write("vt %.5f %.5f\n" % uv)
+            for x, y, z in self.normals:
+                file.write("vn %.4f %.4f %.4f\n" % (x, y, -z))
+            for face in self.faces:
+                file.write("f " + " ".join(f"{i}/{i}/{i}" for i in reversed(face)) + "\n")
+
+
+def StoneLayer(low, high, columns, seed):
+    """A layer of stones filling the box, columns - stones along X of every row"""
+    rng = random.Random(seed)
+    mesh = Mesh()
+    depth = (high[2] - low[2]) / len(columns)
+    gap = 0.008
+    for row, count in enumerate(columns):
+        cuts = [0.0] + sorted((i + rng.uniform(-0.18, 0.18)) / count for i in range(1, count)) + [1.0]
+        for a, b in zip(cuts, cuts[1:]):
+            x0, x1 = low[0] + (high[0] - low[0]) * a, low[0] + (high[0] - low[0]) * b
+            z0, z1 = low[2] + depth * row, low[2] + depth * (row + 1)
+            inset = rng.uniform(0.0, 0.012)
+            mesh.Box((x0 + gap + inset, low[1] + gap, z0 + gap + inset), (x1 - gap - inset, high[1], z1 - gap - inset),
+                     bevel=0.025, shift=rng.uniform(0.0, 3.0))
+    return mesh
+
+
+def WickerRows(levels, left, right, seed, radius=0.022):
+    """Rods woven around three uprights: every next row passes them from the other side"""
+    rng = random.Random(seed)
+    mesh = Mesh()
+    for index, y in levels:
+        bend = 0.028 if index % 2 == 0 else -0.028
+        x0, x1 = left(y), right(y)
+        if x1 - x0 < 0.08:
+            continue
+        points = [(x0 + (x1 - x0) * t, y + rng.uniform(-0.006, 0.006), bend * side) for t, side in ((0.0, 1), (0.25, 0), (0.5, -1), (0.75, 0), (1.0, 1))]
+        for a, b in zip(points, points[1:]):
+            mesh.Rod(a, b, radius * rng.uniform(0.85, 1.15), sides=5, shift=rng.uniform(0.0, 2.0))
+    return mesh
+
+
+def Rods(rods, sides=7):
+    mesh = Mesh()
+    for index, (start, end, radius) in enumerate(rods):
+        mesh.Rod(start, end, radius, sides=sides, shift=index * 0.37)
+    return mesh
+
+
+def Slope(p):
+    """(x, height over the slope, 0..1 along the slope) -> the part space: the slope rises along +Z"""
+    x, height, t = p
+    return (x, -0.5 + t + height * math.sqrt(0.5), -0.5 + t - height * math.sqrt(0.5))
+
+
+def ThatchLayers(start, end, count, seed):
+    """Overlapping bundles of straw across the slope"""
+    rng = random.Random(seed)
+    mesh = Mesh()
+    for i in range(count):
+        t0 = start + (end - start) * i / count
+        t1 = start + (end - start) * (i + 1) / count
+        strips = 4
+        for s in range(strips):
+            x0, x1 = -0.5 + s / strips, -0.5 + (s + 1) / strips
+            lift = rng.uniform(0.0, 0.015)
+            low = [(x0, 0.02, t0 - 0.05), (x1, 0.02, t0 - 0.05), (x1, 0.02, t1), (x0, 0.02, t1)]
+            high = [(x0, 0.13 + lift, t0 - 0.06), (x1, 0.13 + lift, t0 - 0.06), (x1, 0.06, t1 + 0.02), (x0, 0.06, t1 + 0.02)]
+            shift = rng.uniform(0.0, 4.0)
+
+            def Face(points):
+                mesh.Quad([Slope(p) for p in points], [(p[0] + shift, p[2] * 1.41 + shift) for p in points])
+
+            Face([high[0], high[3], high[2], high[1]])
+            Face([low[0], low[1], low[2], low[3]])
+            Face([low[0], high[0], high[1], low[1]])
+            Face([low[1], high[1], high[2], low[2]])
+            Face([low[3], low[2], high[2], high[3]])
+            Face([low[0], low[3], high[3], high[0]])
+    return mesh
+
+
+def Build():
+    third = 1.0 / 3.0
+    StoneLayer((-0.5, -0.5, -0.5), (0.5, -0.5 + third, 0.5), [2, 3], 1).Save("foundation_bottom")
+    StoneLayer((-0.5, -0.5 + third, -0.5), (0.5, -0.5 + 2 * third, 0.5), [3, 2], 2).Save("foundation_middle")
+    StoneLayer((-0.5, -0.5 + 2 * third, -0.5), (0.5, 0.5, 0.5), [2, 2], 3).Save("foundation_top")
+    StoneLayer((-0.25, -0.25, -0.25), (0.25, 0.25, 0.25), [1], 4).Save("stone_small")
+
+    Rods([((0.0, -0.56, 0.0), (0.0, 0.56, 0.0), 0.1)], sides=9).Save("beam")
+
+    uprights = [((-0.42, -0.5, 0.0), (-0.42, 0.5, 0.0), 0.035), ((0.0, -0.5, 0.0), (0.0, 0.5, 0.0), 0.03), ((0.42, -0.5, 0.0), (0.42, 0.5, 0.0), 0.035)]
+    Rods(uprights, sides=6).Save("wicker_frame")
+    rows = [(i, -0.47 + i * 0.052) for i in range(19)]
+    Left, Right = (lambda y: -0.5), (lambda y: 0.5)
+    WickerRows(rows[:10], Left, Right, 10).Save("wicker_lower")
+    WickerRows(rows[10:], Left, Right, 11).Save("wicker_upper")
+
+    window = [row for row in rows if not -0.16 < row[1] < 0.3]
+    sides = [row for row in rows if -0.16 < row[1] < 0.3]
+    mesh = WickerRows(window, Left, Right, 12)
+    for part in (WickerRows(sides, Left, lambda y: -0.24, 13), WickerRows(sides, lambda y: 0.24, Right, 14)):
+        offset = len(mesh.positions)
+        mesh.positions += part.positions
+        mesh.uvs += part.uvs
+        mesh.normals += part.normals
+        mesh.faces += [tuple(i + offset for i in face) for face in part.faces]
+    mesh.Save("window_wicker")
+    Rods([uprights[0], uprights[2], ((-0.24, -0.5, 0.0), (-0.24, 0.5, 0.0), 0.03), ((0.24, -0.5, 0.0), (0.24, 0.5, 0.0), 0.03),
+          ((-0.26, -0.17, 0.0), (0.26, -0.17, 0.0), 0.035), ((-0.26, 0.3, 0.0), (0.26, 0.3, 0.0), 0.035)], sides=6).Save("window_frame")
+
+    for i in range(4):
+        y = -0.375 + i * 0.25
+        overlap = 0.07 if i % 2 == 0 else 0.03
+        Rods([((-0.5 - overlap, y, 0.0), (0.5 + overlap, y, 0.0), 0.13)], sides=9).Save(f"log_wall_{i}")
+
+    Rods([((-0.5, -0.06, z), (0.5, -0.06, z), 0.05) for z in (-0.32, 0.32)]).Save("floor_joists")
+    for name, first in (("floor_planks_a", 0), ("floor_planks_b", 3)):
+        mesh = Mesh()
+        for i in range(first, first + 3):
+            x = -0.5 + i / 6.0
+            mesh.Box((x + 0.006, -0.02, -0.5), (x + 1.0 / 6.0 - 0.006, 0.04, 0.5), bevel=0.008,
+                     transform=lambda p: p, shift=i * 0.31)
+        mesh.Save(name)
+
+    Rods([((-0.5, -1.0, 0.0), (-0.5, 1.0, 0.0), 0.05), ((0.5, -1.0, 0.0), (0.5, 1.0, 0.0), 0.05), ((-0.5, 0.97, 0.0), (0.5, 0.97, 0.0), 0.05)]).Save("door_frame")
+    leaf = [((-0.43, -0.96, 0.0), (-0.43, 0.9, 0.0), 0.03), ((0.42, -0.96, 0.0), (0.42, 0.9, 0.0), 0.03), ((0.0, -0.96, 0.0), (0.0, 0.9, 0.0), 0.025)]
+    Rods(leaf, sides=6).Save("door_leaf_frame")
+    WickerRows([(i, -0.93 + i * 0.052) for i in range(35)], lambda y: -0.45, lambda y: 0.44, 15).Save("door_leaf_wicker")
+
+    rafters = [(Slope((x, -0.03, -0.04)), Slope((x, -0.03, 1.04)), 0.035) for x in (-0.36, 0.36)]
+    rafters += [(Slope((-0.5, 0.01, t)), Slope((0.5, 0.01, t)), 0.02) for t in (0.2, 0.5, 0.8)]
+    Rods(rafters, sides=6).Save("roof_frame")
+    ThatchLayers(0.0, 0.5, 2, 16).Save("roof_thatch_lower")
+    ThatchLayers(0.5, 1.0, 2, 17).Save("roof_thatch_upper")
+
+    Rods([((-0.5, -0.5, 0.0), (0.5, 0.5, 0.0), 0.035), ((0.42, -0.5, 0.0), (0.42, 0.42, 0.0), 0.035), ((0.0, -0.5, 0.0), (0.0, 0.0, 0.0), 0.03)], sides=6).Save("gable_frame")
+    WickerRows(rows, lambda y: y + 0.03, Right, 18).Save("gable_wicker")
+
+    Rods([((x, -0.45, -0.5), (x, 0.3, 0.45), 0.05) for x in (-0.36, 0.36)]).Save("stairs_frame")
+    for i in range(4):
+        mesh = Mesh()
+        z, y = -0.5 + i * 0.25, -0.25 + i * 0.25
+        mesh.Box((-0.48, y - 0.07, z), (0.48, y, z + 0.27), bevel=0.01, shift=i * 0.43)
+        mesh.Save(f"stairs_step_{i}")
+
+
+if __name__ == "__main__":
+    Build()
+    print("models:", len(os.listdir(OUTPUT)))

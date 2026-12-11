@@ -1,0 +1,46 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-v:entityId
+		-i:7340032000000200001
+	-o:logic
+		-v:type
+			-s:ScenePrefabLogic
+		-o:ptr
+	-o:info
+		-v:type
+			-s:GameObject
+	-o:data
+		-v:entityId
+			-i:7340032000000200002
+		-a:components
+			-k:i
+				-o:d
+					-v:type
+						-s:Rigidbody3D
+					-o:ptr
+						-v:entityId
+							-i:7340032000000200003
+						-v:isStatic
+							-b:true
+						-v:useGravity
+							-b:false
+			-k:i
+				-o:d
+					-v:type
+						-s:CollisionShape
+					-o:ptr
+						-v:entityId
+							-i:7340032000000200004
+						-o:rigidbody
+							-v:entityId
+								-i:7340032000000200003
+						-v:type
+							-s:Boxes3D
+		-v:name
+			-s:Structure Chunk
+		-o:transform
+			-v:type
+				-s:Transform3D
+			-o:ptr

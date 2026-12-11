@@ -177,7 +177,7 @@ class MainMenu : ScriptBehaviour
         SetGamePaused(Session::IsInGame() && m_screen != MenuScreen::None && World::server !is null && Session::IsHost()
             && !World::server.IsPublic());
 
-        m_wasInputBusy = Input::Instance().IsKeyboardCaptured() || PlayerItems::IsInventoryOpen();
+        m_wasInputBusy = Input::Instance().IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || Building::IsMenuOpen();
     }
 
     private void UpdateSession()
@@ -206,7 +206,8 @@ class MainMenu : ScriptBehaviour
     private void HandleEscape()
     {
         Input@ input = Input::Instance();
-        if (!input.GetKeyDown(KeyCode::Escape) || input.IsKeyboardCaptured() || m_wasInputBusy || PlayerItems::IsInventoryOpen())
+        if (!input.GetKeyDown(KeyCode::Escape) || input.IsKeyboardCaptured() || m_wasInputBusy || PlayerItems::IsInventoryOpen()
+            || Building::IsMenuOpen())
             return;
 
         if (m_screen == MenuScreen::None) {

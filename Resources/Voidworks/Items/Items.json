@@ -30,6 +30,10 @@
             "prefab": "Voidworks/Prefabs/Items/Torch.prefab", "droppedPrefab": "Voidworks/Prefabs/Items/TorchDropped.prefab",
             "effect": "Voidworks/Prefabs/Effects/TorchFire.prefab",
             "heat": 5, "heatRadius": 2, "heldHeat": 3, "burnTime": 900, "burnsAway": true, "heldBurnTime": 900
+        },
+        {
+            "id": "mallet", "name": "Mallet", "maxStack": 1, "holdable": true, "tool": "build",
+            "prefab": "Voidworks/Prefabs/Items/Mallet.prefab"
         }
     ]
 }

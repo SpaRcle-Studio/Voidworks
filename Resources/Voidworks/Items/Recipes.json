@@ -15,6 +15,10 @@
         {
             "id": "flask", "result": "flask", "count": 1,
             "ingredients": [ { "item": "log", "count": 1 }, { "item": "fiber", "count": 2 } ]
+        },
+        {
+            "id": "mallet", "result": "mallet", "count": 1,
+            "ingredients": [ { "item": "stick", "count": 1 }, { "item": "stone", "count": 1 }, { "item": "fiber", "count": 1 } ]
         }
     ]
 }

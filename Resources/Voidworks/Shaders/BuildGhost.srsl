@@ -1,0 +1,21 @@
+/// Заготовка детали перед установкой (Builder.as): светящийся силуэт через точку экрана. Отбрасывание пикселей вместо
+/// прозрачности: силуэт рисуется в обычном слое и пишет глубину.
+
+[[uniform], [public]] vec3 ghostColor = vec3(0.3, 1.0, 0.4);
+
+vec2 fragment_uv() {
+    return UV;
+}
+
+vec4 fragment_diffuse(vec2 tiledUV) {
+    vec2 cell = floor(FRAG_COORD.xy);
+    float pattern = fract((cell.x + cell.y) * 0.5);
+    return vec4(ghostColor, pattern > 0.25 ? 1.0 : 0.0);
+}
+
+vec2 fragment_normal(vec2 uv) {
+    return vec2(0.5, 0.5);
+}
+
+#define STANDARD_SHADER_CUSTOM_FRAGMENT
+#include <Engine/Shaders/standard.srsl>

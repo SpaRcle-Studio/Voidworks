@@ -2,10 +2,12 @@
 /// Хук сезона считается на вершину квада, хук цвета перекрашивает текстуру пучка. Высоту сезоны меняют слабее, чем у травинок.
 
 #include <Voidworks/Shaders/Climate.srsl>
+#include <Voidworks/Shaders/StructureFootprint.srsl>
 
 vec4 terrainGrassSeason(vec3 root) {
-    if (!climateIsEnabled()) {
-        return vec4(1.0, 0.0, 0.0, 0.0);
+    float scale = structureGrassScale(root);
+    if (scale <= 0.0 || !climateIsEnabled()) {
+        return vec4(scale, 0.0, 0.0, 0.0);
     }
 
     vec4 base = climateBase(root);

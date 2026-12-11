@@ -1,0 +1,39 @@
+/// Площадки под постройками (StructuresView в Structures.as): под полом и фундаментом трава не растёт.
+/// Площадка - прямоугольник в осях постройки, передаются ближайшие к игроку. Считается на вершину травы: цикл по площадкам
+/// прерывается по их числу, без построек он не выполняется.
+
+#ifndef VOIDWORKS_STRUCTURE_FOOTPRINT_SRSL
+#define VOIDWORKS_STRUCTURE_FOOTPRINT_SRSL
+
+#include <Engine/Shaders/Common/world-shape.srsl>
+
+/// x - число площадок
+[[uniform(SHARED)]] vec4 footprintCount;
+/// xyz - центр относительно центра тела
+[[uniform(SHARED)]] vec4[16] footprintCenters;
+/// xyz - ось стороны, делённая на половину её длины
+[[uniform(SHARED)]] vec4[16] footprintAxesX;
+[[uniform(SHARED)]] vec4[16] footprintAxesZ;
+
+/// 0 под постройкой, 1 вне её
+float structureGrassScale(vec3 root) {
+    int count = int(footprintCount.x);
+    if (count <= 0) {
+        return 1.0;
+    }
+
+    vec3 position = worldProceduralPosition(root);
+    for (int i = 0; i < 16; i++) {
+        if (i >= count) {
+            break;
+        }
+
+        vec3 offset = position - footprintCenters[i].xyz;
+        if (abs(dot(offset, footprintAxesX[i].xyz)) < 1.0 && abs(dot(offset, footprintAxesZ[i].xyz)) < 1.0 && dot(offset, offset) < 400.0) {
+            return 0.0;
+        }
+    }
+    return 1.0;
+}
+
+#endif

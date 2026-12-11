@@ -153,6 +153,11 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return m_inventory.slots[slot].count;
     }
 
+    uint CountItem(const String&in item) const
+    {
+        return m_inventory.Count(item);
+    }
+
     /// Подсказка под прицелом, пусто - нет
     String GetPrompt() const
     {

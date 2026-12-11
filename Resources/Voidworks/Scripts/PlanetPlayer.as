@@ -591,7 +591,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     {
         const bool isInGame = Session::IsInGame();
 
-        if (isInGame && !PlayerItems::IsInventoryOpen() && !Menu::IsOpen())
+        if (isInGame && !PlayerItems::IsInventoryOpen() && !Building::IsMenuOpen() && !Menu::IsOpen())
             m_cursorLock.Lock();
         else
             m_cursorLock.Unlock();
@@ -671,7 +671,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         /// ---- обзор: рыскание вокруг "вверх" игрока, тангаж - у камеры. Пока набирается текст (консоль) или открыт
         /// инвентарь, или игрок спит или мертв, обзор стоит
         FVector2 mouseDrag = input.GetMouseDrag();
-        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || isIncapacitated) {
+        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || Building::IsMenuOpen() || isIncapacitated) {
             mouseDrag.x = 0.0f;
             mouseDrag.y = 0.0f;
         }

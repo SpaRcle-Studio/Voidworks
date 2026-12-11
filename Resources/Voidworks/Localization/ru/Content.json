@@ -18,6 +18,11 @@
         "log.gen": "бревна",
         "log.gender": "n",
         "log.count": "{count, plural, one{# бревно} few{# бревна} many{# брёвен} other{# бревна}}",
+        "charcoal": "Древесный уголь",
+        "charcoal.short": "Уголь",
+        "charcoal.acc": "древесный уголь",
+        "charcoal.gen": "древесного угля",
+        "charcoal.count": "{count, plural, one{# уголёк} few{# уголька} many{# угольков} other{# уголька}}",
         "fiber": "Растительное волокно",
         "fiber.short": "Волокно",
         "fiber.acc": "растительное волокно",
@@ -86,7 +91,9 @@
         "roof": "Соломенная крыша",
         "gable": "Плетёный фронтон",
         "stairs": "Бревенчатая лестница",
-        "stone_small": "Малый каменный блок"
+        "stone_small": "Малый каменный блок",
+        "chest": "Сундук",
+        "furnace": "Печь"
     },
     "harvest": {
         "tree": "Дерево",

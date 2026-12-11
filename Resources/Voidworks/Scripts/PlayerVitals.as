@@ -465,7 +465,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         }
 
         PlayerInventory@ inventory = PlayerItems::local;
-        m_heat = inventory !is null ? inventory.GetHeatAt(position) + inventory.GetHeldHeat() : 0.0f;
+        m_heat = (inventory !is null ? inventory.GetHeatAt(position) + inventory.GetHeldHeat() : 0.0f) + Blocks::GetHeatAt(position);
         m_restBonus = inventory !is null && m_isSleeping ? inventory.GetRestBonusAt(position) : 1.0f;
 
         WaterSystem@ water = m_player !is null ? m_player.GetWater() : null;

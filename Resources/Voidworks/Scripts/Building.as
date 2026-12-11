@@ -7,7 +7,8 @@
 /// Поля описания: size - размер в единицах; step - шаг установки (8 - по ячейкам, 2 - по подсетке); sink - на сколько метров
 /// первая деталь новой постройки уходит в землю; tilts - доступные наклоны (BuildMath::Rotate); visuals - модели
 /// Models/Building, from - с какой доли вложенных материалов видна, isLeaf - створка двери; boxes - столкновения в осях
-/// детали, closedBoxes и openBoxes - добавка закрытой и открытой двери; hinge - X петли.
+/// детали, closedBoxes и openBoxes - добавка закрытой и открытой двери; hinge - X петли; lid - Y и Z петли крышки.
+/// storage и furnace - работающий блок (Blocks.as).
 /// Прочность - у BuildGrid: strength, lossUp, lossSide, lossHang.
 
 namespace BuildMath
@@ -143,10 +144,21 @@ class BuildPartDefinition
     Vector<AABB> closedBoxes;
     Vector<AABB> openBoxes;
     float hinge = 0.0f;
+    bool hasLid = false;
+    FVector3 lid;
+
+    /// работающий блок (Blocks.as): число ячеек хранилища или печь
+    uint storage = 0;
+    FurnaceDefinition@ furnace;
 
     bool IsDoor() const
     {
         return openBoxes.size() > 0;
+    }
+
+    bool IsBlock() const
+    {
+        return storage > 0 || furnace !is null;
     }
 
     /// Материал, который вкладывается следующим после installed штук
@@ -289,6 +301,17 @@ namespace BuildParts
             LoadBoxes(entry, "closedBoxes", definition.closedBoxes);
             LoadBoxes(entry, "openBoxes", definition.openBoxes);
             definition.hinge = Items::GetFloat(entry, "hinge", 0.0f);
+            if (entry.Has("lid")) {
+                JsonValueView@ lid = entry.Get("lid");
+                definition.hasLid = true;
+                definition.lid = FVector3(0.0f, float(lid.At(0).GetNumber()), float(lid.At(1).GetNumber()));
+            }
+
+            definition.storage = uint(Items::GetFloat(entry, "storage", 0.0f));
+            if (entry.Has("furnace")) {
+                @definition.furnace = FurnaceDefinition();
+                definition.furnace.Load(entry.Get("furnace"));
+            }
 
             if (!definition.id.empty() && definition.total > 0)
                 definitions.pushBack(definition);
@@ -345,5 +368,11 @@ namespace Building
     String GetPrompt()
     {
         return local !is null ? local.GetPrompt() : "";
+    }
+
+    /// Выбранное топливо - в печь под прицелом. false - там не печь или выбрано не топливо
+    bool FeedFurnace()
+    {
+        return local !is null && local.FeedFurnace();
     }
 }

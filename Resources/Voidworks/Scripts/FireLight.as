@@ -11,6 +11,8 @@ class FireLight : ScriptBehaviour
     float jitter = 0.03f;
     /// доля силы, которую гасит сильный дождь
     float rainDamping = 0.35f;
+    /// сила огня: печь меняет её вместе с жаром
+    float power = 1.0f;
 
     private PointLight@ m_light;
     private Random@ m_random;
@@ -56,7 +58,7 @@ class FireLight : ScriptBehaviour
         if (LocalWeather::isValid && !LocalWeather::isSnow)
             damping -= rainDamping * Math::Clamp(LocalWeather::precipitation, 0.0f, 1.0f);
 
-        m_light.intensity = m_intensity * (1.0f + flicker * m_level) * damping;
+        m_light.intensity = m_intensity * (1.0f + flicker * m_level) * damping * power;
         transform.SetTranslation(m_origin + m_offset);
     }
 }

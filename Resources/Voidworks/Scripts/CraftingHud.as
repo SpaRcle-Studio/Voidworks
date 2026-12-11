@@ -36,7 +36,7 @@ class CraftingHud : ScriptBehaviour
     void Update(float dt)
     {
         PlayerInventory@ inventory = PlayerItems::local;
-        const bool isShown = inventory !is null && Session::IsInGame() && inventory.IsOpen();
+        const bool isShown = inventory !is null && Session::IsInGame() && inventory.IsOpen() && !Blocks::IsOpen();
 
         if (!EnsureRows())
             return;

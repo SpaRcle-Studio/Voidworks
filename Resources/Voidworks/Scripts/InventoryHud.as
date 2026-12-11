@@ -1,7 +1,15 @@
 /// Инвентарь на экране: панель быстрого доступа (всегда в игре), рюкзак (открыт - PlayerInventory::IsOpen),
-/// прицел и подсказка под ним (подбор, добыча, иначе использование выбранного предмета). Ячейки - экземпляры slotPrefab, создаются при первом показе детьми hotbar и backpack.
+/// прицел и подсказка под ним (подбор, добыча, иначе использование выбранного предмета). Ячейки создаются при первом показе
+/// детьми hotbar и backpack.
 /// В открытом рюкзаке: ЛКМ - взять стопку и положить в другую ячейку (на чужой предмет - обмен), ПКМ со взятой
 /// стопкой - положить один предмет, Q - выбросить один предмет из ячейки под курсором (Ctrl+Q - стопку).
+/// С открытым блоком (BlockHud.as) предметы перекладываются и между ним и рюкзаком, Shift+ЛКМ - сразу на другую сторону.
+
+namespace InventoryPick
+{
+    /// ячейка взятой мышью стопки: своя, а у блока - с Blocks::FIRST_SLOT; -1 - ничего не взято
+    int slot = -1;
+}
 
 class InventoryHud : ScriptBehaviour
 {
@@ -10,18 +18,7 @@ class InventoryHud : ScriptBehaviour
     EntityRef<TextMesh> prompt;
     EntityRef<GameObject> crosshair;
 
-    String slotPrefab = "Voidworks/Prefabs/UI/InventorySlot.prefab";
-    float slotSize = 64.0f;
-    float slotSpacing = 6.0f;
-
-    private Vector<UIButton@> m_buttons;
-    private Vector<TextMesh@> m_names;
-    private Vector<TextMesh@> m_counts;
-    private Vector<GameObject@> m_highlights;
-    /// что показано в ячейках: обновляется только изменившееся
-    private Vector<String> m_shownNames;
-    private Vector<uint> m_shownCounts;
-    private Vector<bool> m_shownHighlights;
+    private SlotsView m_slots;
     /// ячейки показывают этот инвентарь в этой ревизии (PlayerInventory::GetRevision) и с этой взятой стопкой
     private PlayerInventory@ m_shownInventory;
     private uint m_shownRevision = 0;
@@ -32,13 +29,11 @@ class InventoryHud : ScriptBehaviour
     private bool m_isBackpackShown = true;
     private bool m_isCrosshairShown = true;
     private String m_shownPrompt = "-";
-    /// ячейка взятой мышью стопки; -1 - ничего не взято
-    private int m_picked = -1;
 
     void Awake()
     {
         /// хендлы на нативные объекты после перезагрузки скриптов null - ячейки находятся заново по именам
-        m_buttons.clear();
+        m_slots.Clear();
     }
 
     void Update(float dt)
@@ -52,8 +47,8 @@ class InventoryHud : ScriptBehaviour
         m_isCrosshairShown = SetShown(crosshair.get(), isShown && !isOpen && !Building::IsMenuOpen() && !Vitals::IsIncapacitated(),
             m_isCrosshairShown);
 
-        if (!isOpen)
-            m_picked = -1;
+        if (!isOpen || (InventoryPick::slot >= int(Blocks::FIRST_SLOT) && !Blocks::IsOpen()))
+            InventoryPick::slot = -1;
 
         String prompt;
         if (isShown && !isOpen && !Vitals::IsIncapacitated()) {
@@ -75,18 +70,19 @@ class InventoryHud : ScriptBehaviour
         if (isOpen)
             HandleMouse(inventory);
 
+        const int picked = InventoryPick::slot;
         const uint revision = inventory.GetRevision();
-        if (m_areSlotsShown && inventory is m_shownInventory && revision == m_shownRevision && m_picked == m_shownPicked)
+        if (m_areSlotsShown && inventory is m_shownInventory && revision == m_shownRevision && picked == m_shownPicked)
             return;
 
-        for (uint i = 0; i < m_buttons.size(); ++i) {
-            const bool isHighlighted = int(i) == m_picked || (i == inventory.GetSelected() && m_picked < 0);
-            ShowSlot(i, inventory.GetSlotItem(i), inventory.GetSlotCount(i), isHighlighted);
+        for (uint i = 0; i < m_slots.GetCount(); ++i) {
+            const bool isHighlighted = int(i) == picked || (i == inventory.GetSelected() && picked < 0);
+            m_slots.Show(i, inventory.GetSlotItem(i), Slots::DescribeCount(inventory.GetSlotCount(i)), isHighlighted);
         }
 
         @m_shownInventory = inventory;
         m_shownRevision = revision;
-        m_shownPicked = m_picked;
+        m_shownPicked = picked;
         m_areSlotsShown = true;
     }
 
@@ -113,76 +109,94 @@ class InventoryHud : ScriptBehaviour
         mesh.text = text;
     }
 
+    /// ------------------------------------------ мышь ------------------------------------------
+
     private void HandleMouse(PlayerInventory@ inventory)
     {
         Input@ input = Input::Instance();
-        const int hovered = FindHoveredSlot();
+        int hovered = m_slots.FindHovered();
+        if (hovered < 0 && Blocks::hud !is null)
+            hovered = Blocks::hud.FindHoveredSlot();
 
-        if (hovered >= 0 && input.GetKeyDown(KeyCode::Q)) {
+        if (hovered >= 0 && hovered < int(m_slots.GetCount()) && input.GetKeyDown(KeyCode::Q)) {
             inventory.Drop(uint(hovered), input.GetKey(KeyCode::LCtrl) ? 0 : 1);
             return;
         }
 
+        const int picked = InventoryPick::slot;
         if (input.GetMouseDown(MouseCode::MouseLeft)) {
             if (hovered < 0) {
-                m_picked = -1;
+                InventoryPick::slot = -1;
                 return;
             }
 
-            if (m_picked < 0) {
-                if (inventory.GetSlotCount(uint(hovered)) > 0)
-                    m_picked = hovered;
+            if (picked < 0) {
+                if (GetCount(inventory, hovered) == 0)
+                    return;
+                if (input.GetKey(KeyCode::LShift))
+                    MoveAcross(inventory, hovered);
+                else
+                    InventoryPick::slot = hovered;
                 return;
             }
 
-            inventory.Move(uint(m_picked), uint(hovered), 0);
-            m_picked = -1;
+            Move(inventory, picked, hovered, 0);
+            InventoryPick::slot = -1;
             return;
         }
 
-        if (input.GetMouseDown(MouseCode::MouseRight) && hovered >= 0 && m_picked >= 0) {
-            inventory.Move(uint(m_picked), uint(hovered), 1);
-            if (inventory.GetSlotCount(uint(m_picked)) == 0)
-                m_picked = -1;
+        if (input.GetMouseDown(MouseCode::MouseRight) && hovered >= 0 && picked >= 0) {
+            Move(inventory, picked, hovered, 1);
+            if (GetCount(inventory, picked) == 0)
+                InventoryPick::slot = -1;
         }
     }
 
-    private int FindHoveredSlot()
+    private uint GetCount(PlayerInventory@ inventory, int slot) const
     {
-        for (uint i = 0; i < m_buttons.size(); ++i) {
-            const UIControlState state = m_buttons[i].GetState();
-            if (state == UIControlState::Hovered || state == UIControlState::Pressed)
-                return int(i);
-        }
-        return -1;
+        if (slot < int(Blocks::FIRST_SLOT))
+            return inventory.GetSlotCount(uint(slot));
+
+        const BlockRecord@ record = Blocks::local !is null ? Blocks::local.GetOpenRecord() : null;
+        const uint index = uint(slot) - Blocks::FIRST_SLOT;
+        return record !is null && record.content.IsValidSlot(index) ? record.content.slots[index].count : 0;
     }
 
-    private void ShowSlot(uint slot, const String&in item, uint count, bool isHighlighted)
+    private void Move(PlayerInventory@ inventory, int from, int to, uint count)
     {
-        if (!(m_shownNames[slot] == item)) {
-            m_shownNames[slot] = item;
-            if (m_names[slot] !is null)
-                m_names[slot].SetTextId(item.empty() ? "" : Items::GetShortNameId(item));
-        }
+        const int first = int(Blocks::FIRST_SLOT);
+        if (from < first && to < first)
+            inventory.Move(uint(from), uint(to), count);
+        else if (Blocks::local is null)
+            return;
+        else if (to != int(Blocks::FIRE_SLOT))
+            Blocks::local.Move(uint(from), uint(to), count);
+        else if (from < first)
+            Blocks::local.AddFuel(uint(from), count);
+    }
 
-        if (m_shownCounts[slot] != count) {
-            m_shownCounts[slot] = count;
-            if (m_counts[slot] !is null)
-                m_counts[slot].text = count > 1 ? ("" + count) : "";
-        }
+    /// На другую сторону: топливо у печи - в топку
+    private void MoveAcross(PlayerInventory@ inventory, int from)
+    {
+        BuildPartDefinition@ definition = Blocks::local !is null ? Blocks::local.GetOpenDefinition() : null;
+        if (definition is null)
+            return;
 
-        if (m_shownHighlights[slot] != isHighlighted) {
-            m_shownHighlights[slot] = isHighlighted;
-            if (m_highlights[slot] !is null)
-                m_highlights[slot].SetEnabled(isHighlighted);
+        if (from < int(Blocks::FIRST_SLOT) && definition.furnace !is null) {
+            ItemDefinition@ item = Items::Get(inventory.GetSlotItem(uint(from)));
+            if (item !is null && item.fuel > 0.0f) {
+                Blocks::local.AddFuel(uint(from), 0);
+                return;
+            }
         }
+        Blocks::local.Move(uint(from), Blocks::ANY_SLOT, 0);
     }
 
     /// ------------------------------------------ ячейки ------------------------------------------
 
     private bool EnsureSlots()
     {
-        if (m_buttons.size() == Items::INVENTORY_SIZE)
+        if (m_slots.GetCount() == Items::INVENTORY_SIZE)
             return true;
 
         GameObject@ hotbarObject = hotbar.get();
@@ -190,85 +204,18 @@ class InventoryHud : ScriptBehaviour
         if (hotbarObject is null || backpackObject is null)
             return false;
 
-        m_buttons.clear();
-        m_names.clear();
-        m_counts.clear();
-        m_highlights.clear();
-        m_shownNames.clear();
-        m_shownCounts.clear();
-        m_shownHighlights.clear();
+        m_slots.Clear();
         m_areSlotsShown = false;
-
-        const float step = slotSize + slotSpacing;
-        const float hotbarStart = -step * float(Items::HOTBAR_SIZE - 1) * 0.5f;
-        const uint backpackRows = (Items::BACKPACK_SIZE + Items::HOTBAR_SIZE - 1) / Items::HOTBAR_SIZE;
-        const float backpackTop = step * float(backpackRows - 1) * 0.5f;
 
         for (uint i = 0; i < Items::INVENTORY_SIZE; ++i) {
             const bool isHotbar = i < Items::HOTBAR_SIZE;
-            const uint index = isHotbar ? i : i - Items::HOTBAR_SIZE;
-            const uint column = index % Items::HOTBAR_SIZE;
-            const uint row = index / Items::HOTBAR_SIZE;
-
-            const FVector2 position = FVector2(hotbarStart + step * float(column), isHotbar ? 0.0f : backpackTop - step * float(row));
-            GameObject@ slot = GetSlot(isHotbar ? hotbarObject : backpackObject, "Slot " + i, position);
-
-            UIButton@ button;
-            if (slot is null || !slot.GetComponent(@button))
+            const FVector2 position = isHotbar ? Slots::GetPosition(i, Items::HOTBAR_SIZE, 1)
+                : Slots::GetPosition(i - Items::HOTBAR_SIZE, Items::HOTBAR_SIZE, Items::BACKPACK_SIZE / Items::HOTBAR_SIZE);
+            if (!m_slots.Add(isHotbar ? hotbarObject : backpackObject, "Slot " + i, position)) {
+                m_slots.Clear();
                 return false;
-
-            m_buttons.pushBack(button);
-            m_names.pushBack(FindText(slot, "Name"));
-            m_counts.pushBack(FindText(slot, "Count"));
-            m_highlights.pushBack(slot.GetOrCreateChild("Selected"));
-
-            /// заведомо отличается от показываемого: первый ShowSlot заполнит ячейку
-            m_shownNames.pushBack("-");
-            m_shownCounts.pushBack(0xFFFFFFFF);
-            m_shownHighlights.pushBack(true);
+            }
         }
-
         return true;
-    }
-
-    /// Ячейка, созданная прежним экземпляром скрипта, находится по имени; иначе создается из префаба
-    private GameObject@ GetSlot(GameObject@ parent, const String&in name, const FVector2&in position)
-    {
-        GameObject@ slot = parent.GetOrCreateChild(name);
-        UIButton@ button;
-        if (slot !is null && slot.GetComponent(@button))
-            return slot;
-
-        /// GetOrCreateChild создал пустой объект
-        if (slot !is null)
-            slot.Destroy();
-
-        @slot = cast<GameObject>(gameObject.GetScene().InstanceFromFile(Path(slotPrefab)));
-        if (slot is null)
-            return null;
-
-        slot.SetName(name);
-        slot.SetLayer("UI");
-        if (!slot.MoveToTree(parent)) {
-            slot.Destroy();
-            return null;
-        }
-
-        TransformRect@ rect = cast<TransformRect>(slot.GetTransform());
-        if (rect !is null) {
-            rect.SetSize(FVector2(slotSize, slotSize));
-            rect.SetAnchoredPosition(position);
-        }
-
-        return slot;
-    }
-
-    private TextMesh@ FindText(GameObject@ slot, const String&in name)
-    {
-        GameObject@ child = slot.GetOrCreateChild(name);
-        TextMesh@ text;
-        if (child !is null)
-            child.GetComponent(@text);
-        return text;
     }
 }

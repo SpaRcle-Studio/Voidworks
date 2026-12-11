@@ -2,8 +2,9 @@
     "items": [
         { "id": "stone", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Stone.prefab" },
         { "id": "flint", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab" },
-        { "id": "stick", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab", "fuel": 240 },
-        { "id": "log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab", "fuel": 900 },
+        { "id": "stick", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab", "fuel": 240, "fuelHeat": 700 },
+        { "id": "log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab", "fuel": 900, "fuelHeat": 820 },
+        { "id": "charcoal", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Charcoal.prefab", "fuel": 1000, "fuelHeat": 1150 },
         { "id": "fiber", "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Fiber.prefab" },
         { "id": "berries", "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab", "food": 0.08, "water": 0.08 },
         { "id": "flask", "maxStack": 1, "prefab": "Voidworks/Prefabs/Items/Flask.prefab", "filledItem": "flask_water" },

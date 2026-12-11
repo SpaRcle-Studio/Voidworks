@@ -165,6 +165,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     float groundSearch = 200.0f;
 
     private Vector<Structure@> m_structures;
+    /// состояния работающих деталей, огонь печей
+    private BlocksView@ m_blocks;
     private uint m_revision = 0;
     private bool m_areChunksDirty = false;
     private String m_body;
@@ -199,6 +201,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         /// после перезагрузки скриптов хендлы на объекты потеряны: набор запрашивается заново
         m_structures.clear();
         m_isSubscribed = false;
+        @m_blocks = BlocksView();
+        m_blocks.Init(this);
         m_groundLayers.ExcludeTag(structureTag);
         ConsoleCommands::Register("structures", "structures", "structures on this body", this);
     }
@@ -206,6 +210,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     void OnDestroy()
     {
         ConsoleCommands::Unregister(this);
+        if (m_blocks !is null)
+            m_blocks.Shutdown();
         if (Structures::local is this)
             @Structures::local = null;
     }
@@ -230,6 +236,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         UpdateFootprints();
 
         UpdateChunks();
+        m_blocks.Update(dt, gameObject.GetTransform().GetGlobalTranslation());
     }
 
     private void UpdateChunks()
@@ -310,7 +317,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             return true;
         }
 
-        return false;
+        return m_blocks.Handle(message);
     }
 
     private Structure@ AddStructure(const BuildGridRecord&in record)
@@ -355,6 +362,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
 
         const BuildPart previous = structure.grid.record.parts[uint(index)];
         BuildShape@ shape = structure.grid.Change(update.part);
+        if (update.part.installed < shape.definition.total)
+            m_blocks.Remove(update.grid, update.part.id);
         if (shape.definition.GetLook(previous.installed, previous.isOpen) != shape.definition.GetLook(update.part.installed, update.part.isOpen)
             || previous.isGrounded != update.part.isGrounded)
             GetChunk(structure, shape).isDirty = true;
@@ -381,6 +390,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
                 }
             }
             chunk.isDirty = true;
+            m_blocks.Remove(removed.grid, removed.parts[i]);
             structure.grid.Remove(uint(index));
         }
 
@@ -410,6 +420,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
 
     private void DestroyStructure(Structure@ structure)
     {
+        m_blocks.RemoveGrid(structure.grid.record.id);
         if (structure.object !is null)
             structure.object.Destroy();
         @structure.object = null;
@@ -456,6 +467,24 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
                 return m_structures[i];
         }
         return null;
+    }
+
+    /// Тело, постройки которого видит игрок
+    String GetBody() const
+    {
+        return m_body;
+    }
+
+    /// Центр детали в мире. false - такой детали нет
+    bool GetPartPosition(uint gridId, uint partId, FVector3&out position) const
+    {
+        Structure@ structure = Find(gridId);
+        const int index = structure is null ? -1 : structure.grid.FindPart(partId);
+        if (index < 0)
+            return false;
+
+        position = structure.ToWorld(GetBodyOrigin(), structure.grid.shapes[uint(index)].position);
+        return true;
     }
 
     FVector3 GetBodyOrigin() const
@@ -765,9 +794,10 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
                 continue;
             }
 
-            /// створка повёрнута на четверть оборота вокруг петли
-            const Quaternion leaf = shape.orientation * BuildMath::GetQuaternion(3);
-            const FVector3 hinge = FVector3(definition.hinge, 0.0f, 0.0f);
+            /// створка повёрнута на четверть оборота вокруг петли, крышка откинута назад чуть дальше
+            const Quaternion turn = definition.hasLid ? Quaternion(0.766f, 0.0f, 0.0f, 0.6428f) : BuildMath::GetQuaternion(3);
+            const Quaternion leaf = shape.orientation * turn;
+            const FVector3 hinge = definition.hasLid ? definition.lid : FVector3(definition.hinge, 0.0f, 0.0f);
             chunk.meshes[mesh].AddMesh(chunk.visualModels[visual], 0, shape.position + shape.orientation * hinge - leaf * hinge, leaf);
         }
     }

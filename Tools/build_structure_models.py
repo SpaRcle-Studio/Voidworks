@@ -175,7 +175,74 @@ def ThatchLayers(start, end, count, seed):
     return mesh
 
 
+def Merge(*meshes):
+    result = Mesh()
+    for mesh in meshes:
+        offset = len(result.positions)
+        result.positions += mesh.positions
+        result.uvs += mesh.uvs
+        result.normals += mesh.normals
+        result.faces += [tuple(i + offset for i in face) for face in mesh.faces]
+    return result
+
+
+def Planks(low, high, count, along, seed):
+    """A wall of boards stacked along Y (along = 1) or laid along Z (along = 2)"""
+    rng = random.Random(seed)
+    mesh = Mesh()
+    size = (high[along] - low[along]) / count
+    for i in range(count):
+        a, b = list(low), list(high)
+        a[along], b[along] = low[along] + size * i + 0.003, low[along] + size * (i + 1) - 0.003
+        mesh.Box(tuple(a), tuple(b), bevel=0.006, shift=rng.uniform(0.0, 3.0))
+    # the grain of the texture runs along V, the boards lie horizontally
+    mesh.uvs = [(v, u) for u, v in mesh.uvs]
+    return mesh
+
+
+def BuildChest():
+    """0.75 x 0.5 x 0.5, the front looks towards -Z, the lid turns around the line y = 0.12, z = 0.24"""
+    x, y, z, t, top = 0.36, 0.25, 0.23, 0.03, 0.12
+    posts = [((sx * (x - 0.01), -y, sz * (z - 0.01)), (sx * (x - 0.01), top, sz * (z - 0.01)), 0.03) for sx in (-1, 1) for sz in (-1, 1)]
+    Rods(posts, sides=6).Save("chest_frame")
+    Merge(
+        Planks((-x, -y + 0.02, -z), (x, top, -z + t), 3, 1, 30), Planks((-x, -y + 0.02, z - t), (x, top, z), 3, 1, 31),
+        Planks((-x, -y + 0.02, -z + t), (-x + t, top, z - t), 3, 1, 32), Planks((x - t, -y + 0.02, -z + t), (x, top, z - t), 3, 1, 33),
+        Planks((-x, -y + 0.02, -z), (x, -y + 0.05, z), 4, 2, 34)).Save("chest_body")
+    lid = Planks((-x - 0.015, top + 0.005, -z - 0.02), (x + 0.015, top + 0.05, z + 0.01), 4, 2, 35)
+    for side in (-0.24, 0.24):
+        lid.Box((side - 0.035, top + 0.05, -z - 0.01), (side + 0.035, top + 0.085, z), bevel=0.008, shift=side)
+    lid.Save("chest_lid")
+
+
+def BuildFurnace():
+    """A cell of stone with an opening towards -Z: the hearth is under the arch, the flue is at the back"""
+    StoneLayer((-0.5, -0.5, -0.5), (0.5, -0.28, 0.5), [2, 3, 2], 40).Save("furnace_base")
+    Merge(
+        StoneLayer((-0.5, -0.28, -0.46), (-0.2, -0.06, 0.48), [1, 1, 1], 41), StoneLayer((-0.5, -0.06, -0.46), (-0.2, 0.14, 0.48), [1, 1, 1, 1], 42),
+        StoneLayer((0.2, -0.28, -0.46), (0.5, -0.06, 0.48), [1, 1, 1, 1], 43), StoneLayer((0.2, -0.06, -0.46), (0.5, 0.14, 0.48), [1, 1, 1], 44),
+        StoneLayer((-0.2, -0.28, 0.24), (0.2, 0.14, 0.48), [2], 45)).Save("furnace_walls")
+    Merge(
+        StoneLayer((-0.48, 0.14, -0.44), (0.48, 0.32, 0.46), [1, 2, 3], 46), StoneLayer((-0.36, 0.32, -0.1), (0.36, 0.42, 0.42), [2, 2], 47),
+        StoneLayer((-0.17, 0.42, 0.06), (0.17, 0.5, 0.36), [1], 48)).Save("furnace_top")
+
+    inside = Mesh()
+    x, low, high, front, back = 0.195, -0.275, 0.135, -0.42, 0.235
+    for points in (
+            [(-x, low, back), (x, low, back), (x, high, back), (-x, high, back)],
+            [(-x, low, front), (-x, low, back), (-x, high, back), (-x, high, front)],
+            [(x, low, back), (x, low, front), (x, high, front), (x, high, back)],
+            [(-x, high, front), (-x, high, back), (x, high, back), (x, high, front)],
+            [(-x, low, back), (-x, low, front), (x, low, front), (x, low, back)]):
+        points = points[::-1]
+        inside.Quad(points, [(p[0] + p[2], p[1] + p[2]) for p in points])
+    inside.Save("furnace_inside")
+
+
 def Build():
+    BuildChest()
+    BuildFurnace()
+
     third = 1.0 / 3.0
     StoneLayer((-0.5, -0.5, -0.5), (0.5, -0.5 + third, 0.5), [2, 3], 1).Save("foundation_bottom")
     StoneLayer((-0.5, -0.5 + third, -0.5), (0.5, -0.5 + 2 * third, 0.5), [3, 2], 2).Save("foundation_middle")
@@ -193,14 +260,7 @@ def Build():
 
     window = [row for row in rows if not -0.16 < row[1] < 0.3]
     sides = [row for row in rows if -0.16 < row[1] < 0.3]
-    mesh = WickerRows(window, Left, Right, 12)
-    for part in (WickerRows(sides, Left, lambda y: -0.24, 13), WickerRows(sides, lambda y: 0.24, Right, 14)):
-        offset = len(mesh.positions)
-        mesh.positions += part.positions
-        mesh.uvs += part.uvs
-        mesh.normals += part.normals
-        mesh.faces += [tuple(i + offset for i in face) for face in part.faces]
-    mesh.Save("window_wicker")
+    Merge(WickerRows(window, Left, Right, 12), WickerRows(sides, Left, lambda y: -0.24, 13), WickerRows(sides, lambda y: 0.24, Right, 14)).Save("window_wicker")
     Rods([uprights[0], uprights[2], ((-0.24, -0.5, 0.0), (-0.24, 0.5, 0.0), 0.03), ((0.24, -0.5, 0.0), (0.24, 0.5, 0.0), 0.03),
           ((-0.26, -0.17, 0.0), (0.26, -0.17, 0.0), 0.035), ((-0.26, 0.3, 0.0), (0.26, 0.3, 0.0), 0.035)], sides=6).Save("window_frame")
 

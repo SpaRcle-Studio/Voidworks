@@ -128,6 +128,44 @@
             "materials": [ { "item": "stone", "count": 1 } ],
             "visuals": [ { "model": "stone_small", "material": "Stone" } ],
             "boxes": [ [ -0.25, -0.25, -0.25, 0.25, 0.25, 0.25 ] ]
+        },
+        {
+            "id": "chest", "size": [ 6, 4, 4 ], "step": 2,
+            "strength": 40, "lossUp": 10, "lossSide": 20, "lossHang": 60,
+            "materials": [ { "item": "log", "count": 2 }, { "item": "stick", "count": 4 }, { "item": "fiber", "count": 2 } ],
+            "visuals": [
+                { "model": "chest_frame", "material": "Log" },
+                { "model": "chest_body", "material": "Plank", "from": 0.5 },
+                { "model": "chest_lid", "material": "Plank", "from": 1, "isLeaf": true }
+            ],
+            "boxes": [ [ -0.375, -0.25, -0.25, 0.375, 0.2, 0.25 ] ],
+            "lid": [ 0.12, 0.24 ],
+            "storage": 18
+        },
+        {
+            "id": "furnace", "size": [ 8, 8, 8 ], "sink": 0.1,
+            "strength": 80, "lossUp": 5, "lossSide": 35, "lossHang": 80,
+            "materials": [ { "item": "stone", "count": 12 } ],
+            "visuals": [
+                { "model": "furnace_base", "material": "Stone" },
+                { "model": "furnace_walls", "material": "Stone", "from": 0.5 },
+                { "model": "furnace_top", "material": "Stone", "from": 1 },
+                { "model": "furnace_inside", "material": "Soot", "from": 1 }
+            ],
+            "boxes": [
+                [ -0.5, -0.5, -0.5, 0.5, -0.28, 0.5 ], [ -0.5, -0.28, -0.46, -0.2, 0.14, 0.48 ], [ 0.2, -0.28, -0.46, 0.5, 0.14, 0.48 ],
+                [ -0.2, -0.28, -0.1, 0.2, 0.14, 0.48 ], [ -0.48, 0.14, -0.44, 0.48, 0.42, 0.46 ]
+            ],
+            "furnace": {
+                "capacity": 3600, "chamber": 4, "fireTime": 25, "wallHeating": 360, "wallCooling": 2400,
+                "heat": 24, "heatRadius": 6, "heatTemperature": 400, "striker": "flint", "tinder": "fiber",
+                "drafts": [
+                    { "rate": 0.25, "heat": 0.4, "need": 0.03, "leak": 1 },
+                    { "rate": 0.5, "heat": 0.6, "need": 0.08, "leak": 1.5 },
+                    { "rate": 1, "heat": 0.85, "need": 0.2, "leak": 2 },
+                    { "rate": 1.8, "heat": 1, "need": 0.4, "leak": 3 }
+                ]
+            }
         }
     ]
 }

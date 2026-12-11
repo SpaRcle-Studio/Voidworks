@@ -1,0 +1,431 @@
+/// Работающие блоки - готовые детали построек с состоянием: хранилище (Parts.json: storage - число ячеек) и печь (furnace).
+/// Состояние BlockRecord хранит сервер (BlocksServer.as), игрок держит копию (BlocksView.as). Ход времени у обоих считает
+/// один и тот же код: между изменениями печь по сети не передаётся, каждый сам доводит её до текущего игрового времени.
+///
+/// Печь. Топливо горит в топке (fire - её температура), топка греет стенки (walls), стенки отдают тепло дому. Жар зависит
+/// от топлива (Items.json: fuelHeat), заслонки (drafts) и прогрева стенок: холодная печь полного жара не даёт. Открытой
+/// заслонке нужно много топлива: если его мало, холодный воздух отнимает жар. Когда огонь погас, открытая заслонка
+/// выпускает тепло.
+/// Камера обрабатывает предметы (Processes.json): пока температура топки в пределах процесса, он идёт, выше - предмет сгорает.
+
+namespace Blocks
+{
+    /// Ячейка блока i в командах перекладывания - FIRST_SLOT + i, ячейки инвентаря - с нуля
+    const uint FIRST_SLOT = 1000;
+    /// куда поместится
+    const uint ANY_SLOT = 3000;
+}
+
+class FurnaceDraft
+{
+    /// сколько секунд топлива сгорает за секунду
+    float rate = 1.0f;
+    /// доля жара топлива
+    float heat = 1.0f;
+    /// при какой доле полной топки заслонка даёт весь свой жар
+    float need = 0.2f;
+    /// во сколько раз быстрее остывают стенки без огня
+    float leak = 1.0f;
+}
+
+class FurnaceDefinition
+{
+    /// сколько секунд горения помещается в топку
+    float capacity = 3600.0f;
+    /// ячеек в камере, в каждой один предмет
+    uint chamber = 4;
+    /// за сколько секунд топка, стенки от топки и стенки в воздухе проходят большую часть пути до равновесия
+    float fireTime = 25.0f;
+    float wallHeating = 360.0f;
+    float wallCooling = 2400.0f;
+    /// градусы, которые добавляют стенки, прогретые до heatTemperature; к heatRadius метрам спадают до нуля
+    float heat = 24.0f;
+    float heatRadius = 6.0f;
+    float heatTemperature = 400.0f;
+    /// чем разжигают: striker остаётся, tinder расходуется. Горящий факел в руке заменяет оба
+    String striker;
+    String tinder;
+    Vector<FurnaceDraft> drafts;
+
+    void Load(JsonValueView@ entry)
+    {
+        capacity = Items::GetFloat(entry, "capacity", capacity);
+        chamber = uint(Items::GetFloat(entry, "chamber", float(chamber)));
+        fireTime = Items::GetFloat(entry, "fireTime", fireTime);
+        wallHeating = Items::GetFloat(entry, "wallHeating", wallHeating);
+        wallCooling = Items::GetFloat(entry, "wallCooling", wallCooling);
+        heat = Items::GetFloat(entry, "heat", heat);
+        heatRadius = Items::GetFloat(entry, "heatRadius", heatRadius);
+        heatTemperature = Items::GetFloat(entry, "heatTemperature", heatTemperature);
+        striker = String(entry.Get("striker").GetString());
+        tinder = String(entry.Get("tinder").GetString());
+
+        JsonValueView@ list = entry.Get("drafts");
+        for (uint i = 0; i < list.GetCount(); ++i) {
+            FurnaceDraft draft;
+            draft.rate = Items::GetFloat(list.At(i), "rate", draft.rate);
+            draft.heat = Items::GetFloat(list.At(i), "heat", draft.heat);
+            draft.need = Items::GetFloat(list.At(i), "need", draft.need);
+            draft.leak = Items::GetFloat(list.At(i), "leak", draft.leak);
+            drafts.pushBack(draft);
+        }
+    }
+}
+
+/// ------------------------------------------ процессы камеры ------------------------------------------
+
+class ProcessDefinition
+{
+    String input;
+    String output;
+    uint count = 1;
+    /// температура топки, при которой процесс идёт; maxTemperature 0 - верхней границы нет
+    float minTemperature = 100.0f;
+    float maxTemperature = 0.0f;
+    /// секунды игрового времени
+    float time = 60.0f;
+    /// сколько секунд выше maxTemperature предмет выдерживает
+    float endurance = 30.0f;
+}
+
+namespace Processes
+{
+    /// Глобальные переменные сбрасываются при перезагрузке скриптов: описания загружаются заново при первом обращении
+    Vector<ProcessDefinition@> definitions;
+    bool isLoaded = false;
+
+    void Load()
+    {
+        isLoaded = true;
+        definitions.clear();
+
+        JsonValue json;
+        if (!json.LoadResource("Voidworks/Items/Processes.json"))
+            return;
+
+        JsonValueView@ list = json.View().Get("processes");
+        for (uint i = 0; i < list.GetCount(); ++i) {
+            JsonValueView@ entry = list.At(i);
+
+            ProcessDefinition@ definition = ProcessDefinition();
+            definition.input = String(entry.Get("input").GetString());
+            definition.output = String(entry.Get("output").GetString());
+            definition.count = uint(Items::GetFloat(entry, "count", 1.0f));
+            definition.minTemperature = Items::GetFloat(entry, "minTemperature", definition.minTemperature);
+            definition.maxTemperature = Items::GetFloat(entry, "maxTemperature", definition.maxTemperature);
+            definition.time = Items::GetFloat(entry, "time", definition.time);
+            definition.endurance = Items::GetFloat(entry, "endurance", definition.endurance);
+
+            if (Items::Exists(definition.input) && Items::Exists(definition.output))
+                definitions.pushBack(definition);
+        }
+    }
+
+    /// null - предмет в камере не меняется
+    ProcessDefinition@ Find(const String&in item)
+    {
+        if (!isLoaded)
+            Load();
+
+        for (uint i = 0; i < definitions.size(); ++i) {
+            if (definitions[i].input == item)
+                return definitions[i];
+        }
+        return null;
+    }
+}
+
+/// ------------------------------------------ состояние ------------------------------------------
+
+class FurnaceState
+{
+    /// игровое время, до которого состояние посчитано; 0 - печь ещё не топили
+    double time = 0.0;
+    bool isLit = false;
+    /// секунды горения и средний жар топлива в топке
+    float fuel = 0.0f;
+    float fuelHeat = 0.0f;
+    /// номер положения заслонки в FurnaceDefinition::drafts
+    uint draft = 1;
+    float fire = Furnaces::AMBIENT;
+    float walls = Furnaces::AMBIENT;
+}
+
+namespace Furnaces
+{
+    const float AMBIENT = 10.0f;
+    /// топливо, попавшее в такую топку, загорается само
+    const float IGNITION = 300.0f;
+    /// шаг счёта не больше, секунды
+    const double STEP = 2.0;
+    const double MAX_STEPS = 2000.0;
+
+    /// Доля пути к равновесию с постоянной времени duration за dt: при любом dt устойчиво
+    float Approach(float dt, float duration)
+    {
+        return dt / (dt + duration);
+    }
+}
+
+class BlockRecord
+{
+    uint grid = 0;
+    uint part = 0;
+    /// ячейки хранилища или камеры печи
+    Inventory content;
+    /// секунды процесса и перегрева предметов камеры
+    Vector<float> progress;
+    Vector<float> overheat;
+    FurnaceState furnace;
+
+    void Reset(const BuildPartDefinition@ definition, uint gridId, uint partId)
+    {
+        grid = gridId;
+        part = partId;
+        const uint size = definition.furnace !is null ? definition.furnace.chamber : definition.storage;
+        content.SetSize(size);
+        progress.clear();
+        overheat.clear();
+        for (uint i = 0; i < size; ++i) {
+            progress.pushBack(0.0f);
+            overheat.pushBack(0.0f);
+        }
+    }
+
+    bool IsEmpty() const
+    {
+        for (uint i = 0; i < content.slots.size(); ++i) {
+            if (!content.slots[i].IsEmpty())
+                return false;
+        }
+        return true;
+    }
+
+    /// ------------------------------------------ перекладывание ------------------------------------------
+
+    private bool CanAccept(const BuildPartDefinition@ definition, const String&in item) const
+    {
+        return definition.furnace is null || Processes::Find(item) !is null;
+    }
+
+    private uint GetLimit(const BuildPartDefinition@ definition, const String&in item) const
+    {
+        return definition.furnace is null ? Items::GetMaxStack(item) : 1;
+    }
+
+    private void Put(uint slot, const String&in item, uint count)
+    {
+        content.slots[slot].item = item;
+        content.slots[slot].count = count;
+        progress[slot] = 0.0f;
+        overheat[slot] = 0.0f;
+    }
+
+    private void TakeFrom(uint slot, uint count)
+    {
+        content.Take(slot, count);
+        progress[slot] = 0.0f;
+        overheat[slot] = 0.0f;
+    }
+
+    /// Между инвентарём игрока и блоком (Blocks::FIRST_SLOT, ANY_SLOT). count 0 - вся стопка; на чужой предмет вся стопка
+    /// меняется местами. Одно и то же выполняют сервер и игрок. false - ничего не изменилось
+    bool Transfer(const BuildPartDefinition@ definition, Inventory& inventory, uint from, uint to, uint count)
+    {
+        const bool isFromBlock = from >= Blocks::FIRST_SLOT;
+        const uint source = isFromBlock ? from - Blocks::FIRST_SLOT : from;
+        if (isFromBlock ? !content.IsValidSlot(source) : !inventory.IsValidSlot(source))
+            return false;
+
+        const ItemStack stack = isFromBlock ? content.slots[source] : inventory.slots[source];
+        if (stack.IsEmpty())
+            return false;
+        if (count == 0 || count > stack.count)
+            count = stack.count;
+
+        if (to == Blocks::ANY_SLOT) {
+            if (isFromBlock) {
+                const uint left = inventory.Add(stack.item, count);
+                if (left == count)
+                    return false;
+                TakeFrom(source, count - left);
+                return true;
+            }
+
+            const uint stored = AddToBlock(definition, stack.item, count);
+            if (stored > 0)
+                inventory.Take(source, stored);
+            return stored > 0;
+        }
+
+        const bool isToBlock = to >= Blocks::FIRST_SLOT;
+        const uint target = isToBlock ? to - Blocks::FIRST_SLOT : to;
+        if ((isToBlock ? !content.IsValidSlot(target) : !inventory.IsValidSlot(target)) || (isFromBlock == isToBlock && source == target))
+            return false;
+        if (isToBlock && !CanAccept(definition, stack.item))
+            return false;
+
+        const ItemStack present = isToBlock ? content.slots[target] : inventory.slots[target];
+        const uint limit = isToBlock ? GetLimit(definition, stack.item) : Items::GetMaxStack(stack.item);
+
+        if (present.IsEmpty() || present.item == stack.item) {
+            const uint moved = present.count >= limit ? 0 : Items::Min(count, limit - present.count);
+            if (moved == 0)
+                return false;
+
+            if (isToBlock)
+                Put(target, stack.item, present.count + moved);
+            else {
+                inventory.slots[target].item = stack.item;
+                inventory.slots[target].count = present.count + moved;
+            }
+
+            if (isFromBlock)
+                TakeFrom(source, moved);
+            else
+                inventory.Take(source, moved);
+            return true;
+        }
+
+        /// обмен: обе стопки целиком и обе помещаются
+        if (count < stack.count || count > limit)
+            return false;
+        if (isFromBlock && (!CanAccept(definition, present.item) || present.count > GetLimit(definition, present.item)))
+            return false;
+
+        if (isToBlock)
+            Put(target, stack.item, stack.count);
+        else
+            inventory.slots[target] = stack;
+        if (isFromBlock)
+            Put(source, present.item, present.count);
+        else
+            inventory.slots[source] = present;
+        return true;
+    }
+
+    /// Сколько поместилось
+    private uint AddToBlock(const BuildPartDefinition@ definition, const String&in item, uint count)
+    {
+        if (!CanAccept(definition, item))
+            return 0;
+
+        const uint limit = GetLimit(definition, item);
+        uint left = count;
+        for (int pass = 0; pass < 2; ++pass) {
+            for (uint i = 0; i < content.slots.size() && left > 0; ++i) {
+                const bool isStarted = !content.slots[i].IsEmpty();
+                if (isStarted != (pass == 0) || (isStarted && (!(content.slots[i].item == item) || content.slots[i].count >= limit)))
+                    continue;
+
+                const uint stored = isStarted ? content.slots[i].count : 0;
+                const uint added = Items::Min(left, limit - stored);
+                Put(i, item, stored + added);
+                left -= added;
+            }
+        }
+        return count - left;
+    }
+
+    /// ------------------------------------------ огонь ------------------------------------------
+
+    /// Сколько штук топлива ещё поместится в топку
+    uint GetFuelRoom(const FurnaceDefinition@ definition, const ItemDefinition@ fuel) const
+    {
+        const float room = definition.capacity - furnace.fuel;
+        return fuel is null || fuel.fuel <= 0.0f || room <= 0.0f ? 0 : uint(room / fuel.fuel + 0.02f);
+    }
+
+    /// Холодное топливо сбивает жар, а в горячей топке загорается само
+    void AddFuel(const FurnaceDefinition@ definition, const ItemDefinition@ fuel, uint count)
+    {
+        const float added = fuel.fuel * float(count);
+        furnace.fuelHeat = (furnace.fuelHeat * furnace.fuel + fuel.fuelHeat * added) / (furnace.fuel + added);
+        furnace.fuel += added;
+        furnace.isLit = furnace.isLit || furnace.fire >= Furnaces::IGNITION;
+        furnace.fire -= (furnace.fire - Furnaces::AMBIENT) * 0.3f * Math::Min(added / definition.capacity, 1.0f);
+    }
+
+    /// Довести печь до игрового времени now
+    void Advance(const FurnaceDefinition@ definition, double now)
+    {
+        const double left = now - furnace.time;
+        const bool isCold = !furnace.isLit && furnace.walls < Furnaces::AMBIENT + 0.5f && furnace.fire < Furnaces::AMBIENT + 0.5f;
+        if (furnace.time <= 0.0 || left <= 0.0 || isCold) {
+            furnace.time = now;
+            return;
+        }
+
+        double step = Furnaces::STEP;
+        if (left > step * Furnaces::MAX_STEPS)
+            step = left / Furnaces::MAX_STEPS;
+
+        for (double passed = 0.0; passed < left; passed += step)
+            Step(definition, float(left - passed < step ? left - passed : step));
+        furnace.time = now;
+    }
+
+    private void Step(const FurnaceDefinition@ definition, float dt)
+    {
+        const FurnaceDraft@ draft = definition.drafts[furnace.draft < definition.drafts.size() ? furnace.draft : 0];
+
+        float target = furnace.walls;
+        if (furnace.isLit) {
+            furnace.fuel -= draft.rate * dt;
+            if (furnace.fuel <= 0.0f) {
+                furnace.fuel = 0.0f;
+                furnace.isLit = false;
+            }
+            else
+                target = GetFlame(definition, draft);
+        }
+
+        furnace.fire += (target - furnace.fire) * Furnaces::Approach(dt, definition.fireTime);
+        const float cooling = definition.wallCooling / (furnace.isLit ? 1.0f : draft.leak);
+        furnace.walls += (furnace.fire - furnace.walls) * Furnaces::Approach(dt, definition.wallHeating)
+            - (furnace.walls - Furnaces::AMBIENT) * Furnaces::Approach(dt, cooling);
+
+        for (uint i = 0; i < content.slots.size(); ++i) {
+            if (!content.slots[i].IsEmpty())
+                StepProcess(i, dt);
+        }
+    }
+
+    /// Температура, к которой идёт топка с огнём
+    private float GetFlame(const FurnaceDefinition@ definition, const FurnaceDraft@ draft) const
+    {
+        const float heat = furnace.fuelHeat - Furnaces::AMBIENT;
+        const float filling = Math::Min(furnace.fuel / (definition.capacity * draft.need), 1.0f);
+        const float warmth = Math::Clamp((furnace.walls - Furnaces::AMBIENT) / (heat * 0.55f), 0.0f, 1.0f);
+        return Furnaces::AMBIENT + heat * draft.heat * (0.55f + 0.45f * filling) * (0.6f + 0.4f * warmth);
+    }
+
+    private void StepProcess(uint slot, float dt)
+    {
+        const ProcessDefinition@ process = Processes::Find(content.slots[slot].item);
+        if (process is null || furnace.fire < process.minTemperature)
+            return;
+
+        if (process.maxTemperature > 0.0f && furnace.fire > process.maxTemperature) {
+            overheat[slot] += dt;
+            if (overheat[slot] >= process.endurance)
+                TakeFrom(slot, 0);
+            return;
+        }
+
+        progress[slot] += dt;
+        if (progress[slot] >= process.time)
+            Put(slot, process.output, process.count);
+    }
+
+    /// Сколько градусов печь добавляет на расстоянии distance: греют стенки, поэтому и после огня
+    float GetHeatAt(const FurnaceDefinition@ definition, float distance) const
+    {
+        const float closeness = 1.0f - distance / definition.heatRadius;
+        if (closeness <= 0.0f)
+            return 0.0f;
+
+        const float warmth = Math::Clamp((furnace.walls - Furnaces::AMBIENT) / (definition.heatTemperature - Furnaces::AMBIENT), 0.0f, 1.0f);
+        return definition.heat * warmth * closeness * closeness * (3.0f - 2.0f * closeness);
+    }
+}

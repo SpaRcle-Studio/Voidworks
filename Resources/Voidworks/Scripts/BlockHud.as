@@ -1,0 +1,274 @@
+/// Окно открытого работающего блока (BlocksView.as) над рюкзаком: Storage - ячейки хранилища, Furnace - печь: шкалы огня,
+/// стенок и топлива, топка, камера и заслонка. Кнопки вызывают методы через события в префабе UI, предметы перекладывает
+/// InventoryHud. Строка Hint говорит, что мешает делу.
+
+namespace Blocks
+{
+    /// ячейка топки: принимает топливо, но ничего не хранит
+    const uint FIRE_SLOT = 2000;
+
+    /// Выставляет BlockHud каждый кадр: глобальные переменные сбрасываются при перезагрузке скриптов
+    BlockHud@ hud;
+}
+
+class BlockGauge
+{
+    TextMesh@ value;
+    TransformRect@ fill;
+    String shownValue = "-";
+    float shownAmount = -1.0f;
+}
+
+class BlockHud : ScriptBehaviour
+{
+    uint columns = 9;
+    /// положение топки и первой ячейки камеры в окне печи
+    float fireX = -14.0f;
+    float chamberX = 71.0f;
+    float slotsY = 18.0f;
+    /// верх шкалы температуры
+    float maxTemperature = 1200.0f;
+    float refreshInterval = 0.25f;
+
+    private GameObject@ m_storage;
+    private GameObject@ m_furnace;
+    private SlotsView m_storageSlots;
+    /// ячейка 0 - топка, остальные - камера
+    private SlotsView m_furnaceSlots;
+    private Vector<BlockGauge@> m_gauges;
+    private Vector<GameObject@> m_draftMarks;
+    private RectAnchors m_anchors;
+
+    /// -1 - еще не выставлялось
+    private int m_isStorageShown = -1;
+    private int m_isFurnaceShown = -1;
+    private uint m_shownRevision = 0;
+    private int m_shownPicked = -1;
+    private bool m_isShown = false;
+    private float m_timer = 0.0f;
+
+    void Awake()
+    {
+        /// хендлы на нативные объекты после перезагрузки скриптов null - разметка находится заново по именам
+        @m_storage = null;
+        m_isShown = false;
+    }
+
+    void OnDestroy()
+    {
+        if (Blocks::hud is this)
+            @Blocks::hud = null;
+    }
+
+    void Update(float dt)
+    {
+        @Blocks::hud = this;
+        if (!EnsureLayout())
+            return;
+
+        BuildPartDefinition@ definition = Blocks::local !is null ? Blocks::local.GetOpenDefinition() : null;
+        const BlockRecord@ record = Blocks::local !is null ? Blocks::local.GetOpenRecord() : null;
+        const bool isOpen = definition !is null && record !is null && PlayerItems::IsInventoryOpen();
+        m_isStorageShown = SetShown(m_storage, isOpen && definition.furnace is null, m_isStorageShown);
+        m_isFurnaceShown = SetShown(m_furnace, isOpen && definition.furnace !is null, m_isFurnaceShown);
+        if (!isOpen) {
+            m_isShown = false;
+            return;
+        }
+
+        m_timer -= dt;
+        const bool isChanged = !m_isShown || Blocks::local.GetRevision() != m_shownRevision || InventoryPick::slot != m_shownPicked;
+        if (!isChanged && (definition.furnace is null || m_timer > 0.0f))
+            return;
+
+        if (!m_isShown)
+            Menu::SetText(definition.furnace is null ? m_storage : m_furnace, "Title", Localization::Get(definition.GetNameId()));
+
+        m_isShown = true;
+        m_timer = refreshInterval;
+        m_shownRevision = Blocks::local.GetRevision();
+        m_shownPicked = InventoryPick::slot;
+        if (definition.furnace is null)
+            ShowStorage(record);
+        else
+            ShowFurnace(record, definition.furnace);
+    }
+
+    /// Ячейка под курсором: Blocks::FIRST_SLOT + номер, Blocks::FIRE_SLOT или -1
+    int FindHoveredSlot() const
+    {
+        if (m_isStorageShown == 1) {
+            const int slot = m_storageSlots.FindHovered();
+            return slot < 0 ? -1 : int(Blocks::FIRST_SLOT) + slot;
+        }
+        if (m_isFurnaceShown == 1) {
+            const int slot = m_furnaceSlots.FindHovered();
+            return slot < 0 ? -1 : (slot == 0 ? int(Blocks::FIRE_SLOT) : int(Blocks::FIRST_SLOT) + slot - 1);
+        }
+        return -1;
+    }
+
+    private int SetShown(GameObject@ object, bool isShown, int wasShown)
+    {
+        const int state = isShown ? 1 : 0;
+        if (state != wasShown)
+            object.SetEnabled(isShown);
+        return state;
+    }
+
+    /// ------------------------------------------ хранилище ------------------------------------------
+
+    private void ShowStorage(const BlockRecord@ record)
+    {
+        const uint count = record.content.slots.size();
+        if (m_storageSlots.GetCount() != count) {
+            m_storageSlots.Clear();
+            GameObject@ parent = m_storage.GetOrCreateChild("Slots");
+            for (uint i = 0; i < count; ++i)
+                m_storageSlots.Add(parent, "Slot " + i, Slots::GetPosition(i, columns, (count + columns - 1) / columns));
+        }
+
+        for (uint i = 0; i < m_storageSlots.GetCount(); ++i) {
+            const ItemStack stack = record.content.slots[i];
+            m_storageSlots.Show(i, stack.item, Slots::DescribeCount(stack.count), int(Blocks::FIRST_SLOT + i) == InventoryPick::slot);
+        }
+    }
+
+    /// ------------------------------------------ печь ------------------------------------------
+
+    private void ShowFurnace(const BlockRecord@ record, const FurnaceDefinition@ definition)
+    {
+        if (m_furnaceSlots.GetCount() != definition.chamber + 1) {
+            m_furnaceSlots.Clear();
+            m_furnaceSlots.Add(m_furnace, "Fire", FVector2(fireX, slotsY));
+            for (uint i = 0; i < definition.chamber; ++i)
+                m_furnaceSlots.Add(m_furnace, "Slot " + i, FVector2(chamberX + Slots::STEP * float(i), slotsY));
+        }
+
+        const FurnaceState state = record.furnace;
+        ShowGauge(0, Localization::Get("block.degrees", "value", "" + int(state.fire + 0.5f)), state.fire / maxTemperature);
+        ShowGauge(1, Localization::Get("block.degrees", "value", "" + int(state.walls + 0.5f)), state.walls / maxTemperature);
+
+        const FurnaceDraft draft = definition.drafts[state.draft < definition.drafts.size() ? state.draft : 0];
+        ShowGauge(2, Localization::Get("block.minutes", "value", "" + int(state.fuel / draft.rate / 60.0f + 0.5f)), state.fuel / definition.capacity);
+
+        m_furnaceSlots.Show(0, "", "", state.isLit);
+        for (uint i = 0; i < definition.chamber && i + 1 < m_furnaceSlots.GetCount(); ++i) {
+            const ItemStack stack = record.content.slots[i];
+            const ProcessDefinition@ process = stack.IsEmpty() ? null : Processes::Find(stack.item);
+            const String note = process !is null && record.progress[i] > 0.0f
+                ? "" + int(record.progress[i] / process.time * 100.0f) + "%" : Slots::DescribeCount(stack.count);
+            m_furnaceSlots.Show(i + 1, stack.item, note, int(Blocks::FIRST_SLOT + i) == InventoryPick::slot);
+        }
+
+        for (uint i = 0; i < m_draftMarks.size(); ++i) {
+            if (m_draftMarks[i] !is null && m_draftMarks[i].IsEnabled() != (i == state.draft))
+                m_draftMarks[i].SetEnabled(i == state.draft);
+        }
+        Menu::SetInteractable(m_furnace, "LightButton", !state.isLit);
+        Menu::SetText(m_furnace, "Hint", GetHint(record, definition));
+    }
+
+    /// Самое важное из того, что происходит с печью
+    private String GetHint(const BlockRecord@ record, const FurnaceDefinition@ definition) const
+    {
+        const FurnaceState state = record.furnace;
+        for (uint i = 0; i < record.content.slots.size(); ++i) {
+            const ProcessDefinition@ process = record.content.slots[i].IsEmpty() ? null : Processes::Find(record.content.slots[i].item);
+            if (process is null)
+                continue;
+
+            const String item = Items::GetNameLink(process.input);
+            if (process.maxTemperature > 0.0f && state.fire > process.maxTemperature)
+                return Localization::Get("furnace.too_hot", "item", item, "max", "" + int(process.maxTemperature));
+            if (state.isLit || state.fire >= process.minTemperature)
+                return Localization::Get(process.maxTemperature > 0.0f ? "furnace.process" : "furnace.process_from", "item", item,
+                    "result", Items::GetNameLink(process.output), "min", "" + int(process.minTemperature), "max", "" + int(process.maxTemperature));
+        }
+
+        if (state.isLit)
+            return Localization::Get(state.fuel < definition.capacity * 0.1f ? "furnace.low_fuel" : "furnace.burning");
+        if (state.walls > 60.0f && state.draft > 0)
+            return Localization::Get("furnace.close_draft");
+        return Localization::Get(state.fuel > 0.0f ? "furnace.unlit" : "furnace.empty");
+    }
+
+    private void ShowGauge(uint index, const String&in value, float amount)
+    {
+        BlockGauge@ gauge = m_gauges[index];
+        if (!(gauge.shownValue == value) && gauge.value !is null) {
+            gauge.shownValue = value;
+            gauge.value.text = value;
+        }
+
+        amount = Math::Clamp(amount, 0.0f, 1.0f);
+        if (gauge.fill is null || Math::Abs(amount - gauge.shownAmount) < 0.002f)
+            return;
+        gauge.shownAmount = amount;
+        m_anchors.min = FVector2(0.0f, 0.0f);
+        m_anchors.max = FVector2(amount, 1.0f);
+        gauge.fill.anchors = m_anchors;
+    }
+
+    /// ------------------------------------------ кнопки ------------------------------------------
+
+    void OnDraft0() { SetDraft(0); }
+    void OnDraft1() { SetDraft(1); }
+    void OnDraft2() { SetDraft(2); }
+    void OnDraft3() { SetDraft(3); }
+
+    private void SetDraft(uint draft)
+    {
+        if (Blocks::local !is null)
+            Blocks::local.SetDraft(draft);
+    }
+
+    void OnLight()
+    {
+        if (Blocks::local !is null)
+            Blocks::local.Light();
+    }
+
+    /// ------------------------------------------ разметка ------------------------------------------
+
+    private bool EnsureLayout()
+    {
+        if (m_storage !is null)
+            return true;
+
+        @m_storage = gameObject.GetOrCreateChild("Storage");
+        @m_furnace = gameObject.GetOrCreateChild("Furnace");
+        if (m_storage is null || m_furnace is null)
+            return false;
+
+        m_isStorageShown = -1;
+        m_isFurnaceShown = -1;
+        m_storageSlots.Clear();
+        m_furnaceSlots.Clear();
+
+        m_gauges.clear();
+        AddGauge("FireGauge");
+        AddGauge("WallsGauge");
+        AddGauge("FuelGauge");
+
+        m_draftMarks.clear();
+        for (int i = 0; i < 4; ++i) {
+            GameObject@ button = m_furnace.GetOrCreateChild("Draft" + i);
+            m_draftMarks.pushBack(button !is null ? button.GetOrCreateChild("Selected") : null);
+        }
+        return true;
+    }
+
+    private void AddGauge(const String&in name)
+    {
+        BlockGauge@ gauge = BlockGauge();
+        GameObject@ object = m_furnace.GetOrCreateChild(name);
+        if (object !is null) {
+            @gauge.value = Menu::FindText(object, "Value");
+            GameObject@ track = object.GetOrCreateChild("Track");
+            GameObject@ fill = track !is null ? track.GetOrCreateChild("Fill") : null;
+            @gauge.fill = fill !is null ? cast<TransformRect>(fill.GetTransform()) : null;
+        }
+        m_gauges.pushBack(gauge);
+    }
+}

@@ -31,6 +31,7 @@ class WorldSaveData
 
     Vector<BuildGridRecord> grids;
     uint nextGridId = 1;
+    Vector<BlockRecord> blocks;
 
     Vector<WaterSave> water;
 }

@@ -53,6 +53,8 @@ class ItemDefinition
     bool burnsAway = false;
     /// предмет - топливо: на сколько секунд продлевает горение
     float fuel = 0.0f;
+    /// температура его пламени в прогретой печи с открытой заслонкой (Blocks.as)
+    float fuelHeat = 700.0f;
     /// предмет в руке сгорает за heldBurnTime секунд (одна штука из стопки)
     float heldBurnTime = 0.0f;
 
@@ -149,6 +151,7 @@ namespace Items
             definition.maxBurnTime = GetFloat(entry, "maxBurnTime", 0.0f);
             definition.burnsAway = entry.Has("burnsAway") && entry.Get("burnsAway").GetBool();
             definition.fuel = GetFloat(entry, "fuel", 0.0f);
+            definition.fuelHeat = GetFloat(entry, "fuelHeat", definition.fuelHeat);
             definition.heldBurnTime = GetFloat(entry, "heldBurnTime", 0.0f);
 
             if (!definition.id.empty())
@@ -375,8 +378,14 @@ class Inventory
 
     void Reset()
     {
+        SetSize(Items::INVENTORY_SIZE);
+    }
+
+    /// Пустые ячейки
+    void SetSize(uint size)
+    {
         slots.clear();
-        for (uint i = 0; i < Items::INVENTORY_SIZE; ++i)
+        for (uint i = 0; i < size; ++i)
             slots.pushBack(ItemStack());
     }
 

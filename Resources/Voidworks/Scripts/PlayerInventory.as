@@ -119,6 +119,38 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return m_isOpen;
     }
 
+    /// Рюкзак открывается и закрывается вместе с работающим блоком (BlocksView.as)
+    void SetOpen(bool isOpen)
+    {
+        m_isOpen = isOpen;
+    }
+
+    /// Между инвентарём и открытым блоком. false - ничего не изменилось
+    bool Transfer(BlockRecord& record, const BuildPartDefinition@ definition, uint from, uint to, uint count)
+    {
+        if (!record.Transfer(definition, m_inventory, from, to, count))
+            return false;
+        ++m_revision;
+        return true;
+    }
+
+    /// -1 - предмета нет
+    int FindSlot(const String&in item) const
+    {
+        for (uint i = 0; i < m_inventory.slots.size(); ++i) {
+            if (m_inventory.slots[i].item == item)
+                return int(i);
+        }
+        return -1;
+    }
+
+    /// Выбранное в панели топливо, пусто - выбрано другое
+    String GetSelectedFuelId() const
+    {
+        ItemDefinition@ fuel = GetSelectedFuel();
+        return fuel is null ? "" : fuel.id;
+    }
+
     uint GetSelected() const
     {
         return m_selected;
@@ -603,6 +635,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             Drop(m_selected, input.GetKey(KeyCode::LCtrl) ? 0 : 1);
 
         if (input.GetKeyDown(KeyCode::R)) {
+            if (Building::FeedFurnace())
+                return;
             if (canFeedTarget && !target.burnsAway && GetSelectedFuel() !is null)
                 RequestFuel(m_worldItems[uint(m_target)].id, m_selected);
             else if (canFeedTarget && target.boilFuel > 0.0f && GetSelectedBoilable() !is null)

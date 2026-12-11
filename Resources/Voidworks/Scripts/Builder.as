@@ -1,7 +1,8 @@
 /// Строительство своим игроком: работает, пока в руке инструмент строителя (Items.json: tool "build").
 /// ПКМ - поставить каркас выбранной детали туда, где виден силуэт; ЛКМ (держать) - вкладывать материалы в деталь под
 /// прицелом; X (держать) - снимать их обратно; R - повернуть, T - наклонить, B - список деталей (BuildMenu.as),
-/// Ctrl - начать новую постройку, а не продолжать соседнюю. Без инструмента E открывает и закрывает двери.
+/// Ctrl - начать новую постройку, а не продолжать соседнюю. Без инструмента E открывает двери и работающие блоки
+/// (Blocks.as), R с топливом в выбранной ячейке - подбрасывает в печь.
 ///
 /// Место детали. Прицел на постройке: ячейка или грань у точки попадания, а если она занята - соседняя в ту сторону, куда
 /// прицел сдвинут от центра. Прицел мимо: самая дальняя вдоль взгляда ячейка, которая касается постройки рядом. Иначе
@@ -149,6 +150,10 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         if (index >= 0) {
             m_promptKey.pushBack(int(structure.grid.record.parts[uint(index)].installed));
             m_promptKey.pushBack(structure.grid.record.parts[uint(index)].isOpen ? 1 : 0);
+            if (structure.grid.shapes[uint(index)].definition.furnace !is null) {
+                m_promptKey.pushBack(GetFireTemperature());
+                m_promptKey.pushBack(int(PlayerItems::local.GetSelected()));
+            }
         }
 
         bool isChanged = m_promptKey.size() != m_shownPromptKey.size() || !(m_problem == m_shownProblem);
@@ -206,8 +211,13 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         BuildPartDefinition@ definition = structure.grid.shapes[uint(index)].definition;
         const bool isFinished = part.installed >= definition.total;
 
-        if (!IsActive())
-            return definition.IsDoor() && isFinished ? Localization::Get(part.isOpen ? "build.close" : "build.open") : "";
+        if (!IsActive()) {
+            if (!isFinished)
+                return "";
+            if (definition.IsBlock())
+                return DescribeBlock(definition);
+            return definition.IsDoor() ? Localization::Get(part.isOpen ? "build.close" : "build.open") : "";
+        }
         if (isFinished)
             return "";
 
@@ -217,6 +227,45 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
             "installed", "" + part.installed, "total", "" + definition.total);
     }
 
+    /// Огонь печи под прицелом, с шагом 10 градусов
+    private int GetFireTemperature() const
+    {
+        const BlockRecord@ record = Blocks::local !is null ? Blocks::local.GetRecord(m_targetGrid, m_targetPart) : null;
+        return int((record !is null ? record.furnace.fire : Furnaces::AMBIENT) / 10.0f + 0.5f) * 10;
+    }
+
+    private String DescribeBlock(const BuildPartDefinition@ definition) const
+    {
+        if (definition.furnace is null)
+            return Localization::Get("build.use", "part", definition.GetNameLink());
+
+        const String fuel = PlayerItems::local !is null ? PlayerItems::local.GetSelectedFuelId() : "";
+        return Localization::Get(fuel.empty() ? "build.furnace" : "build.furnace_fuel", "part", definition.GetNameLink(),
+            "value", "" + GetFireTemperature(), "fuel", Items::GetNameLink(fuel));
+    }
+
+    /// Описание готового работающего блока под прицелом, null - там его нет
+    private BuildPartDefinition@ FindTargetBlock() const
+    {
+        Structure@ structure = m_hasTarget && Structures::local !is null ? Structures::local.Find(m_targetGrid) : null;
+        const int index = structure is null ? -1 : structure.grid.FindPart(m_targetPart);
+        if (index < 0)
+            return null;
+
+        BuildPartDefinition@ definition = structure.grid.shapes[uint(index)].definition;
+        return definition.IsBlock() && structure.grid.record.parts[uint(index)].installed >= definition.total ? definition : null;
+    }
+
+    bool FeedFurnace()
+    {
+        BuildPartDefinition@ definition = IsActive() ? null : FindTargetBlock();
+        if (definition is null || definition.furnace is null || Blocks::local is null || PlayerItems::local.GetSelectedFuelId().empty())
+            return false;
+
+        Blocks::local.RequestFuel(m_targetGrid, m_targetPart, PlayerItems::local.GetSelected(), 1);
+        return true;
+    }
+
     /// ------------------------------------------ кадр ------------------------------------------
 
     void Update(float dt)
@@ -224,6 +273,11 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         @Building::local = this;
 
         Input@ input = Input::Instance();
+        if (Blocks::IsOpen() && !input.IsKeyboardCaptured() && input.GetKeyDown(KeyCode::E)) {
+            Blocks::local.Close();
+            return;
+        }
+
         const bool isReady = Session::IsInGame() && Structures::local !is null && LocalPlayer::local !is null && LocalPlayer::local.IsSpawned()
             && !PlayerControl::IsBlocked() && !PlayerItems::IsInventoryOpen();
         const bool isActive = isReady && IsActive();
@@ -272,8 +326,12 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         UpdatePrompt(isActive);
 
         if (!isActive) {
-            if (m_hasTarget && input.GetKeyDown(KeyCode::E))
-                ToggleDoor();
+            if (m_hasTarget && input.GetKeyDown(KeyCode::E)) {
+                if (FindTargetBlock() !is null && Blocks::local !is null)
+                    Blocks::local.Open(m_targetGrid, m_targetPart);
+                else
+                    ToggleDoor();
+            }
             return;
         }
 

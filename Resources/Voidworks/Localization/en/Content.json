@@ -8,6 +8,8 @@
         "stick.count": "{count, plural, one{# stick} other{# sticks}}",
         "log": "Log",
         "log.count": "{count, plural, one{# log} other{# logs}}",
+        "charcoal": "Charcoal",
+        "charcoal.count": "{count} charcoal",
         "fiber": "Plant fiber",
         "fiber.short": "Fiber",
         "fiber.count": "{count} plant fiber",
@@ -40,7 +42,9 @@
         "roof": "Thatch roof",
         "gable": "Wicker gable",
         "stairs": "Log stairs",
-        "stone_small": "Small stone block"
+        "stone_small": "Small stone block",
+        "chest": "Chest",
+        "furnace": "Furnace"
     },
     "harvest": {
         "tree": "Tree",

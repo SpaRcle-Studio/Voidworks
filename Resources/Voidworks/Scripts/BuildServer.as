@@ -5,6 +5,7 @@ class BuildServer
 {
     private Vector<BuildGrid@> m_grids;
     private uint m_nextGridId = 1;
+    private BlocksServer m_blocks;
 
     /// Подписки: игрок m_subscribers[i] получает постройки тела m_subscribedBodies[i]
     private Vector<uint> m_subscribers;
@@ -23,6 +24,7 @@ class BuildServer
         m_subscribers.clear();
         m_subscribedBodies.clear();
         m_nextGridId = 1;
+        m_blocks.Clear();
     }
 
     void Store(WorldSaveData&inout data) const
@@ -31,6 +33,7 @@ class BuildServer
         for (uint i = 0; i < m_grids.size(); ++i)
             data.grids.pushBack(m_grids[i].record);
         data.nextGridId = m_nextGridId;
+        m_blocks.Store(data);
     }
 
     void Restore(const WorldSaveData&in data)
@@ -39,10 +42,25 @@ class BuildServer
         for (uint i = 0; i < data.grids.size(); ++i) {
             BuildGrid@ grid = BuildGrid();
             grid.SetRecord(data.grids[i]);
+            CloseLids(grid);
             if (!grid.IsEmpty())
                 m_grids.pushBack(grid);
         }
         m_nextGridId = data.nextGridId;
+        m_blocks.Restore(data, this);
+    }
+
+    /// Крышку держит открытой игрок, а после загрузки её никто не держит
+    private void CloseLids(BuildGrid@ grid)
+    {
+        for (uint i = 0; i < grid.shapes.size(); ++i) {
+            if (!grid.shapes[i].definition.hasLid || !grid.record.parts[i].isOpen)
+                continue;
+
+            BuildPart part = grid.record.parts[i];
+            part.isOpen = false;
+            grid.Change(part);
+        }
     }
 
     /// false - сообщение не о строительстве
@@ -83,12 +101,13 @@ class BuildServer
 
         BuildDropsCommand@ dropsCommand = cast<BuildDropsCommand>(message);
         if (dropsCommand !is null) {
-            const BuildDrops drops = dropsCommand.drops;            for (uint i = 0; i < drops.items.size() && i < drops.counts.size() && i < drops.positions.size() && i < drops.ups.size(); ++i)
+            const BuildDrops drops = dropsCommand.drops;
+            for (uint i = 0; i < drops.items.size() && i < drops.counts.size() && i < drops.positions.size() && i < drops.ups.size(); ++i)
                 items.SpawnItem(session, drops.body, drops.items[i], drops.counts[i], drops.positions[i], drops.ups[i]);
             return true;
         }
 
-        return false;
+        return m_blocks.Handle(session, players, player, message, items, this);
     }
 
     private BuildGrid@ FindGrid(uint id) const
@@ -98,6 +117,55 @@ class BuildServer
                 return m_grids[i];
         }
         return null;
+    }
+
+    /// ------------------------------------------ для работающих блоков ------------------------------------------
+
+    /// Описание готовой детали, если она работающий блок; иначе null
+    BuildPartDefinition@ FindBlock(uint gridId, uint partId) const
+    {
+        BuildGrid@ grid = FindGrid(gridId);
+        const int index = grid is null ? -1 : grid.FindPart(partId);
+        if (index < 0)
+            return null;
+
+        BuildPartDefinition@ definition = grid.shapes[uint(index)].definition;
+        return definition.IsBlock() && grid.record.parts[uint(index)].installed >= definition.total ? definition : null;
+    }
+
+    String GetBody(uint gridId) const
+    {
+        BuildGrid@ grid = FindGrid(gridId);
+        return grid is null ? "" : grid.record.body;
+    }
+
+    /// Всем, кто видит постройку
+    void SendToGrid(NetworkSession@ session, uint gridId, const SerializedValue&in data)
+    {
+        SendToBody(session, GetBody(gridId), data);
+    }
+
+    void SetOpen(NetworkSession@ session, uint gridId, uint partId, bool isOpen)
+    {
+        BuildGrid@ grid = FindGrid(gridId);
+        const int index = grid is null ? -1 : grid.FindPart(partId);
+        if (index < 0 || grid.record.parts[uint(index)].isOpen == isOpen)
+            return;
+
+        BuildPart part = grid.record.parts[uint(index)];
+        part.isOpen = isOpen;
+        grid.Change(part);
+        SendPart(session, grid, part);
+    }
+
+    void Notify(NetworkSession@ session, uint player, const String&in textId)
+    {
+        WorldNotice notice;
+        notice.textId = textId;
+
+        SerializedValue data;
+        if (data.Store(notice))
+            session.SendTo(player, data);
     }
 
     /// ------------------------------------------ детали ------------------------------------------
@@ -170,13 +238,14 @@ class BuildServer
             return;
 
         BuildPart part = grid.record.parts[uint(index)];
-        if (!items.GiveItem(session, players, player, grid.shapes[uint(index)].definition.GetNextItem(part.installed - 1))) {
-            WorldNotice notice;
-            notice.textId = "notice.no_room";
+        BuildPartDefinition@ definition = grid.shapes[uint(index)].definition;
+        if (definition.IsBlock() && part.installed >= definition.total && !m_blocks.Remove(command.grid, command.part, definition)) {
+            Notify(session, player, definition.furnace !is null ? "notice.furnace_in_use" : "notice.storage_not_empty");
+            return;
+        }
 
-            SerializedValue data;
-            if (data.Store(notice))
-                session.SendTo(player, data);
+        if (!items.GiveItem(session, players, player, definition.GetNextItem(part.installed - 1))) {
+            Notify(session, player, "notice.no_room");
             return;
         }
 
@@ -199,13 +268,8 @@ class BuildServer
     {
         BuildGrid@ grid = FindGrid(command.grid);
         const int index = grid is null ? -1 : grid.FindPart(command.part);
-        if (index < 0 || !grid.shapes[uint(index)].definition.IsDoor() || grid.record.parts[uint(index)].isOpen == command.isOpen)
-            return;
-
-        BuildPart part = grid.record.parts[uint(index)];
-        part.isOpen = command.isOpen;
-        grid.Change(part);
-        SendPart(session, grid, part);
+        if (index >= 0 && grid.shapes[uint(index)].definition.IsDoor())
+            SetOpen(session, command.grid, command.part, command.isOpen);
     }
 
     /// ------------------------------------------ опора ------------------------------------------
@@ -263,6 +327,7 @@ class BuildServer
                 collapse.drops.counts.pushBack(count / 2);
                 collapse.drops.positions.pushBack(grid.GetBodyPosition(grid.shapes[falling[i]]));
             }
+            m_blocks.Spill(grid.record.id, part.id, grid.GetBodyPosition(grid.shapes[falling[i]]), collapse.drops);
         }
 
         grid.RemoveParts(removed);
@@ -356,5 +421,6 @@ class BuildServer
         SerializedValue data;
         if (data.Store(snapshot))
             session.SendTo(player, data);
+        m_blocks.SendSnapshot(session, player, body, this);
     }
 }

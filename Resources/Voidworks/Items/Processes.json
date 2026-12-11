@@ -1,0 +1,6 @@
+{
+    "processes": [
+        { "input": "log", "output": "charcoal", "count": 2, "minTemperature": 280, "maxTemperature": 620, "time": 240, "endurance": 40 },
+        { "input": "flask_water", "output": "flask_boiled", "minTemperature": 100, "time": 45 }
+    ]
+}

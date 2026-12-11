@@ -226,6 +226,43 @@ class ItemsServer
         return true;
     }
 
+    bool HasItem(PlayersServer@ players, uint player, const String&in item)
+    {
+        @m_players = players;
+        return m_players.records[GetInventory(player)].inventory.Count(item) > 0;
+    }
+
+    /// null - ячейка пуста
+    ItemDefinition@ GetSlotDefinition(PlayersServer@ players, uint player, uint slot)
+    {
+        @m_players = players;
+        const uint index = GetInventory(player);
+        if (!m_players.records[index].inventory.IsValidSlot(slot) || m_players.records[index].inventory.slots[slot].IsEmpty())
+            return null;
+        return Items::Get(m_players.records[index].inventory.slots[slot].item);
+    }
+
+    /// Возвращает, сколько взято
+    uint TakeSlot(NetworkSession@ session, PlayersServer@ players, uint player, uint slot, uint count)
+    {
+        @m_players = players;
+        const uint index = GetInventory(player);
+        const uint taken = m_players.records[index].inventory.Take(slot, count);
+        if (taken > 0)
+            SendInventory(session, player, index);
+        return taken;
+    }
+
+    /// Между инвентарём игрока и работающим блоком
+    void Transfer(NetworkSession@ session, PlayersServer@ players, uint player, BlockRecord@ record, const BuildPartDefinition@ definition,
+        uint from, uint to, uint count)
+    {
+        @m_players = players;
+        const uint index = GetInventory(player);
+        record.Transfer(definition, m_players.records[index].inventory, from, to, count);
+        SendInventory(session, player, index);
+    }
+
     /// Капсула остаётся в мире навсегда, ткань и стропы парашюта - обычные предметы
     private void LandCapsule(NetworkSession@ session, uint player, CapsuleLanded@ landed)
     {

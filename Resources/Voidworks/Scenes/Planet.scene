@@ -42,6 +42,8 @@ use numeric depth: false
 															-a:samplers
 					-v:name
 						-s:Skybox
+					-v:layer
+						-s:Skybox
 					-o:transform
 						-v:type
 							-s:Transform3D
@@ -2322,24 +2324,24 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:762
+									-f:1220
 								-v:y
-									-f:510
+									-f:776
 							-o:size
 								-v:x
-									-f:1016
+									-f:1626.67
 								-v:y
-									-f:680
+									-f:1034.67
 							-o:offsetMin
 								-v:x
-									-f:254
+									-f:406.667
 								-v:y
-									-f:170
+									-f:258.667
 							-o:offsetMax
 								-v:x
-									-f:1270
+									-f:2033.33
 								-v:y
-									-f:850
+									-f:1293.33
 							-o:anchors
 								-o:min
 								-o:max

@@ -25,6 +25,9 @@
 /// Песок у кромки океана: до какой высоты над уровнем и ширина перехода (м)
 [[const]] float PLANET_BEACH_HEIGHT = 2.0;
 [[const]] float PLANET_BEACH_FADE = 2.5;
+/// Пояс глины за песком: ширина у озера и высота над пляжем у океана (м)
+[[const]] float PLANET_CLAY_LAKE_WIDTH = 25.0;
+[[const]] float PLANET_CLAY_SEA_HEIGHT = 8.0;
 
 bool planetHasSea() {
     return planetSeed.w > PLANET_NO_SEA;
@@ -196,6 +199,22 @@ float planetWaterSand(vec3 up, float height) {
         sand = max(sand, 1.0 - smoothstep(planetLakeWaterRadius(lake.w), lake.w + PLANET_LAKE_BANK_WIDTH * 1.5, distance));
     }
     return sand;
+}
+
+/// 0..1: пояс глины у водоёма - 1 до внешней кромки песка и под водой, за ней спадает к 0 на ширине пояса
+float planetWaterClayZone(vec3 up, float height) {
+    float zone = 0.0;
+    if (planetHasSea()) {
+        zone = 1.0 - smoothstep(planetSeaLevel() + PLANET_BEACH_HEIGHT + PLANET_BEACH_FADE,
+            planetSeaLevel() + PLANET_BEACH_HEIGHT + PLANET_BEACH_FADE + PLANET_CLAY_SEA_HEIGHT, height);
+    }
+
+    vec4 lake = planetLakeAt(up);
+    if (lake.w > 0.0) {
+        float sandEdge = lake.w + PLANET_LAKE_BANK_WIDTH * 1.5;
+        zone = max(zone, 1.0 - smoothstep(sandEdge, sandEdge + PLANET_CLAY_LAKE_WIDTH, planetLakeDistance(up, lake)));
+    }
+    return zone;
 }
 
 #endif

@@ -43,7 +43,7 @@ def GroundHasMaterials(session):
     session.Expect(output.startswith("materials:"), f"material: {output}")
     materials = [(int(id), float(share)) for id, share in MATERIAL_PATTERN.findall(output)]
     session.Expect(len(materials) > 0, f"no materials under the crosshair: {output}")
-    session.Expect(all(id in (0, 1, 2) for id, _ in materials), f"unexpected material ids: {output}")
+    session.Expect(all(id in (0, 1, 2, 3) for id, _ in materials), f"unexpected material ids: {output}")
     session.Expect(abs(sum(share for _, share in materials) - 1.0) < 0.05, f"shares do not sum to one: {output}")
 
 

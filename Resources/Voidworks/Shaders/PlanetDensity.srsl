@@ -7,7 +7,7 @@ ShaderType Compute;
 
 #include <Engine/Shaders/MarchingCubes/materials.srsl>
 
-/// Материалы: 0 - трава, 1 - камень, 2 - песок / сухая земля
+/// Материалы: 0 - трава, 1 - камень, 2 - песок / сухая земля, 3 - глина
 struct Voxel {
     float density;
     uint materialIds;
@@ -172,19 +172,34 @@ void compute() {
 
     float waterSand = planetWaterSand(up, height);
 
-    float rock = smoothstep(0.55, 0.9, slope) * (1.0 - waterSand);
+    float steep = smoothstep(0.55, 0.9, slope);
+
+    /// Глина у воды: на поверхности - пятнами за полосой песка, под ней - пластом, который выше коренного камня
+    float clayZone = planetWaterClayZone(up, height) * (1.0 - steep);
+    float clayPatches = smoothstep(-0.05, 0.25, gradientNoise((up * seaRadius + planetSeed.zxy * 1000.0) / 14.0));
+    float claySurface = clayPatches * (1.0 - waterSand);
+    float clayLayer = smoothstep(0.3 + 0.5 * lodMeters, 0.8 + lodMeters, depth) * (1.0 - smoothstep(3.0 + lodMeters, 4.5 + 2.0 * lodMeters, depth));
+    float clay = clayZone * max(claySurface, clayLayer);
+
+    float rock = steep * (1.0 - waterSand);
     rock = max(rock, smoothstep(900.0, 1300.0, altitude));
     /// под поверхностью и в пещерах - камень
     /// Пороги растут с вокселем LOD, иначе вдали вершина берёт вес "камня" у соседнего глубокого вокселя
-    rock = max(rock, smoothstep(2.0 + lodMeters, 6.0 + 2.0 * lodMeters, depth));
+    rock = max(rock, smoothstep(2.0 + lodMeters, 6.0 + 2.0 * lodMeters, depth) * (1.0 - clay));
     rock = max(rock, smoothstep(-6.0 - lodMeters, 0.0, cave));
+    clay = clay * (1.0 - rock);
 
     float sand = (1.0 - smoothstep(-160.0, -90.0, altitude)) + smoothstep(0.25, 0.55, biome) * 0.8;
-    sand = max(clamp(sand, 0.0, 1.0), waterSand) * (1.0 - rock);
+    sand = max(clamp(sand, 0.0, 1.0), waterSand) * (1.0 - rock) * (1.0 - clayZone * clayLayer);
 
-    float grass = clamp(1.0 - rock - sand, 0.0, 1.0);
+    float grass = clamp(1.0 - rock - sand - clay, 0.0, 1.0);
 
-    TerrainMaterials materials = terrainMaterials3(vec3(grass, rock, sand));
+    TerrainMaterials materials = terrainMaterialsEmpty();
+    materials = terrainMaterialsAdd(materials, 0u, grass);
+    materials = terrainMaterialsAdd(materials, 1u, rock);
+    materials = terrainMaterialsAdd(materials, 2u, sand);
+    materials = terrainMaterialsAdd(materials, 3u, clay);
+    materials = terrainMaterialsNormalize(materials);
 
     Voxel voxel;
     voxel.density = density;

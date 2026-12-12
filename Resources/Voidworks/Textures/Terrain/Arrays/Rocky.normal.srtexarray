@@ -1,0 +1,17 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-a:layers
+		-k:i
+			-o:d
+				-v:path
+					-s:Voidworks/Textures/Terrain/rock_face_nor_gl_2k.jpg
+		-k:i
+			-o:d
+				-v:path
+					-s:Voidworks/Textures/Terrain/rock_face_nor_gl_2k.jpg
+		-k:i
+			-o:d
+				-v:path
+					-s:Voidworks/Textures/Terrain/coast_sand_01_nor_gl_2k.jpg

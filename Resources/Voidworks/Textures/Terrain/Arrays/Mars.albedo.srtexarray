@@ -1,0 +1,38 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-a:layers
+		-k:i
+			-o:d
+				-v:path
+					-s:Voidworks/Textures/Terrain/rock_face_diff_2k.jpg
+				-o:color
+					-v:x
+						-f:0.62
+					-v:y
+						-f:0.32
+					-v:z
+						-f:0.18
+		-k:i
+			-o:d
+				-v:path
+					-s:Voidworks/Textures/Terrain/rock_face_diff_2k.jpg
+				-o:color
+					-v:x
+						-f:0.45
+					-v:y
+						-f:0.28
+					-v:z
+						-f:0.2
+		-k:i
+			-o:d
+				-v:path
+					-s:Voidworks/Textures/Terrain/coast_sand_01_diff_2k.jpg
+				-o:color
+					-v:x
+						-f:0.72
+					-v:y
+						-f:0.42
+					-v:z
+						-f:0.24

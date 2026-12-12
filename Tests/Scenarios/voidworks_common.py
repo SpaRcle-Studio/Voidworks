@@ -16,6 +16,12 @@ SPAWN_TIMEOUT = 180.0
 LANDING_ITEMS = 4
 
 OBJECTS_PATTERN = re.compile(r"objects within \S+ m: (\d+), checksum (\S+); .*world items (\d+)")
+LEAF_PATTERN = re.compile(r"leaf \d+ at (-?\d+)")
+
+
+def LeafAngles(engine):
+    """Angles of the animated door leaves and lids of the "structures" console command in degrees, 0 - closed"""
+    return [int(value) for value in LEAF_PATTERN.findall(engine.Console("structures"))]
 
 
 def Objects(engine, arguments="5"):

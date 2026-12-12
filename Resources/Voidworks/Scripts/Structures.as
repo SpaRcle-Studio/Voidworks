@@ -2,9 +2,10 @@
 /// Постройка - объект под поверхностью тела, внутри - куски CHUNK_CELLS ячеек: у куска одно статическое тело из коробок
 /// (chunkPrefab) и по одному мешу на материал (MeshCombiner). Кусок собирается заново целиком, поэтому он небольшой и
 /// пересобирается, только когда вид или столкновения его деталей изменились, не больше одного за кадр.
+/// Створки с клипом (StructureLeaf) - отдельные объекты куска, они переживают пересборку и открываются анимацией.
 /// Игрок, изменивший грунт, проверяет, какие детали рядом остались на земле (BuildGroundReport), а из-за кого постройка
 /// обрушилась - куда лягут обломки.
-/// Консоль: structures.
+/// Консоль: structures - постройки, углы створок с клипом (leaf <деталь> at <градусы>) и положение игрока.
 
 namespace Structures
 {
@@ -93,6 +94,20 @@ class StructureFootprints
     }
 }
 
+/// Створка с клипом (BuildPartDefinition::leafAnimation): объект Leaf в точке петли, Hinge под ним поворачивает Animator.
+/// Клип - открытие, скорость Animator +1 открывает, -1 закрывает с того же места
+class StructureLeaf
+{
+    uint part = 0;
+    /// вид детали без состояния двери: другой - створка собирается заново
+    int look = 0;
+    bool isOpen = false;
+    bool isUsed = false;
+    GameObject@ object;
+    Transform@ hinge;
+    Animator@ animator;
+}
+
 class StructureChunk
 {
     int x = 0;
@@ -101,6 +116,7 @@ class StructureChunk
     GameObject@ object;
     CollisionShape@ shape;
     Vector<BuildShape@> shapes;
+    Vector<StructureLeaf@> leaves;
 
     /// меш материала materials[i]; counts[i] - сколько в нём моделей
     Vector<String> materials;
@@ -783,6 +799,9 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             chunk.counts[i] = 0;
         }
 
+        for (uint i = 0; i < chunk.leaves.size(); ++i)
+            chunk.leaves[i].isUsed = false;
+
         Vector<AABB> boxes;
         for (uint i = 0; i < chunk.shapes.size(); ++i) {
             const BuildShape@ shape = chunk.shapes[i];
@@ -791,13 +810,21 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
 
             if (shape.isGrounded && shape.maxX > shape.minX && shape.maxZ > shape.minZ)
                 chunk.AddFootprint(shape);
-            AddVisuals(chunk, shape, structure.grid.record.parts[shape.index].installed, structure.grid.record.parts[shape.index].isOpen);
+            AddVisuals(chunk, shape, structure.grid.record.parts[shape.index]);
+        }
+
+        for (uint i = chunk.leaves.size(); i > 0; --i) {
+            if (chunk.leaves[i - 1].isUsed)
+                continue;
+            chunk.leaves[i - 1].object.Destroy();
+            chunk.leaves.erase(i - 1);
         }
 
         if (boxes.size() == 0) {
             chunk.object.Destroy();
             @chunk.object = null;
             @chunk.shape = null;
+            chunk.leaves.clear();
             chunk.materials.clear();
             chunk.meshes.clear();
             chunk.meshObjects.clear();
@@ -816,14 +843,21 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         }
     }
 
-    private void AddVisuals(StructureChunk@ chunk, const BuildShape@ shape, uint installed, bool isOpen)
+    private void AddVisuals(StructureChunk@ chunk, const BuildShape@ shape, const BuildPart&in part)
     {
         const BuildPartDefinition@ definition = shape.definition;
-        const float progress = float(installed) / float(definition.total) + 0.001f;
+        const float progress = float(part.installed) / float(definition.total) + 0.001f;
+        const bool isAnimated = !definition.leafAnimation.empty();
+        bool hasLeaf = false;
 
         for (uint i = 0; i < definition.visuals.size(); ++i) {
             if (progress < definition.visuals[i].from)
                 continue;
+
+            if (isAnimated && definition.visuals[i].isLeaf) {
+                hasLeaf = true;
+                continue;
+            }
 
             const uint visual = definition.visuals[i].index;
             if (chunk.visualMeshes[visual] < 0) {
@@ -834,7 +868,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             const uint mesh = uint(chunk.visualMeshes[visual]);
             ++chunk.counts[mesh];
 
-            if (!isOpen || !definition.visuals[i].isLeaf) {
+            if (!part.isOpen || !definition.visuals[i].isLeaf) {
                 chunk.meshes[mesh].AddMesh(chunk.visualModels[visual], 0, shape.position, shape.orientation);
                 continue;
             }
@@ -842,9 +876,85 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             /// створка повёрнута на четверть оборота вокруг петли, крышка откинута назад чуть дальше
             const Quaternion turn = definition.hasLid ? Quaternion(0.766f, 0.0f, 0.0f, 0.6428f) : BuildMath::GetQuaternion(3);
             const Quaternion leaf = shape.orientation * turn;
-            const FVector3 hinge = definition.hasLid ? definition.lid : FVector3(definition.hinge, 0.0f, 0.0f);
+            const FVector3 hinge = GetHinge(definition);
             chunk.meshes[mesh].AddMesh(chunk.visualModels[visual], 0, shape.position + shape.orientation * hinge - leaf * hinge, leaf);
         }
+
+        if (hasLeaf)
+            UpdateLeaf(chunk, shape, part, progress);
+    }
+
+    private FVector3 GetHinge(const BuildPartDefinition@ definition) const
+    {
+        return definition.hasLid ? definition.lid : FVector3(definition.hinge, 0.0f, 0.0f);
+    }
+
+    private void UpdateLeaf(StructureChunk@ chunk, const BuildShape@ shape, const BuildPart&in part, float progress)
+    {
+        const int look = shape.definition.GetLook(part.installed, false);
+        StructureLeaf@ leaf;
+        for (uint i = 0; i < chunk.leaves.size(); ++i) {
+            if (chunk.leaves[i].part == part.id) {
+                @leaf = chunk.leaves[i];
+                break;
+            }
+        }
+
+        if (leaf !is null && leaf.look != look) {
+            leaf.object.Destroy();
+            @leaf.object = null;
+        }
+
+        if (leaf is null) {
+            @leaf = StructureLeaf();
+            leaf.part = part.id;
+            chunk.leaves.pushBack(leaf);
+        }
+
+        leaf.isUsed = true;
+        if (leaf.object is null) {
+            leaf.look = look;
+            leaf.isOpen = part.isOpen;
+            CreateLeaf(chunk, shape, leaf, progress);
+            return;
+        }
+
+        if (leaf.isOpen != part.isOpen) {
+            leaf.isOpen = part.isOpen;
+            if (leaf.animator !is null)
+                leaf.animator.speed = leaf.isOpen ? 1.0f : -1.0f;
+        }
+    }
+
+    private void CreateLeaf(StructureChunk@ chunk, const BuildShape@ shape, StructureLeaf@ leaf, float progress)
+    {
+        const BuildPartDefinition@ definition = shape.definition;
+        const FVector3 hinge = GetHinge(definition);
+
+        @leaf.object = chunk.object.CreateChild("Leaf");
+        leaf.object.GetTransform().SetTranslation(shape.position + shape.orientation * hinge);
+        leaf.object.GetTransform().SetQuaternion(shape.orientation);
+        GameObject@ pivot = leaf.object.CreateChild("Hinge");
+        @leaf.hinge = pivot.GetTransform();
+
+        for (uint i = 0; i < definition.visuals.size(); ++i) {
+            if (!definition.visuals[i].isLeaf || progress < definition.visuals[i].from)
+                continue;
+
+            GameObject@ visual = pivot.CreateChild("Visual");
+            visual.GetTransform().SetTranslation(hinge * -1.0f);
+            Mesh3D@ mesh = cast<Mesh3D@>(visual.GetOrCreateComponent("Mesh3D"));
+            mesh.meshPath = Path(definition.visuals[i].model);
+            mesh.SetMaterial(Path(definition.visuals[i].material));
+            mesh.castShadows = true;
+        }
+
+        @leaf.animator = cast<Animator@>(leaf.object.GetOrCreateComponent("Animator"));
+        if (leaf.animator is null)
+            return;
+        leaf.animator.SetClip(Path(definition.leafAnimation));
+        leaf.animator.SetClipNormalizedTime(leaf.isOpen ? 1.0f : 0.0f);
+        leaf.animator.speed = leaf.isOpen ? 1.0f : -1.0f;
     }
 
     private uint GetMesh(StructureChunk@ chunk, const String&in material)
@@ -924,6 +1034,15 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             }
             output += "\n" + grid.record.id + ": parts " + grid.record.parts.size() + ", unfinished " + unfinished + ", on the ground " + grounded
                 + ", weakest support " + String::FromFloat(weakest, 0);
+
+            for (uint j = 0; j < m_structures[i].chunks.size(); ++j) {
+                const StructureChunk@ chunk = m_structures[i].chunks[j];
+                for (uint k = 0; k < chunk.leaves.size(); ++k) {
+                    const FVector3 angles = chunk.leaves[k].hinge.GetRotation();
+                    const float angle = Math::Max(Math::Abs(angles.x), Math::Max(Math::Abs(angles.y), Math::Abs(angles.z)));
+                    output += ", leaf " + chunk.leaves[k].part + " at " + String::FromFloat(angle, 0);
+                }
+            }
 
             const FVector3 player = m_structures[i].ToGrid(GetBodyOrigin(), gameObject.GetTransform().GetGlobalTranslation());
             output += ", player at " + String::FromFloat(player.x, 2) + " " + String::FromFloat(player.y, 2) + " " + String::FromFloat(player.z, 2);

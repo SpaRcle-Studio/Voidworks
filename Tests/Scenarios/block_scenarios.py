@@ -4,7 +4,7 @@ import re
 
 from srengine_automation import scenario
 
-from voidworks_common import PLANET, PROJECT, LaunchClient, LaunchHost, Objects, Port, WaitLoaded, WaitSpawned
+from voidworks_common import PLANET, PROJECT, LaunchClient, LaunchHost, LeafAngles, Objects, Port, WaitLoaded, WaitSpawned
 
 FURNACE_PATTERN = re.compile(r"furnace, (\w+), (lit|out), fire (-?\d+), walls (-?\d+), fuel (\d+), draft (\d+), items:(.*)")
 
@@ -66,7 +66,7 @@ def SaveAndLoad(session, engine):
 
 @scenario(timeout=420, tags=["voidworks", "blocks", "network", "save"], project=PROJECT, scene=PLANET)
 def ChestIsSharedAndSaved(session):
-    """Both players see the same chest, the contents survive saving and fall out with the chest"""
+    """Both players see the same chest and its lid open, the contents survive saving and fall out with the chest"""
     port = Port()
     host = LaunchHost(session, port)
     client = LaunchClient(session, port)
@@ -78,6 +78,8 @@ def ChestIsSharedAndSaved(session):
     Give(session, host, stone=10, log=3)
     host.Console("block open")
     session.Eventually(lambda: "open, items:" in host.Console("block"), timeout=10, message="the chest did not open")
+    session.Eventually(lambda: LeafAngles(host) == [100], timeout=5, message="the host does not see the lid open")
+    session.Eventually(lambda: LeafAngles(client) == [100], timeout=20, message="the client does not see the lid open")
     host.Console(f"block move {Slot(host, 'stone')} 1004 6")
     host.Console(f"block move {Slot(host, 'log')} 3000")
     session.Eventually(lambda: host.Console("block").endswith("items: log x3 stone x6"), timeout=10, message=f"wrong chest: {host.Console('block')}")
@@ -91,6 +93,7 @@ def ChestIsSharedAndSaved(session):
     session.Expect(Count(client, "log") == 2, f"the client got: {client.Console('inventory')}")
     client.Console("block close")
     host.Console("block close")
+    session.Eventually(lambda: LeafAngles(host) == [0], timeout=5, message="the lid did not close")
 
     session.Step("save and load")
     client.Console("disconnect")

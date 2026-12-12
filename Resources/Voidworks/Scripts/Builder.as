@@ -9,7 +9,7 @@
 /// деталь начинает новую постройку на земле под прицелом, сетка повёрнута по взгляду.
 /// Консоль: build <деталь> <x> <y> <z> [поворот] - готовая деталь даром в ближайшей постройке (координаты - центр
 /// в единицах BuildMath::UNIT), в новой - перед игроком; build_site [вперёд] - координаты следующих build считаются
-/// в новой постройке.
+/// в новой постройке; door [open|close] - открыть, закрыть или переключить ближайшую дверь.
 
 class Builder : ScriptBehaviour, IConsoleCommandHandler
 {
@@ -89,6 +89,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         @Building::local = this;
         ConsoleCommands::Register("build", "build <part> <x> <y> <z> [rotation]", "place a finished part for free in the nearest structure", this);
         ConsoleCommands::Register("build_site", "build_site [forward]", "the next 'build' starts a new structure ahead of the player", this);
+        ConsoleCommands::Register("door", "door [open|close]", "open, close or toggle the nearest door", this);
     }
 
     void OnDestroy()
@@ -792,7 +793,49 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
             output = BuildCommand(arguments);
             return true;
         }
+
+        if (command == "door") {
+            output = DoorCommand(arguments);
+            return true;
+        }
         return false;
+    }
+
+    private String DoorCommand(const String&in arguments)
+    {
+        if (!Session::IsInGame() || Structures::local is null)
+            return "not in a game";
+
+        const FVector3 player = gameObject.GetTransform().GetGlobalTranslation() - Structures::local.GetBodyOrigin();
+        Structure@ structure;
+        int index = -1;
+        float nearest = structureRange;
+        for (uint i = 0; i < Structures::local.GetCount(); ++i) {
+            Structure@ current = Structures::local.Get(i);
+            for (uint j = 0; j < current.grid.shapes.size(); ++j) {
+                if (!current.grid.shapes[j].definition.IsDoor())
+                    continue;
+                const float distance = (current.ToWorld(FVector3::Zero(), current.grid.shapes[j].position) - player).Length();
+                if (distance >= nearest)
+                    continue;
+                nearest = distance;
+                @structure = current;
+                index = int(j);
+            }
+        }
+
+        if (structure is null)
+            return "no door nearby";
+
+        BuildOpenCommand command;
+        command.grid = structure.grid.record.id;
+        command.part = structure.grid.record.parts[uint(index)].id;
+        command.isOpen = arguments == "open" || (!(arguments == "close") && !structure.grid.record.parts[uint(index)].isOpen);
+
+        SerializedValue data;
+        if (!data.Store(command) || !Session::client.Send(data))
+            return "not sent";
+        return "door " + command.part + (command.isOpen ? " opens" : " closes");
     }
 
     private String BuildCommand(const String&in arguments)

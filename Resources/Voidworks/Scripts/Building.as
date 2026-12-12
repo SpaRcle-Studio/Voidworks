@@ -7,7 +7,8 @@
 /// Поля описания: size - размер в единицах; step - шаг установки (8 - по ячейкам, 2 - по подсетке); sink - на сколько метров
 /// первая деталь новой постройки уходит в землю; tilts - доступные наклоны (BuildMath::Rotate); visuals - модели
 /// Models/Building, from - с какой доли вложенных материалов видна, isLeaf - створка двери; boxes - столкновения в осях
-/// детали, closedBoxes и openBoxes - добавка закрытой и открытой двери; hinge - X петли; lid - Y и Z петли крышки.
+/// детали, closedBoxes и openBoxes - добавка закрытой и открытой двери; hinge - X петли; lid - Y и Z петли крышки;
+/// leafAnimation - клип открытия створки из Animations/Building (кривые объекта Hinge), без него створка поворачивается сразу.
 /// Тепло (Rooms.as), на квадратный метр: heatLoss - сколько уходит сквозь деталь, airLeak - щели, openLeak - они же у
 /// открытой двери; seals - наружные стороны наклонной детали, остальные её стороны открыты.
 /// storage и furnace - работающий блок (Blocks.as).
@@ -148,6 +149,7 @@ class BuildPartDefinition
     float hinge = 0.0f;
     bool hasLid = false;
     FVector3 lid;
+    String leafAnimation;
 
     /// стена помещения (Rooms.as); heatLoss 0 - не закрывает ничего
     float heatLoss = 0.0f;
@@ -314,6 +316,8 @@ namespace BuildParts
                 definition.hasLid = true;
                 definition.lid = FVector3(0.0f, float(lid.At(0).GetNumber()), float(lid.At(1).GetNumber()));
             }
+            if (entry.Has("leafAnimation"))
+                definition.leafAnimation = "Voidworks/Animations/Building/" + String(entry.Get("leafAnimation").GetString()) + ".animation";
 
             definition.heatLoss = Items::GetFloat(entry, "heatLoss", 0.0f);
             definition.airLeak = Items::GetFloat(entry, "airLeak", 0.0f);

@@ -4,7 +4,7 @@ import re
 
 from srengine_automation import scenario
 
-from voidworks_common import PLANET, PROJECT, LaunchClient, LaunchHost, Objects, Port, WaitLoaded, WaitSpawned
+from voidworks_common import PLANET, PROJECT, LaunchClient, LaunchHost, LeafAngles, Objects, Port, WaitLoaded, WaitSpawned
 
 STRUCTURE_PATTERN = re.compile(r"parts (\d+), unfinished (\d+), on the ground (\d+), weakest support (-?\d+)")
 
@@ -114,7 +114,7 @@ def StructuresAreSharedAndSaved(session):
 
 @scenario(timeout=300, tags=["voidworks", "build"], project=PROJECT, scene=PLANET)
 def WalkIntoTheHut(session):
-    """Collisions: the closed door stops the player, the open one does not"""
+    """Collisions: the closed door stops the player, the open one does not; the leaf swings open and closed"""
     host = LaunchHost(session, Port())
     Hut(session, host)
     host.WaitSeconds(1.5)
@@ -130,6 +130,7 @@ def WalkIntoTheHut(session):
     host.WaitSeconds(0.3)
     outside = DistanceToHut()
     session.Expect(-1.2 < outside < 0.0, f"the player did not stop at the door: {outside}")
+    session.Expect(LeafAngles(host) == [0], f"the door leaf is not closed: {LeafAngles(host)}")
 
     session.Step("open and enter")
     host.Key("E")
@@ -139,11 +140,18 @@ def WalkIntoTheHut(session):
     host.WaitSeconds(0.3)
     session.Screenshot("host", "inside")
     session.Expect(DistanceToHut() > 1.0, f"the player did not enter: {DistanceToHut()}")
+    session.Eventually(lambda: LeafAngles(host) == [90], timeout=5, message="the door leaf did not open")
 
     session.Step("leave")
     host.Key("S", seconds=1.0)
     host.WaitSeconds(0.3)
     session.Expect(DistanceToHut() < -0.5, f"the player is stuck in the door: {DistanceToHut()}")
+
+    session.Step("close")
+    output = host.Console("door close")
+    session.Expect(output.endswith("closes"), f"door close: {output}")
+    session.Eventually(lambda: LeafAngles(host) == [0], timeout=5, message="the door leaf did not close")
+    session.Screenshot("host", "closed")
 
 
 @scenario(timeout=300, tags=["voidworks", "build"], project=PROJECT, scene=PLANET)

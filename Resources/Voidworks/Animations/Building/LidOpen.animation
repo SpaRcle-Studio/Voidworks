@@ -1,0 +1,45 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-o:asset
+		-v:type
+			-s:AnimationClip
+		-o:ptr
+			-o:data
+				-v:type
+					-s:AnimationClipData
+				-o:ptr
+					-v:clipName
+						-s:LidOpen
+					-v:loopMode
+						-s:Once
+					-v:source
+						-s:Authored
+					-a:propertyCurves
+						-k:i
+							-o:d
+								-v:path
+									-s:Hinge
+								-v:component
+									-s:Transform
+								-v:property
+									-s:rotation.x
+								-o:curve
+									-a:keys
+										-k:i
+											-o:d
+												-v:time
+													-f:0
+												-v:value
+													-f:0
+												-v:interpolation
+													-s:Auto
+										-k:i
+											-o:d
+												-v:time
+													-f:0.45
+												-v:value
+													-f:100
+												-v:interpolation
+													-s:Auto

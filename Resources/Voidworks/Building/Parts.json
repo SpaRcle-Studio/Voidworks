@@ -67,7 +67,7 @@
                 { "model": "door_leaf_frame", "material": "Log", "from": 0.6, "isLeaf": true },
                 { "model": "door_leaf_wicker", "material": "Wicker", "from": 1, "isLeaf": true }
             ],
-            "hinge": -0.47,
+            "hinge": -0.47, "leafAnimation": "DoorOpen",
             "boxes": [ [ -0.53, -1, -0.05, -0.47, 1, 0.05 ], [ 0.47, -1, -0.05, 0.53, 1, 0.05 ] ],
             "closedBoxes": [ [ -0.46, -0.98, -0.03, 0.46, 0.96, 0.03 ] ],
             "openBoxes": [ [ -0.54, -0.98, 0.05, -0.49, 0.92, 0.9 ] ]
@@ -148,7 +148,7 @@
                 { "model": "chest_lid", "material": "Plank", "from": 1, "isLeaf": true }
             ],
             "boxes": [ [ -0.375, -0.25, -0.25, 0.375, 0.2, 0.25 ] ],
-            "lid": [ 0.12, 0.24 ],
+            "lid": [ 0.12, 0.24 ], "leafAnimation": "LidOpen",
             "storage": 18
         },
         {

@@ -227,8 +227,16 @@ namespace Items
     /// null - нет такого предмета
     ItemDefinition@ Get(const String&in id)
     {
-        const int index = Find(id);
-        if (index < 0)
+        return GetAt(Find(id));
+    }
+
+    /// Описание по индексу из Find: без перебора и сравнения строк. null - индекс -1 или устарел
+    ItemDefinition@ GetAt(int index)
+    {
+        if (!isLoaded)
+            Load();
+
+        if (index < 0 || uint(index) >= definitions.size())
             return null;
         return definitions[uint(index)];
     }
@@ -332,7 +340,12 @@ namespace Items
     /// Доля оставшегося топлива поставленного горючего предмета, 0..1
     float GetFuelLevel(const WorldItem&in item, double now)
     {
-        ItemDefinition@ definition = Get(item.item);
+        return GetFuelLevel(item, Get(item.item), now);
+    }
+
+    /// definition - описание item
+    float GetFuelLevel(const WorldItem&in item, const ItemDefinition@ definition, double now)
+    {
         if (definition is null || !definition.IsBurnable() || now >= item.burnUntil)
             return 0.0f;
 

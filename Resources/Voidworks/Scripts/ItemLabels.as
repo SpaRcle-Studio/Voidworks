@@ -9,11 +9,15 @@ class ItemLabel
     TextMesh@ text;
 
     uint item = 0;
+    /// индекс предмета в PlayerInventory при прошлом поиске, -1 - не искался
+    int index = -1;
     uint count = 0;
     bool isVisible = false;
     float opacity = 0.0f;
     /// место на экране, доли ширины и высоты от левого нижнего угла
     FVector2 point;
+    /// место, выставленное в якоря rect
+    FVector2 anchor = FVector2(-1.0f, -1.0f);
 }
 
 class ItemLabels : ScriptBehaviour
@@ -28,20 +32,34 @@ class ItemLabels : ScriptBehaviour
     FVector2 spacing = FVector2(120.0f, 19.0f);
     /// раз в столько секунд проверяется, не заслонён ли предмет
     float checkInterval = 0.3f;
+    /// сдвиг подписи меньше этого (доли экрана) не применяется: перестановка якорей перекладывает интерфейс
+    float moveThreshold = 0.0002f;
 
     private Vector<ItemLabel@> m_labels;
     private Camera@ m_camera;
+    private Transform@ m_view;
     private TransformRect@ m_rect;
     private uint m_shownTexts = 0;
     private float m_checkTimer = 0.0f;
     /// нативный объект: локальная переменная создавалась бы в куче каждый кадр
     private RectAnchors m_anchors;
 
+    /// Камера и экран кадра (PrepareView). m_eye - относительно центра опорного тела, как и положения предметов
+    private FVector3 m_bodyOrigin;
+    private FVector3 m_eye;
+    private FVector3 m_forward;
+    private FVector3 m_right;
+    private FVector3 m_up;
+    private float m_tanHalfFov = 1.0f;
+    private float m_width = 1.0f;
+    private float m_height = 1.0f;
+
     void Awake()
     {
         /// хендлы на нативные объекты после перезагрузки скриптов null
         m_labels.clear();
         @m_camera = null;
+        @m_view = null;
         @m_rect = null;
     }
 
@@ -52,7 +70,7 @@ class ItemLabels : ScriptBehaviour
             return;
 
         const bool isShown = Session::IsInGame() && !inventory.IsOpen() && !Menu::IsOpen() && !Building::IsMenuOpen()
-            && !Vitals::IsIncapacitated() && !Prologue::IsActive();
+            && !Vitals::IsIncapacitated() && !Prologue::IsActive() && PrepareView(inventory);
 
         if (m_shownTexts != Localization::GetRevision()) {
             m_shownTexts = Localization::GetRevision();
@@ -72,28 +90,50 @@ class ItemLabels : ScriptBehaviour
         }
     }
 
+    /// false - интерфейс еще не разложен
+    private bool PrepareView(PlayerInventory@ inventory)
+    {
+        const FRect area = m_rect.layoutRect;
+        if (area.w < 1.0f || area.h < 1.0f)
+            return false;
+
+        m_width = area.w;
+        m_height = area.h;
+        m_tanHalfFov = Math::Tan(m_camera.FOV * 0.5f * 0.0174532925f);
+
+        m_bodyOrigin = inventory.GetBodyOrigin();
+        m_eye = m_view.GetGlobalTranslation() - m_bodyOrigin;
+        m_forward = m_view.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+        m_right = m_view.TransformDirection(FVector3(1.0f, 0.0f, 0.0f));
+        m_up = m_view.TransformDirection(FVector3(0.0f, 1.0f, 0.0f));
+        return true;
+    }
+
     /// false - предмета уже нет, он далеко, заслонён или вне экрана
     private bool Show(ItemLabel@ label, PlayerInventory@ inventory, uint item, bool isChecked)
     {
         FVector3 position;
         FVector3 up;
         uint count = 0;
-        if (!inventory.GetWorldItem(item, position, up, count))
+        label.index = inventory.GetWorldItem(item, label.index, position, up, count);
+        if (label.index < 0)
             return false;
 
-        Transform@ view = m_camera.GetGameObject().GetTransform();
-        const FVector3 eye = view.GetGlobalTranslation();
-        const FVector3 offset = position + up * height - eye;
-        const float length = offset.Length();
-        if (length > distance)
+        const float offsetX = position.x + up.x * height - m_eye.x;
+        const float offsetY = position.y + up.y * height - m_eye.y;
+        const float offsetZ = position.z + up.z * height - m_eye.z;
+        const float lengthSq = offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ;
+        if (lengthSq > distance * distance)
             return false;
 
-        const float depth = offset.Dot(view.TransformDirection(FVector3(0.0f, 0.0f, 1.0f)));
+        const float depth = offsetX * m_forward.x + offsetY * m_forward.y + offsetZ * m_forward.z;
         if (depth < 0.2f)
             return false;
 
-        if (isChecked || label.item != item)
-            label.isVisible = Structures::local is null || !Structures::local.HasWallBetween(eye, position + up * 0.25f, 0, 0);
+        if (isChecked || label.item != item) {
+            label.isVisible = Structures::local is null
+                || !Structures::local.HasWallBetween(m_bodyOrigin + m_eye, m_bodyOrigin + position + up * 0.25f, 0, 0);
+        }
         if (label.item != item || label.count != count) {
             label.item = item;
             label.count = count;
@@ -102,21 +142,20 @@ class ItemLabels : ScriptBehaviour
         if (!label.isVisible)
             return false;
 
-        /// пустой, пока интерфейс не разложен
-        const FRect area = m_rect.layoutRect;
-        if (area.w < 1.0f || area.h < 1.0f)
-            return false;
+        const float halfHeight = depth * m_tanHalfFov;
+        const float halfWidth = halfHeight * m_width / m_height;
+        label.point.x = 0.5f + 0.5f * (offsetX * m_right.x + offsetY * m_right.y + offsetZ * m_right.z) / halfWidth;
+        label.point.y = 0.5f + 0.5f * (offsetX * m_up.x + offsetY * m_up.y + offsetZ * m_up.z) / halfHeight;
+        Spread(label, spacing.x / m_width, spacing.y / m_height);
 
-        const float halfHeight = depth * Math::Tan(m_camera.FOV * 0.5f * 0.0174532925f);
-        const float halfWidth = halfHeight * area.w / area.h;
-        label.point = FVector2(0.5f + 0.5f * offset.Dot(view.TransformDirection(FVector3(1.0f, 0.0f, 0.0f))) / halfWidth,
-            0.5f + 0.5f * offset.Dot(view.TransformDirection(FVector3(0.0f, 1.0f, 0.0f))) / halfHeight);
-        Spread(label, spacing.x / area.w, spacing.y / area.h);
-        m_anchors.min = label.point;
-        m_anchors.max = label.point;
-        label.rect.anchors = m_anchors;
+        if (Math::Abs(label.point.x - label.anchor.x) > moveThreshold || Math::Abs(label.point.y - label.anchor.y) > moveThreshold) {
+            label.anchor = label.point;
+            m_anchors.min = label.point;
+            m_anchors.max = label.point;
+            label.rect.anchors = m_anchors;
+        }
 
-        const float opacity = Math::Clamp((distance - length) / (distance - clearDistance), 0.0f, 1.0f);
+        const float opacity = Math::Clamp((distance - Math::Sqrt(lengthSq)) / (distance - clearDistance), 0.0f, 1.0f);
         if (Math::Abs(opacity - label.opacity) > 0.02f) {
             label.opacity = opacity;
             label.text.SetSubtreeOpacity(opacity);
@@ -151,13 +190,14 @@ class ItemLabels : ScriptBehaviour
 
     private bool Find(PlayerInventory@ inventory)
     {
-        if (m_camera !is null && m_rect !is null && m_labels.size() > 0)
+        if (m_camera !is null && m_view !is null && m_rect !is null && m_labels.size() > 0)
             return true;
 
         GameObject@ cameraObject = inventory.camera.get();
         if (cameraObject is null || !cameraObject.GetComponent(@m_camera))
             return false;
 
+        @m_view = cameraObject.GetTransform();
         @m_rect = cast<TransformRect>(gameObject.GetTransform());
         m_labels.clear();
         for (uint i = 0; i < capacity; ++i) {
@@ -173,6 +213,6 @@ class ItemLabels : ScriptBehaviour
             label.object.SetEnabled(true);
             m_labels.pushBack(label);
         }
-        return m_rect !is null && m_labels.size() > 0;
+        return m_view !is null && m_rect !is null && m_labels.size() > 0;
     }
 }

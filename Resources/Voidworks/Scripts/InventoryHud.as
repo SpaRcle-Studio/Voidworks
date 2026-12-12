@@ -29,6 +29,8 @@ class InventoryHud : ScriptBehaviour
     private bool m_isBackpackShown = true;
     private bool m_isCrosshairShown = true;
     private String m_shownPrompt = "-";
+    /// подсказка кадра: присваивание в поле переиспользует его ёмкость, локальная строка аллоцировала бы каждый кадр
+    private String m_prompt;
 
     void Awake()
     {
@@ -50,19 +52,19 @@ class InventoryHud : ScriptBehaviour
         if (!isOpen || (InventoryPick::slot >= int(Blocks::FIRST_SLOT) && !Blocks::IsOpen()))
             InventoryPick::slot = -1;
 
-        String prompt;
+        m_prompt = "";
         if (isShown && !isOpen && !Vitals::IsIncapacitated()) {
-            prompt = Building::GetPrompt();
-            if (prompt.empty())
-                prompt = inventory.GetPrompt();
-            if (prompt.empty())
-                prompt = TerrainObjectsNetwork::GetPrompt();
-            if (prompt.empty())
-                prompt = Vitals::GetPrompt();
-            if (prompt.empty())
-                prompt = inventory.GetUsePrompt();
+            m_prompt = Building::GetPrompt();
+            if (m_prompt.empty())
+                m_prompt = inventory.GetPrompt();
+            if (m_prompt.empty())
+                m_prompt = TerrainObjectsNetwork::GetPrompt();
+            if (m_prompt.empty())
+                m_prompt = Vitals::GetPrompt();
+            if (m_prompt.empty())
+                m_prompt = inventory.GetUsePrompt();
         }
-        SetPrompt(prompt);
+        SetPrompt(m_prompt);
 
         if (!isShown || !EnsureSlots())
             return;

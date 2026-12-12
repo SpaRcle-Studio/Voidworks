@@ -24,6 +24,25 @@ class HarvestDefinition
     float trunkRadius = 0.5f;
     float trunkHeight = 3.0f;
     Vector<HarvestDrop> drops;
+    /// вид инструмента (Items.json: tool): в руке он сокращает число ударов в toolSpeed раз и изнашивается на каждом ударе;
+    /// requiresTool - без него объект не добыть
+    String tool;
+    bool requiresTool = false;
+
+    /// Сколько ударов нужно предметом held в руке (null - голыми руками); 0 - так не добыть
+    uint GetHits(const ItemDefinition@ held) const
+    {
+        if (!IsTool(held))
+            return requiresTool ? 0 : hits;
+
+        const uint result = uint(Math::Ceiling(float(hits) / held.toolSpeed));
+        return result < 1 ? 1 : result;
+    }
+
+    bool IsTool(const ItemDefinition@ held) const
+    {
+        return held !is null && !tool.empty() && held.tool == tool;
+    }
 }
 
 namespace Harvest
@@ -63,6 +82,9 @@ namespace Harvest
                 definition.trunkRadius = float(entry.Get("trunkRadius").GetNumber());
             if (entry.Has("trunkHeight"))
                 definition.trunkHeight = float(entry.Get("trunkHeight").GetNumber());
+            if (entry.Has("tool"))
+                definition.tool = String(entry.Get("tool").GetString());
+            definition.requiresTool = entry.Has("requiresTool") && entry.Get("requiresTool").GetBool();
 
             JsonValueView@ drops = entry.Get("drops");
             if (drops !is null && drops.IsValid()) {

@@ -71,6 +71,8 @@ class BuildDrops
     String body;
     Vector<String> items;
     Vector<uint> counts;
+    /// ItemStack::data стопок, по одному на каждую из items
+    Vector<ItemData> data;
     Vector<FVector3> positions;
     Vector<FVector3> ups;
 }

@@ -103,7 +103,8 @@ class BuildServer
         if (dropsCommand !is null) {
             const BuildDrops drops = dropsCommand.drops;
             for (uint i = 0; i < drops.items.size() && i < drops.counts.size() && i < drops.positions.size() && i < drops.ups.size(); ++i)
-                items.SpawnItem(session, drops.body, drops.items[i], drops.counts[i], drops.positions[i], drops.ups[i]);
+                items.SpawnItem(session, drops.body, drops.items[i], drops.counts[i], drops.positions[i], drops.ups[i],
+                    i < drops.data.size() ? drops.data[i] : Items::NO_DATA);
             return true;
         }
 
@@ -325,6 +326,7 @@ class BuildServer
 
                 collapse.drops.items.pushBack(definition.materials[j].item);
                 collapse.drops.counts.pushBack(count / 2);
+                collapse.drops.data.pushBack(Items::NO_DATA);
                 collapse.drops.positions.pushBack(grid.GetBodyPosition(grid.shapes[falling[i]]));
             }
             m_blocks.Spill(grid.record.id, part.id, grid.GetBodyPosition(grid.shapes[falling[i]]), collapse.drops);

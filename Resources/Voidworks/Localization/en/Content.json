@@ -23,6 +23,13 @@
         "bedroll": "Bedroll",
         "torch": "Torch",
         "mallet": "Mallet",
+        "flint_flake": "Flint flake",
+        "flint_flake.short": "Flake",
+        "flint_knife": "Flint knife",
+        "flint_knife.short": "Knife",
+        "stone_axe": "Stone axe",
+        "stone_axe.short": "Axe",
+        "digging_stick": "Digging stick",
         "cloth": "Parachute cloth",
         "cloth.short": "Cloth",
         "cloth.count": "{count} parachute cloth",
@@ -30,6 +37,11 @@
         "cord.short": "Cord",
         "cord.count": "{count, plural, one{# parachute cord} other{# parachute cords}}",
         "capsule": "Capsule"
+    },
+    "tool": {
+        "axe": "axe",
+        "knife": "knife",
+        "dig": "digging stick"
     },
     "part": {
         "foundation": "Stone foundation",

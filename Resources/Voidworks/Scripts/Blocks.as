@@ -222,8 +222,14 @@ class BlockRecord
 
     private void Put(uint slot, const String&in item, uint count)
     {
+        Put(slot, item, count, Items::NO_DATA);
+    }
+
+    private void Put(uint slot, const String&in item, uint count, const ItemData&in data)
+    {
         content.slots[slot].item = item;
         content.slots[slot].count = count;
+        content.slots[slot].data = data;
         progress[slot] = 0.0f;
         overheat[slot] = 0.0f;
     }
@@ -252,14 +258,14 @@ class BlockRecord
 
         if (to == Blocks::ANY_SLOT) {
             if (isFromBlock) {
-                const uint left = inventory.Add(stack.item, count);
+                const uint left = inventory.Add(stack.item, count, stack.data);
                 if (left == count)
                     return false;
                 TakeFrom(source, count - left);
                 return true;
             }
 
-            const uint stored = AddToBlock(definition, stack.item, count);
+            const uint stored = AddToBlock(definition, stack.item, count, stack.data);
             if (stored > 0)
                 inventory.Take(source, stored);
             return stored > 0;
@@ -275,16 +281,17 @@ class BlockRecord
         const ItemStack present = isToBlock ? content.slots[target] : inventory.slots[target];
         const uint limit = isToBlock ? GetLimit(definition, stack.item) : Items::GetMaxStack(stack.item);
 
-        if (present.IsEmpty() || present.item == stack.item) {
+        if (present.IsEmpty() || (present.item == stack.item && present.data.Equals(stack.data))) {
             const uint moved = present.count >= limit ? 0 : Items::Min(count, limit - present.count);
             if (moved == 0)
                 return false;
 
             if (isToBlock)
-                Put(target, stack.item, present.count + moved);
+                Put(target, stack.item, present.count + moved, stack.data);
             else {
                 inventory.slots[target].item = stack.item;
                 inventory.slots[target].count = present.count + moved;
+                inventory.slots[target].data = stack.data;
             }
 
             if (isFromBlock)
@@ -301,18 +308,18 @@ class BlockRecord
             return false;
 
         if (isToBlock)
-            Put(target, stack.item, stack.count);
+            Put(target, stack.item, stack.count, stack.data);
         else
             inventory.slots[target] = stack;
         if (isFromBlock)
-            Put(source, present.item, present.count);
+            Put(source, present.item, present.count, present.data);
         else
             inventory.slots[source] = present;
         return true;
     }
 
     /// Сколько поместилось
-    private uint AddToBlock(const BuildPartDefinition@ definition, const String&in item, uint count)
+    private uint AddToBlock(const BuildPartDefinition@ definition, const String&in item, uint count, const ItemData&in data)
     {
         if (!CanAccept(definition, item))
             return 0;
@@ -322,12 +329,13 @@ class BlockRecord
         for (int pass = 0; pass < 2; ++pass) {
             for (uint i = 0; i < content.slots.size() && left > 0; ++i) {
                 const bool isStarted = !content.slots[i].IsEmpty();
-                if (isStarted != (pass == 0) || (isStarted && (!(content.slots[i].item == item) || content.slots[i].count >= limit)))
+                if (isStarted != (pass == 0)
+                    || (isStarted && (!(content.slots[i].item == item) || content.slots[i].count >= limit || !content.slots[i].data.Equals(data))))
                     continue;
 
                 const uint stored = isStarted ? content.slots[i].count : 0;
                 const uint added = Items::Min(left, limit - stored);
-                Put(i, item, stored + added);
+                Put(i, item, stored + added, data);
                 left -= added;
             }
         }

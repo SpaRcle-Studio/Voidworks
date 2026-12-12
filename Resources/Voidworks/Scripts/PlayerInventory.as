@@ -296,6 +296,35 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return m_inventory.slots[slot].count;
     }
 
+    /// null - нет такой ячейки
+    const ItemData@ GetSlotData(uint slot) const
+    {
+        if (!m_inventory.IsValidSlot(slot))
+            return null;
+        return m_inventory.slots[slot].data;
+    }
+
+    /// Инструмент в руке (GetHeldDefinition) применён uses раз: износ сразу у себя и командой серверу.
+    /// Сломавшийся исчезает, о поломке сообщает сервер
+    void UseHeldTool(uint uses)
+    {
+        ItemDefinition@ held = GetHeldDefinition();
+        if (held is null || held.durability == 0)
+            return;
+
+        ToolUseCommand command;
+        command.slot = m_selected;
+        command.item = held.id;
+        command.uses = uses;
+
+        m_inventory.Wear(m_selected, uses);
+        OnSlotsChanged();
+
+        SerializedValue data;
+        if (data.Store(command))
+            Session::client.Send(data);
+    }
+
     uint CountItem(const String&in item) const
     {
         return m_inventory.Count(item);
@@ -1355,8 +1384,14 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         if (command == "inventory") {
             for (uint i = 0; i < m_inventory.slots.size(); ++i) {
-                if (!m_inventory.slots[i].IsEmpty())
-                    output += (output.empty() ? "" : ", ") + m_inventory.slots[i].item + " x" + m_inventory.slots[i].count;
+                if (m_inventory.slots[i].IsEmpty())
+                    continue;
+
+                output += (output.empty() ? "" : ", ") + m_inventory.slots[i].item + " x" + m_inventory.slots[i].count;
+
+                const Vector<ItemProperty> properties = m_inventory.slots[i].data.properties;
+                for (uint j = 0; j < properties.size(); ++j)
+                    output += " " + properties[j].key + " " + (properties[j].text.empty() ? "" + properties[j].integer : properties[j].text);
             }
             if (output.empty())
                 output = "empty";

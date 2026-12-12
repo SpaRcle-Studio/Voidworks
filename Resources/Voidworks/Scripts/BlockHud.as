@@ -130,7 +130,7 @@ class BlockHud : ScriptBehaviour
 
         for (uint i = 0; i < m_storageSlots.GetCount(); ++i) {
             const ItemStack stack = record.content.slots[i];
-            m_storageSlots.Show(i, stack.item, Slots::DescribeCount(stack.count), int(Blocks::FIRST_SLOT + i) == InventoryPick::slot);
+            m_storageSlots.Show(i, stack.item, Slots::Describe(stack.item, stack.count, stack.data), int(Blocks::FIRST_SLOT + i) == InventoryPick::slot);
         }
     }
 

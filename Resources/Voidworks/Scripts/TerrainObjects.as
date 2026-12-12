@@ -7,7 +7,8 @@
 /// Игрок подписан на области опорного тела: при входе в игру и смене тела он просит все измененные области.
 /// Вне игры изменения только свои и сбрасываются при входе и выходе.
 /// Добыча (Harvest.as), только в игре: ЛКМ по стволу под прицелом, удар раз в hitInterval, пока кнопка зажата;
-/// после hits ударов объект заменяется прототипом replacement (пнем), предметы выдает сервер, он же через regrowth
+/// число ударов зависит от инструмента в руке (HarvestDefinition::GetHits), каждый удар им изнашивает его;
+/// после последнего удара объект заменяется прототипом replacement (пнем), предметы выдает сервер, он же через regrowth
 /// секунд возвращает объект на место. Объект под прицелом - флаг Automation "harvest.target".
 /// Консоль: objects [радиус [x y z]] - объекты вокруг игрока или точки террейна и контрольная сумма их id, не зависящая от порядка:
 /// у процессов, видящих один набор, она совпадает; objects_hide [радиус] - убрать ближайший объект;
@@ -140,10 +141,14 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         const uint index = uint(m_targetDefinition);
         const String object = "@harvest." + Harvest::definitions[index].id;
+        const uint total = Harvest::definitions[index].GetHits(GetHeldDefinition());
+        if (total == 0)
+            return Localization::Get("hud.harvest_tool", "object", object, "tool", Items::GetToolNameLink(Harvest::definitions[index].tool));
+
         if (m_hits == 0)
             return Localization::Get("hud.harvest", "object", object);
 
-        return Localization::Get("hud.harvest_hits", "object", object, "hits", "" + m_hits, "total", "" + Harvest::definitions[index].hits);
+        return Localization::Get("hud.harvest_hits", "object", object, "hits", "" + m_hits, "total", "" + total);
     }
 
     private void UpdateInGame()
@@ -338,6 +343,11 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         m_isHolding = true;
 
+        const ItemDefinition@ held = GetHeldDefinition();
+        const uint total = Harvest::definitions[uint(definition)].GetHits(held);
+        if (total == 0)
+            return;
+
         m_hitTimer -= dt;
         if (m_hitTimer > 0.0f)
             return;
@@ -345,10 +355,19 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         m_hitTimer = hitInterval;
         ++m_hits;
 
-        if (m_hits >= Harvest::definitions[uint(definition)].hits) {
+        if (Harvest::definitions[uint(definition)].IsTool(held))
+            PlayerItems::local.UseHeldTool(1);
+
+        if (m_hits >= total) {
             HarvestObject(terrain, target, Harvest::definitions[uint(definition)]);
             ClearTarget();
         }
+    }
+
+    /// null - руки свободны
+    private ItemDefinition@ GetHeldDefinition() const
+    {
+        return PlayerItems::local !is null ? PlayerItems::local.GetHeldDefinition() : null;
     }
 
     /// Ближайший по лучу взгляда ствол добываемого объекта; ствол - отрезок от основания вдоль оси Y объекта

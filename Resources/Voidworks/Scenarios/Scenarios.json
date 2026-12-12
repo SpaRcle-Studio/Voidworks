@@ -12,7 +12,8 @@
             "id": "supplies",
             "commands": [
                 "give stone 16", "give flint 16", "give stick 32", "give log 4", "give fiber 32", "give berries 16",
-                "give flask", "give flask_water", "give flask_boiled", "give campfire 2", "give bedroll", "give torch 4", "time 9"
+                "give flask", "give flask_water", "give flask_boiled", "give campfire 2", "give bedroll", "give torch 4",
+                "give flint_knife", "give stone_axe", "give digging_stick", "time 9"
             ]
         },
         {

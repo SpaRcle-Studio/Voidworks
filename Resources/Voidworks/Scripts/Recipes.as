@@ -13,9 +13,15 @@ class Recipe
     String result;
     uint count = 1;
     Vector<RecipeIngredient> ingredients;
+    /// вид инструмента (Items.json: tool), который должен быть в инвентаре: не тратится, изнашивается на одно применение;
+    /// пусто - не нужен
+    String tool;
 
     bool CanCraft(const Inventory&in inventory) const
     {
+        if (!tool.empty() && inventory.FindTool(tool) < 0)
+            return false;
+
         for (uint i = 0; i < ingredients.size(); ++i) {
             if (inventory.Count(ingredients[i].item) < ingredients[i].count)
                 return false;
@@ -38,10 +44,14 @@ class Recipe
             return false;
         }
 
+        const int toolSlot = tool.empty() ? -1 : inventory.FindTool(tool);
+        if (toolSlot >= 0)
+            inventory.Wear(uint(toolSlot), 1);
+
         return true;
     }
 
-    /// "4 камня, 3 палки"
+    /// "4 камня, 3 палки", с инструментом - "2 палки  —  инструмент: нож"
     String DescribeIngredients() const
     {
         String text;
@@ -50,6 +60,9 @@ class Recipe
                 text += ", ";
             text += Items::DescribeCount(ingredients[i].item, ingredients[i].count);
         }
+
+        if (!tool.empty())
+            text += Localization::Get("hud.recipe_tool", "tool", Items::GetToolNameLink(tool));
         return text;
     }
 }
@@ -87,6 +100,8 @@ namespace Recipes
             recipe.result = String(entry.Get("result").GetString());
             if (entry.Has("count"))
                 recipe.count = ReadCount(entry);
+            if (entry.Has("tool"))
+                recipe.tool = String(entry.Get("tool").GetString());
 
             JsonValueView@ ingredients = entry.Get("ingredients");
             for (uint j = 0; ingredients !is null && j < ingredients.GetCount(); ++j) {

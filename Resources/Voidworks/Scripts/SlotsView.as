@@ -131,4 +131,11 @@ namespace Slots
     {
         return count > 1 ? "" + count : "";
     }
+
+    /// Изношенный инструмент - остаток прочности, иначе число
+    String Describe(const String&in item, uint count, const ItemData@ data)
+    {
+        const String wearNote = data is null ? "" : Items::DescribeWear(item, data);
+        return wearNote.empty() ? DescribeCount(count) : wearNote;
+    }
 }

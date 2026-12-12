@@ -171,6 +171,7 @@ class BlocksServer
                 continue;
             drops.items.pushBack(slots[i].item);
             drops.counts.pushBack(slots[i].count);
+            drops.data.pushBack(slots[i].data);
             drops.positions.pushBack(position);
         }
         m_records.erase(uint(index));

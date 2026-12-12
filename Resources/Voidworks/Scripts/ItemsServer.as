@@ -134,6 +134,12 @@ class ItemsServer
             return true;
         }
 
+        ToolUseCommand@ toolUse = cast<ToolUseCommand>(message);
+        if (toolUse !is null) {
+            UseTool(session, player, toolUse);
+            return true;
+        }
+
         ItemBurnRequest@ burn = cast<ItemBurnRequest>(message);
         if (burn !is null) {
             const uint index = GetInventory(player);
@@ -187,6 +193,21 @@ class ItemsServer
 
         if (m_players.records[index].inventory.ReplaceOne(slot, definition.filledItem))
             SendInventory(session, player, index);
+    }
+
+    private void UseTool(NetworkSession@ session, uint player, ToolUseCommand@ command)
+    {
+        const uint index = GetInventory(player);
+        if (!m_players.records[index].inventory.IsValidSlot(command.slot) || !(m_players.records[index].inventory.slots[command.slot].item == command.item)) {
+            SendInventory(session, player, index);
+            return;
+        }
+
+        if (!m_players.records[index].inventory.Wear(command.slot, command.uses))
+            return;
+
+        SendInventory(session, player, index);
+        SendNotice(session, player, "notice.tool_broken");
     }
 
     private void Craft(NetworkSession@ session, uint player, const String&in id)
@@ -292,6 +313,12 @@ class ItemsServer
 
     void SpawnItem(NetworkSession@ session, const String&in body, const String&in item, uint count, const FVector3&in position, const FVector3&in up)
     {
+        SpawnItem(session, body, item, count, position, up, Items::NO_DATA);
+    }
+
+    void SpawnItem(NetworkSession@ session, const String&in body, const String&in item, uint count, const FVector3&in position, const FVector3&in up,
+        const ItemData&in data)
+    {
         if (!Items::Exists(item) || count == 0)
             return;
 
@@ -300,6 +327,7 @@ class ItemsServer
         worldItem.body = body;
         worldItem.item = item;
         worldItem.count = count;
+        worldItem.data = data;
         worldItem.position = position;
         worldItem.up = up;
         worldItem.yaw = float((worldItem.id * 137) % 360);
@@ -335,6 +363,7 @@ class ItemsServer
             return;
 
         const String item = m_players.records[index].inventory.slots[request.slot].item;
+        const ItemData data = m_players.records[index].inventory.slots[request.slot].data;
         ItemDefinition@ definition = Items::Get(item);
         const bool isPlaced = request.isPlaced && definition !is null && definition.isPlaceable;
         const uint count = m_players.records[index].inventory.Take(request.slot, isPlaced ? 1 : request.count);
@@ -346,6 +375,7 @@ class ItemsServer
         worldItem.body = request.body;
         worldItem.item = item;
         worldItem.count = count;
+        worldItem.data = data;
         worldItem.position = request.position;
         worldItem.up = request.up;
         /// соседние предметы лежат по-разному: шаг поворота не кратен полному обороту
@@ -369,6 +399,7 @@ class ItemsServer
 
         for (uint slot = 0; slot < m_players.records[index].inventory.slots.size(); ++slot) {
             const String item = m_players.records[index].inventory.slots[slot].item;
+            const ItemData data = m_players.records[index].inventory.slots[slot].data;
             const uint count = m_players.records[index].inventory.Take(slot, 0);
             if (count == 0)
                 continue;
@@ -378,6 +409,7 @@ class ItemsServer
             worldItem.body = request.body;
             worldItem.item = item;
             worldItem.count = count;
+            worldItem.data = data;
             worldItem.position = request.positions[dropped % request.positions.size()];
             worldItem.up = request.ups[dropped % request.ups.size()];
             worldItem.yaw = float((worldItem.id * 137) % 360);
@@ -464,7 +496,7 @@ class ItemsServer
             return;
 
         const uint index = GetInventory(player);
-        const uint left = m_players.records[index].inventory.Add(m_worldItems[worldIndex].item, m_worldItems[worldIndex].count);
+        const uint left = m_players.records[index].inventory.Add(m_worldItems[worldIndex].item, m_worldItems[worldIndex].count, m_worldItems[worldIndex].data);
         if (left == m_worldItems[worldIndex].count) {
             SendNotice(session, player, "notice.no_room");
             return;

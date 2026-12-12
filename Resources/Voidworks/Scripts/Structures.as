@@ -339,6 +339,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             for (uint i = 0; collapse.drops.body == m_body && i < collapse.drops.items.size(); ++i) {
                 m_falling.items.pushBack(collapse.drops.items[i]);
                 m_falling.counts.pushBack(collapse.drops.counts[i]);
+                m_falling.data.pushBack(i < collapse.drops.data.size() ? collapse.drops.data[i] : Items::NO_DATA);
                 m_falling.positions.pushBack(collapse.drops.positions[i]);
             }
             return true;
@@ -713,10 +714,12 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
 
             command.drops.items.pushBack(m_falling.items[i - 1]);
             command.drops.counts.pushBack(m_falling.counts[i - 1]);
+            command.drops.data.pushBack(m_falling.data[i - 1]);
             command.drops.positions.pushBack(ground - origin);
             command.drops.ups.pushBack(normal);
             m_falling.items.erase(i - 1);
             m_falling.counts.erase(i - 1);
+            m_falling.data.erase(i - 1);
             m_falling.positions.erase(i - 1);
         }
 

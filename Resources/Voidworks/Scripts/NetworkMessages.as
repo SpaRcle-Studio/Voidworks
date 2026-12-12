@@ -181,6 +181,15 @@ class ItemBurnRequest : NetworkMessage
     uint count = 0;
 }
 
+/// Инструмент item в ячейке slot применён uses раз (Inventory::Wear): игрок износил его у себя сразу.
+/// Снимок инвентаря сервер присылает, только если инструмент сломался или ячейки разошлись
+class ToolUseCommand : NetworkMessage
+{
+    uint slot = 0;
+    String item;
+    uint uses = 1;
+}
+
 /// Подобрать предмет мира id - сколько поместится в инвентарь
 class ItemPickupRequest : NetworkMessage
 {

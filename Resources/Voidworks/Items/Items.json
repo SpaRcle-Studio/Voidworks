@@ -36,6 +36,22 @@
             "id": "mallet", "maxStack": 1, "holdable": true, "tool": "build",
             "prefab": "Voidworks/Prefabs/Items/Mallet.prefab"
         },
+        {
+            "id": "flint_flake", "maxStack": 1, "holdable": true, "droppedScale": 2.5, "tool": "knife", "toolSpeed": 1.5, "durability": 20,
+            "prefab": "Voidworks/Prefabs/Items/FlintFlake.prefab"
+        },
+        {
+            "id": "flint_knife", "maxStack": 1, "holdable": true, "droppedScale": 1.5, "tool": "knife", "toolSpeed": 2.5, "durability": 120,
+            "prefab": "Voidworks/Prefabs/Items/FlintKnife.prefab"
+        },
+        {
+            "id": "stone_axe", "maxStack": 1, "holdable": true, "droppedScale": 1.3, "tool": "axe", "toolSpeed": 1, "durability": 100,
+            "prefab": "Voidworks/Prefabs/Items/StoneAxe.prefab"
+        },
+        {
+            "id": "digging_stick", "maxStack": 1, "holdable": true, "droppedScale": 1.3, "tool": "dig", "durability": 300,
+            "digRadius": 1.5, "digStrength": 0.35, "prefab": "Voidworks/Prefabs/Items/DiggingStick.prefab"
+        },
         { "id": "cloth", "maxStack": 8, "prefab": "Voidworks/Prefabs/Items/Cloth.prefab" },
         { "id": "cord", "maxStack": 8, "prefab": "Voidworks/Prefabs/Items/Cord.prefab" },
         {

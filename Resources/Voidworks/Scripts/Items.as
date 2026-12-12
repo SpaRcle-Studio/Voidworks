@@ -45,8 +45,17 @@ class ItemDefinition
     /// выбранный в панели предмет игрок держит в руке (HeldItem.as), и он греет на heldHeat градусов
     bool isHoldable = false;
     float heldHeat = 0.0f;
-    /// чем работает предмет в руке: build - строит (Builder.as); пусто - не инструмент
+    /// чем работает предмет в руке: build - строит (Builder.as), axe, knife - добыча (Harvest.json: tool),
+    /// dig - копает (TerrainDigger.as); пусто - не инструмент
     String tool;
+    /// во сколько раз меньше ударов нужно добыче с этим инструментом
+    float toolSpeed = 1.0f;
+    /// сколько применений выдерживает инструмент (ItemKeys::WEAR), затем ломается; 0 - не ломается.
+    /// Износ стопкой не делится: ломающимся предметам нужен maxStack 1
+    uint durability = 0;
+    /// копающий инструмент: кисть за одно срабатывание, м
+    float digRadius = 0.0f;
+    float digStrength = 0.0f;
 
     /// Горение, секунды игрового времени. Поставленный предмет горит burnTime, топливо продлевает до maxBurnTime;
     /// погасший работает (греет) снова только после топлива, а с burnsAway исчезает. Горящий не подбирается.
@@ -81,6 +90,8 @@ namespace Items
     const uint HOTBAR_SIZE = 9;
     const uint BACKPACK_SIZE = 18;
     const uint INVENTORY_SIZE = HOTBAR_SIZE + BACKPACK_SIZE;
+
+    const ItemData NO_DATA;
 
     /// Глобальные переменные сбрасываются при перезагрузке скриптов: описания загружаются заново при первом обращении
     Vector<ItemDefinition> definitions;
@@ -150,6 +161,11 @@ namespace Items
             definition.heldHeat = GetFloat(entry, "heldHeat", 0.0f);
             if (entry.Has("tool"))
                 definition.tool = String(entry.Get("tool").GetString());
+            definition.toolSpeed = Math::Max(GetFloat(entry, "toolSpeed", 1.0f), 0.01f);
+            const int64 durability = entry.Has("durability") ? entry.Get("durability").GetInt() : 0;
+            definition.durability = durability < 0 ? 0 : uint(durability);
+            definition.digRadius = GetFloat(entry, "digRadius", 0.0f);
+            definition.digStrength = GetFloat(entry, "digStrength", 0.0f);
             definition.burnTime = GetFloat(entry, "burnTime", 0.0f);
             definition.maxBurnTime = GetFloat(entry, "maxBurnTime", 0.0f);
             definition.burnsAway = entry.Has("burnsAway") && entry.Get("burnsAway").GetBool();
@@ -214,6 +230,29 @@ namespace Items
         if (Localization::Has(form))
             return Localization::Get(form, "count", "" + count);
         return Localization::Get("hud.stack", "item", GetNameLink(id), "count", "" + count);
+    }
+
+    /// Остаток прочности "73%"; пусто - предмет не ломается или еще не изношен
+    String DescribeWear(const String&in id, const ItemData&in data)
+    {
+        const int64 wear = data.GetInteger(ItemKeys::WEAR);
+        if (wear <= 0)
+            return "";
+
+        ItemDefinition@ definition = Get(id);
+        if (definition is null || definition.durability == 0)
+            return "";
+
+        const int64 durability = int64(definition.durability);
+        const int64 left = wear >= durability ? 0 : durability - wear;
+        const int64 percent = left * 100 / durability;
+        return "" + (percent == 0 ? 1 : percent) + "%";
+    }
+
+    /// Название вида инструмента (Items.json: tool) как значение подстановки - Localization/<язык>/Content.json: tool.<вид>
+    String GetToolNameLink(const String&in tool)
+    {
+        return "@tool." + tool;
     }
 
     String GetPrefab(const String&in id)
@@ -368,11 +407,115 @@ namespace Items
     }
 }
 
+/// Ключи ItemData
+namespace ItemKeys
+{
+    /// сколько применений инструмента уже потрачено (Items.json: durability)
+    const String WEAR = "wear";
+}
+
+class ItemProperty
+{
+    String key;
+    int64 integer = 0;
+    String text;
+}
+
+/// Метаданные экземпляра предмета: свойства по ключам (ItemKeys), у описания предмета их нет.
+/// Хранятся и передаются по сети вместе со стопкой; стопки складываются только с равными метаданными
+class ItemData
+{
+    Vector<ItemProperty> properties;
+
+    bool IsEmpty() const
+    {
+        return properties.size() == 0;
+    }
+
+    void Clear()
+    {
+        properties.clear();
+    }
+
+    bool Has(const String&in key) const
+    {
+        return Find(key) >= 0;
+    }
+
+    int64 GetInteger(const String&in key, int64 fallback = 0) const
+    {
+        const int index = Find(key);
+        return index < 0 ? fallback : properties[uint(index)].integer;
+    }
+
+    void SetInteger(const String&in key, int64 value)
+    {
+        properties[Ensure(key)].integer = value;
+    }
+
+    /// пусто - нет свойства
+    String GetText(const String&in key) const
+    {
+        const int index = Find(key);
+        return index < 0 ? "" : properties[uint(index)].text;
+    }
+
+    void SetText(const String&in key, const String&in value)
+    {
+        properties[Ensure(key)].text = value;
+    }
+
+    void Remove(const String&in key)
+    {
+        const int index = Find(key);
+        if (index >= 0)
+            properties.erase(uint(index));
+    }
+
+    /// Порядок свойств не важен
+    bool Equals(const ItemData&in other) const
+    {
+        if (properties.size() != other.properties.size())
+            return false;
+
+        for (uint i = 0; i < properties.size(); ++i) {
+            const int index = other.Find(properties[i].key);
+            if (index < 0 || properties[i].integer != other.properties[uint(index)].integer
+                || !(properties[i].text == other.properties[uint(index)].text))
+                return false;
+        }
+        return true;
+    }
+
+    /// -1 - нет свойства
+    int Find(const String&in key) const
+    {
+        for (uint i = 0; i < properties.size(); ++i) {
+            if (properties[i].key == key)
+                return int(i);
+        }
+        return -1;
+    }
+
+    private uint Ensure(const String&in key)
+    {
+        const int index = Find(key);
+        if (index >= 0)
+            return uint(index);
+
+        ItemProperty property;
+        property.key = key;
+        properties.pushBack(property);
+        return properties.size() - 1;
+    }
+}
+
 class ItemStack
 {
     /// id описания, пусто - ячейка пуста
     String item;
     uint count = 0;
+    ItemData data;
 
     bool IsEmpty() const
     {
@@ -383,6 +526,7 @@ class ItemStack
     {
         item = "";
         count = 0;
+        data.Clear();
     }
 }
 
@@ -413,12 +557,17 @@ class Inventory
     /// Сначала в начатые стопки, затем в пустые ячейки. Возвращает, сколько не поместилось
     uint Add(const String&in item, uint count)
     {
+        return Add(item, count, Items::NO_DATA);
+    }
+
+    uint Add(const String&in item, uint count, const ItemData&in data)
+    {
         const uint maxStack = Items::GetMaxStack(item);
         if (maxStack == 0)
             return count;
 
         for (uint i = 0; i < slots.size() && count > 0; ++i) {
-            if (slots[i].IsEmpty() || !(slots[i].item == item) || slots[i].count >= maxStack)
+            if (slots[i].IsEmpty() || !(slots[i].item == item) || slots[i].count >= maxStack || !slots[i].data.Equals(data))
                 continue;
 
             const uint added = Items::Min(count, maxStack - slots[i].count);
@@ -433,10 +582,46 @@ class Inventory
             const uint added = Items::Min(count, maxStack);
             slots[i].item = item;
             slots[i].count = added;
+            slots[i].data = data;
             count -= added;
         }
 
         return count;
+    }
+
+    /// Ячейка первого инструмента вида tool (Items.json: tool), -1 - нет
+    int FindTool(const String&in tool) const
+    {
+        for (uint i = 0; i < slots.size(); ++i) {
+            if (slots[i].IsEmpty())
+                continue;
+
+            ItemDefinition@ definition = Items::Get(slots[i].item);
+            if (definition !is null && definition.tool == tool)
+                return int(i);
+        }
+        return -1;
+    }
+
+    /// Износ инструмента в ячейке slot на uses применений. true - инструмент сломался и исчез
+    bool Wear(uint slot, uint uses)
+    {
+        if (!IsValidSlot(slot) || slots[slot].IsEmpty())
+            return false;
+
+        ItemDefinition@ definition = Items::Get(slots[slot].item);
+        if (definition is null || definition.durability == 0)
+            return false;
+
+        const int64 wear = slots[slot].data.GetInteger(ItemKeys::WEAR) + int64(uses);
+        if (wear < int64(definition.durability)) {
+            slots[slot].data.SetInteger(ItemKeys::WEAR, wear);
+            return false;
+        }
+
+        Take(slot, 1);
+        slots[slot].data.Remove(ItemKeys::WEAR);
+        return true;
     }
 
     uint Count(const String&in item) const
@@ -511,7 +696,7 @@ class Inventory
         if (count == 0 || count > slots[from].count)
             count = slots[from].count;
 
-        if (slots[to].IsEmpty() || slots[to].item == slots[from].item) {
+        if (slots[to].IsEmpty() || (slots[to].item == slots[from].item && slots[to].data.Equals(slots[from].data))) {
             const uint maxStack = Items::GetMaxStack(slots[from].item);
             const uint stored = slots[to].IsEmpty() ? 0 : slots[to].count;
             const uint moved = stored >= maxStack ? 0 : Items::Min(count, maxStack - stored);
@@ -520,6 +705,7 @@ class Inventory
 
             slots[to].item = slots[from].item;
             slots[to].count = stored + moved;
+            slots[to].data = slots[from].data;
             Take(from, moved);
             return true;
         }
@@ -527,12 +713,9 @@ class Inventory
         if (count < slots[from].count)
             return false;
 
-        const String item = slots[to].item;
-        const uint stored = slots[to].count;
-        slots[to].item = slots[from].item;
-        slots[to].count = slots[from].count;
-        slots[from].item = item;
-        slots[from].count = stored;
+        const ItemStack stored = slots[to];
+        slots[to] = slots[from];
+        slots[from] = stored;
         return true;
     }
 }
@@ -556,4 +739,6 @@ class WorldItem
     double burnUntil = 0.0;
     /// надпись на предмете, пусто - нет
     String note;
+    /// ItemStack::data выброшенной стопки
+    ItemData data;
 }

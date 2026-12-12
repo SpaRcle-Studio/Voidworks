@@ -79,7 +79,8 @@ class InventoryHud : ScriptBehaviour
 
         for (uint i = 0; i < m_slots.GetCount(); ++i) {
             const bool isHighlighted = int(i) == picked || (i == inventory.GetSelected() && picked < 0);
-            m_slots.Show(i, inventory.GetSlotItem(i), Slots::DescribeCount(inventory.GetSlotCount(i)), isHighlighted);
+            const String item = inventory.GetSlotItem(i);
+            m_slots.Show(i, item, Slots::Describe(item, inventory.GetSlotCount(i), inventory.GetSlotData(i)), isHighlighted);
         }
 
         @m_shownInventory = inventory;

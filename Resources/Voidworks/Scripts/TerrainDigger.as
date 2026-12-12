@@ -1,4 +1,6 @@
 /// Копание ландшафта: ЛКМ - вырезать грунт, ПКМ - насыпать, в точке, куда смотрит камера (до reach метров).
+/// Кисть мыши - копающего инструмента в руке (Items.json: tool dig, digRadius, digStrength; каждое срабатывание
+/// изнашивает его), без него - handRadius и handStrength.
 /// Своя правка применяется сразу и уходит серверу командой TerrainEditCommand; сервер (NetworkConsole) запоминает ее
 /// и рассылает игрокам, подписанным на то же тело.
 /// Игрок подписан на правки своего опорного тела: при входе в игру и смене опорного тела он просит сервер
@@ -42,9 +44,13 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     EntityRef<GameObject> solarSystem;
 
     float reach = 10.0f;
+    /// кисть консольной команды dig
     float radius = 2.0f;
     /// на сколько метров сдвигается поверхность в центре кисти за одно срабатывание
     float strength = 0.5f;
+    /// кисть мыши без копающего инструмента
+    float handRadius = 1.0f;
+    float handStrength = 0.1f;
     /// пока кнопка зажата, кисть срабатывает раз в interval секунд
     float interval = 0.15f;
     float waterReach = 50.0f;
@@ -388,11 +394,14 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         if (Structures::local !is null && Structures::local.FindByObject(hit.get().GetSceneObject()) !is null)
             return false;
 
+        ItemDefinition@ held = PlayerItems::local !is null ? PlayerItems::local.GetHeldDefinition() : null;
+        const bool hasTool = held !is null && held.tool == "dig";
+
         TerrainEditCommand command;
         command.body = body.GetGameObject().GetName();
         command.position = terrain.ToTerrainSpace(hit.get().position);
-        command.radius = radius;
-        command.strength = strength;
+        command.radius = hasTool ? held.digRadius : handRadius;
+        command.strength = hasTool ? held.digStrength : handStrength;
         command.isAdditive = isAdditive;
 
         Apply(command);
@@ -401,6 +410,9 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         SerializedValue data;
         if (data.Store(command))
             Session::client.Send(data);
+
+        if (hasTool)
+            PlayerItems::local.UseHeldTool(1);
 
         return true;
     }

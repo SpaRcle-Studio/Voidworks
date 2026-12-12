@@ -95,8 +95,12 @@ def HarvestGoesToBackpack(session):
 
 @scenario(timeout=360, tags=["voidworks", "harvest", "input"], project=PROJECT, scene=PLANET)
 def ChopWithMouse(session):
-    """Real input: turn the camera with the mouse until a trunk is under the crosshair, hold the left button"""
+    """Real input: turn the camera with the mouse until a trunk is under the crosshair, hold the left button.
+    The axe in the hand: trees are not harvested without it"""
     host = LaunchHost(session, Port())
+    host.Console("give stone_axe")
+    session.Eventually(lambda: host.Console("inventory").startswith("stone_axe"), timeout=10, message="no axe")
+    host.Key("_1")
     GotoHarvestable(session, host)
 
     def HasTarget():
@@ -123,8 +127,37 @@ def ChopWithMouse(session):
 
     session.Step("hold the left mouse button")
     host.Mouse("left", seconds=4.5)
-    session.Eventually(lambda: host.Console("inventory") != "empty", timeout=10, message="holding the button harvested nothing")
+
+    def HasHarvest():
+        return any(not stack.startswith("stone_axe") for stack in host.Console("inventory").split(", "))
+
+    session.Eventually(HasHarvest, timeout=10, message="holding the button harvested nothing")
     session.Screenshot("host", "harvested")
+
+
+@scenario(timeout=300, tags=["voidworks", "tools"], project=PROJECT, scene=PLANET)
+def ToolsAreCraftedAndWear(session):
+    """A flint flake is knapped by hand, the axe needs a knife: the flake stays and wears by one use"""
+    host = LaunchHost(session, Port())
+    host.Console("give flint 2")
+    host.Console("give stone 1")
+    host.Console("give stick 1")
+    host.Console("give fiber 3")
+    session.Eventually(lambda: "fiber x3" in host.Console("inventory"), timeout=10, message="no materials")
+
+    session.Step("no knife - no axe")
+    output = host.Console("craft stone_axe")
+    session.Expect(output.startswith("not enough items"), f"the axe is crafted without a knife: {output}")
+
+    session.Step("knap a flake, then craft the axe with it")
+    host.Console("craft flint_flake")
+    session.Eventually(lambda: "flint_flake x1" in host.Console("inventory"), timeout=10, message="no flake")
+    output = host.Console("craft stone_axe")
+    session.Expect(output.startswith("crafting"), f"craft stone_axe: {output}")
+    session.Eventually(lambda: "stone_axe x1" in host.Console("inventory"), timeout=10, message="no axe")
+
+    inventory = host.Console("inventory")
+    session.Expect("flint_flake x1 wear 1" in inventory, f"the flake did not wear: {inventory}")
 
 
 @scenario(timeout=420, tags=["voidworks", "network"], project=PROJECT, scene=PLANET)

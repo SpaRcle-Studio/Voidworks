@@ -2,6 +2,9 @@
     "items": [
         { "id": "stone", "droppedScale": 2, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Stone.prefab" },
         { "id": "flint", "droppedScale": 2.5, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab" },
+        { "id": "dirt", "maxStack": 32, "fillVolume": 0.25, "prefab": "Voidworks/Prefabs/Items/Dirt.prefab" },
+        { "id": "sand", "maxStack": 32, "fillVolume": 0.25, "prefab": "Voidworks/Prefabs/Items/Sand.prefab" },
+        { "id": "clay", "maxStack": 32, "fillVolume": 0.25, "prefab": "Voidworks/Prefabs/Items/Clay.prefab" },
         { "id": "stick", "droppedScale": 1.3, "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/Stick.prefab", "fuel": 240, "fuelHeat": 700 },
         { "id": "log", "maxStack": 4, "prefab": "Voidworks/Prefabs/Items/Log.prefab", "fuel": 900, "fuelHeat": 820 },
         { "id": "charcoal", "droppedScale": 1.5, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Charcoal.prefab", "fuel": 1000, "fuelHeat": 1150 },

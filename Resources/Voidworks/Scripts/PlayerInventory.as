@@ -325,6 +325,42 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             Session::client.Send(data);
     }
 
+    /// Убирает count штук item сразу у себя и командой серверу. Все или ничего: false - столько нет
+    bool Spend(const String&in item, uint count)
+    {
+        if (!m_isSubscribed || !m_inventory.Remove(item, count))
+            return false;
+
+        OnSlotsChanged();
+
+        ItemSpendCommand command;
+        command.item = item;
+        command.count = count;
+
+        SerializedValue data;
+        if (data.Store(command))
+            Session::client.Send(data);
+        return true;
+    }
+
+    /// Выкопанное - серверу в рюкзак; не поместившееся ляжет в мировую точку position
+    void SendYield(const Vector<String>&in items, const Vector<uint>&in counts, const FVector3&in position, const FVector3&in up)
+    {
+        if (!m_isSubscribed || items.size() == 0)
+            return;
+
+        TerrainYieldCommand command;
+        command.body = m_body;
+        command.position = position - GetBodyOrigin();
+        command.up = up;
+        command.items = items;
+        command.counts = counts;
+
+        SerializedValue data;
+        if (data.Store(command))
+            Session::client.Send(data);
+    }
+
     uint CountItem(const String&in item) const
     {
         return m_inventory.Count(item);

@@ -1876,6 +1876,11 @@ use numeric depth: false
 												-s:EntityRef<GameObject>
 											-v:entityId
 												-i:6686999761925215857
+										-o:m_lastSample
+											-v:type
+												-s:TerrainMaterialSample
+											-v:scriptType
+												-s:TerrainMaterialSample
 						-k:i
 							-o:d
 								-v:type
@@ -2317,19 +2322,19 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:773.5
+									-f:466.5
 								-v:y
-									-f:527.5
+									-f:322
 							-o:size
 								-v:x
-									-f:1547
+									-f:933
 								-v:y
-									-f:1055
+									-f:644
 							-o:offsetMax
 								-v:x
-									-f:1547
+									-f:933
 								-v:y
-									-f:1055
+									-f:644
 							-o:anchors
 								-o:min
 								-o:max

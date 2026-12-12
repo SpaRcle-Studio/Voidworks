@@ -101,6 +101,8 @@
         "went_out": "{item} went out in the water",
         "no_room": "No room in the backpack",
         "tool_broken": "The tool broke",
+        "ground_too_hard": "This is bedrock: it cannot be dug like this",
+        "no_fill": "Nothing to fill with: dirt, sand or clay is needed",
         "no_fuel": "There is no fuel in the firebox",
         "no_tinder": "Flint and plant fiber are needed, or a burning torch",
         "storage_not_empty": "Empty it first",

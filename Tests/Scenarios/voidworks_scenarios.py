@@ -47,6 +47,112 @@ def GroundHasMaterials(session):
     session.Expect(abs(sum(share for _, share in materials) - 1.0) < 0.05, f"shares do not sum to one: {output}")
 
 
+# Ground.json: material id -> the item digging it gives
+GROUND_ITEMS = {0: "dirt", 1: "stone", 2: "sand", 3: "clay"}
+STACK_PATTERN = re.compile(r"(\w+) x(\d+)")
+
+
+def CountItems(engine, items):
+    return sum(int(count) for item, count in STACK_PATTERN.findall(engine.Console("inventory")) if item in items)
+
+
+def CountEdits(engine):
+    return int(engine.Console("edits").split(": ")[1])
+
+
+def LookAtGround(session, engine):
+    """Material ids and shares under the crosshair, looking down"""
+    engine.Drag(0, 300, frames=4)
+    engine.WaitSeconds(1.0)
+    output = engine.Console("material 1")
+    session.Expect(output.startswith("materials:"), f"material: {output}")
+    return [(int(id), float(share)) for id, share in MATERIAL_PATTERN.findall(output)]
+
+
+def DigByHand(session, engine):
+    """Holds the left button over soft ground: the item of the main material comes into the backpack"""
+    materials = LookAtGround(session, engine)
+    session.Expect(len(materials) > 0 and materials[0][0] != 1, f"no soft ground under the crosshair: {materials}")
+    expected = GROUND_ITEMS[materials[0][0]]
+
+    edits = CountEdits(engine)
+    engine.Mouse("left", seconds=3.0)
+    session.Eventually(lambda: CountItems(engine, [expected]) > 0, timeout=10, message=f"digging gave no {expected}: {materials}")
+    session.Expect(CountEdits(engine) > edits, "the ground was not dug")
+    return expected
+
+
+@scenario(timeout=300, tags=["voidworks", "terrain"], project=PROJECT, scene=PLANET)
+def DigYieldsGround(session):
+    """Digging by hand gives the material under the brush, filling spends it"""
+    host = LaunchHost(session, Port())
+    WaitLoaded(session, host)
+
+    session.Step("no ground in the backpack - no filling")
+    LookAtGround(session, host)
+    edits = CountEdits(host)
+    host.Mouse("right", seconds=1.0)
+    host.WaitSeconds(0.5)
+    session.Expect(CountEdits(host) == edits, "the ground was filled from an empty backpack")
+
+    session.Step("dig by hand")
+    DigByHand(session, host)
+    session.Screenshot("host", "dug")
+
+    session.Step("fill the hole back")
+    ground = [item for item in GROUND_ITEMS.values() if item != "stone"]
+    before = CountItems(host, ground)
+    edits = CountEdits(host)
+    host.Mouse("right", seconds=1.0)
+    session.Eventually(lambda: CountItems(host, ground) < before, timeout=10, message=f"filling spent no ground: {before}")
+    session.Expect(CountEdits(host) > edits, "the ground was not filled")
+
+
+@scenario(timeout=300, tags=["voidworks", "terrain"], project=PROJECT, scene=PLANET)
+def DigStopsAtBedrock(session):
+    """Bedrock under the soil is not dug by hand: no edit, nothing in the backpack"""
+    host = LaunchHost(session, Port())
+    WaitLoaded(session, host)
+
+    session.Step("dig a pit down to the rock with the console")
+    # A brush centred at one point digs no deeper than its radius: every pass starts under the fallen player
+    materials = []
+    for _ in range(8):
+        output = host.Console("dig 0 0 1.6 3 12")
+        session.Expect(output.startswith("dug"), f"dig: {output}")
+        host.WaitSeconds(2.0)
+        materials = LookAtGround(session, host)
+        if dict(materials).get(1, 0.0) > 0.6:
+            break
+    session.Expect(dict(materials).get(1, 0.0) > 0.6, f"no rock at the bottom of the pit: {materials}")
+    session.Screenshot("host", "pit")
+
+    session.Step("try to dig the rock by hand")
+    edits = CountEdits(host)
+    host.Mouse("left", seconds=1.5)
+    host.WaitSeconds(1.0)
+    session.Expect(CountEdits(host) == edits, "the rock was dug by hand")
+    session.Expect(CountItems(host, list(GROUND_ITEMS.values())) == 0, f"digging the rock gave items: {host.Console('inventory')}")
+
+
+@scenario(timeout=420, tags=["voidworks", "network", "terrain"], project=PROJECT, scene=PLANET)
+def DigYieldGoesToDigger(session):
+    """A client digs: the ground goes to its backpack on the server, the host gets the edit"""
+    port = Port()
+    host = LaunchHost(session, port)
+    client = LaunchClient(session, port)
+    WaitLoaded(session, host)
+    WaitLoaded(session, client)
+
+    session.Step("the client digs")
+    edits = CountEdits(host)
+    DigByHand(session, client)
+
+    session.Step("the host gets the edit, the ground is only the client's")
+    session.Eventually(lambda: CountEdits(host) > edits, timeout=10, message="the host did not get the edit")
+    session.Expect(CountItems(host, list(GROUND_ITEMS.values())) == 0, f"the host got ground: {host.Console('inventory')}")
+
+
 @scenario(timeout=300, tags=["voidworks", "weather"], project=PROJECT, scene=PLANET)
 def YearHasFourSeasons(session):
     """The game starts on a summer morning, every season lasts about 12 days, the year - 48"""

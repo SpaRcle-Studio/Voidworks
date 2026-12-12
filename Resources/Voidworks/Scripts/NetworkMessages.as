@@ -190,6 +190,25 @@ class ToolUseCommand : NetworkMessage
     uint uses = 1;
 }
 
+/// Выкопанный грунт (Ground.as): сколько штук каких предметов считает копающий. Сервер кладёт их в рюкзак,
+/// а не поместившееся - в точку position тела body
+class TerrainYieldCommand : NetworkMessage
+{
+    String body;
+    FVector3 position;
+    FVector3 up;
+    Vector<String> items;
+    Vector<uint> counts;
+}
+
+/// Игрок потратил count штук item (засыпка грунтом): у себя уже убрал. Снимок инвентаря сервер присылает, только
+/// если столько у игрока нет
+class ItemSpendCommand : NetworkMessage
+{
+    String item;
+    uint count = 1;
+}
+
 /// Подобрать предмет мира id - сколько поместится в инвентарь
 class ItemPickupRequest : NetworkMessage
 {

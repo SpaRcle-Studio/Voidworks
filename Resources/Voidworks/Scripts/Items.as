@@ -56,6 +56,10 @@ class ItemDefinition
     /// копающий инструмент: кисть за одно срабатывание, м
     float digRadius = 0.0f;
     float digStrength = 0.0f;
+    /// копает грунт твёрдостью до digPower (Ground.json: hardness); руки - 0
+    uint digPower = 0;
+    /// грунт для засыпки (TerrainDigger.as): сколько м³ насыпает одна штука; 0 - не засыпается
+    float fillVolume = 0.0f;
 
     /// Горение, секунды игрового времени. Поставленный предмет горит burnTime, топливо продлевает до maxBurnTime;
     /// погасший работает (греет) снова только после топлива, а с burnsAway исчезает. Горящий не подбирается.
@@ -166,6 +170,9 @@ namespace Items
             definition.durability = durability < 0 ? 0 : uint(durability);
             definition.digRadius = GetFloat(entry, "digRadius", 0.0f);
             definition.digStrength = GetFloat(entry, "digStrength", 0.0f);
+            const int64 digPower = entry.Has("digPower") ? entry.Get("digPower").GetInt() : 0;
+            definition.digPower = digPower < 0 ? 0 : uint(digPower);
+            definition.fillVolume = GetFloat(entry, "fillVolume", 0.0f);
             definition.burnTime = GetFloat(entry, "burnTime", 0.0f);
             definition.maxBurnTime = GetFloat(entry, "maxBurnTime", 0.0f);
             definition.burnsAway = entry.Has("burnsAway") && entry.Get("burnsAway").GetBool();

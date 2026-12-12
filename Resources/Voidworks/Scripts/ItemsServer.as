@@ -140,6 +140,20 @@ class ItemsServer
             return true;
         }
 
+        TerrainYieldCommand@ yieldCommand = cast<TerrainYieldCommand>(message);
+        if (yieldCommand !is null) {
+            GiveYield(session, player, yieldCommand);
+            return true;
+        }
+
+        ItemSpendCommand@ spend = cast<ItemSpendCommand>(message);
+        if (spend !is null) {
+            const uint index = GetInventory(player);
+            if (!m_players.records[index].inventory.Remove(spend.item, spend.count))
+                SendInventory(session, player, index);
+            return true;
+        }
+
         ItemBurnRequest@ burn = cast<ItemBurnRequest>(message);
         if (burn !is null) {
             const uint index = GetInventory(player);
@@ -208,6 +222,28 @@ class ItemsServer
 
         SendInventory(session, player, index);
         SendNotice(session, player, "notice.tool_broken");
+    }
+
+    private void GiveYield(NetworkSession@ session, uint player, TerrainYieldCommand@ command)
+    {
+        const uint index = GetInventory(player);
+        bool hasLeft = false;
+        for (uint i = 0; i < command.items.size() && i < command.counts.size(); ++i) {
+            if (!Items::Exists(command.items[i]) || command.counts[i] == 0)
+                continue;
+
+            const uint left = m_players.records[index].inventory.Add(command.items[i], command.counts[i]);
+            SendReceived(session, player, command.items[i], command.counts[i] - left);
+            if (left == 0)
+                continue;
+
+            hasLeft = true;
+            SpawnItem(session, command.body, command.items[i], left, command.position, command.up);
+        }
+
+        SendInventory(session, player, index);
+        if (hasLeft)
+            SendNotice(session, player, "notice.no_room");
     }
 
     private void Craft(NetworkSession@ session, uint player, const String&in id)

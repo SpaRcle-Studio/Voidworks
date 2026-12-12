@@ -85,6 +85,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         ConsoleCommands::Register("dig", "dig <forward> <right> <down> [radius] [times] [fill]", "dig or fill terrain at an offset from the camera", this);
         ConsoleCommands::Register("edits", "edits", "number of terrain edits applied to every body", this);
         ConsoleCommands::Register("water", "water [m3] [seconds] [<forward> <right> <up>] | water stop", "pour water at an offset from the camera or at the crosshair, 10 m3 over 1 s by default", this);
+        ConsoleCommands::Register("material", "material [radius]", "terrain materials under the crosshair: id and share", this);
     }
 
     void OnDestroy()
@@ -102,6 +103,9 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
             output = "terrain edits: " + m_appliedEdits.size();
             return true;
         }
+
+        if (command == "material")
+            return MaterialCommand(arguments, output);
 
         if (!(command == "dig"))
             return false;
@@ -366,6 +370,35 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         m_subscribedBody = bodyName;
         @m_subscribedBodyHandle = body;
         m_isSynced = false;
+    }
+
+    private bool MaterialCommand(const String&in arguments, String&out output)
+    {
+        GameObject@ cameraObject = camera.get();
+        CelestialBody@ body = m_system !is null ? m_system.referenceBody.get() : null;
+        Terrain@ terrain = body !is null ? FindTerrain(body) : null;
+        if (cameraObject is null || terrain is null) {
+            output = "no terrain";
+            return true;
+        }
+
+        Transform@ cameraTransform = cameraObject.GetTransform();
+        const FVector3 origin = cameraTransform.GetGlobalTranslation();
+        const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(origin, direction, reach, LayerMask());
+        if (hit is null || !hit.hasValue()) {
+            output = "no ground under the crosshair";
+            return true;
+        }
+
+        const float sampleRadius = arguments.empty() ? radius : arguments.ToFloat(radius);
+        TerrainMaterialSample sample = terrain.SampleMaterial(terrain.ToTerrainSpace(hit.get().position), sampleRadius);
+        output = "materials:";
+        for (uint i = 0; i < sample.GetCount(); ++i)
+            output += " " + sample.GetId(i) + "=" + String::FromFloat(sample.GetWeightAt(i), 2);
+        if (sample.GetCount() == 0)
+            output += " none";
+        return true;
     }
 
     private bool Edit(bool isAdditive)

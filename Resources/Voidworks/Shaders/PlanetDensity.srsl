@@ -5,11 +5,14 @@
 
 ShaderType Compute;
 
+#include <Engine/Shaders/MarchingCubes/materials.srsl>
+
+/// Материалы: 0 - трава, 1 - камень, 2 - песок / сухая земля
 struct Voxel {
     float density;
-    float w0; // трава
-    float w1; // камень
-    float w2; // песок / сухая земля
+    uint materialIds;
+    uint materialWeights;
+    float pad0;
 };
 
 [[ssbo(voxels)]] Voxel[] voxels;
@@ -140,11 +143,12 @@ void compute() {
     /// пары вокселей LOD от неё
     float materialRange = 4.0 + 2.0 * lodMeters;
     if (abs(depth) > materialRange && cave < -materialRange) {
+        TerrainMaterials deepMaterials = terrainMaterials3(vec3(0.0, 1.0, 0.0));
         Voxel deepVoxel;
         deepVoxel.density = density;
-        deepVoxel.w0 = 0.0;
-        deepVoxel.w1 = 1.0;
-        deepVoxel.w2 = 0.0;
+        deepVoxel.materialIds = terrainPackMaterialIds(deepMaterials.ids);
+        deepVoxel.materialWeights = terrainPackMaterialWeights(deepMaterials.weights);
+        deepVoxel.pad0 = 0.0;
         voxels[index] = deepVoxel;
         return;
     }
@@ -180,14 +184,13 @@ void compute() {
 
     float grass = clamp(1.0 - rock - sand, 0.0, 1.0);
 
-    vec3 weights = vec3(grass, rock, sand);
-    weights /= max(dot(weights, vec3(1.0)), 0.0001);
+    TerrainMaterials materials = terrainMaterials3(vec3(grass, rock, sand));
 
     Voxel voxel;
     voxel.density = density;
-    voxel.w0 = weights.x;
-    voxel.w1 = weights.y;
-    voxel.w2 = weights.z;
+    voxel.materialIds = terrainPackMaterialIds(materials.ids);
+    voxel.materialWeights = terrainPackMaterialWeights(materials.weights);
+    voxel.pad0 = 0.0;
 
     voxels[index] = voxel;
 }

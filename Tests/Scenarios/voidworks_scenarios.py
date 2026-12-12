@@ -25,6 +25,28 @@ def SpawnOnPlanet(session):
     session.Expect(count > 100, f"too few terrain objects around the spawn: {count}")
 
 
+MATERIAL_PATTERN = re.compile(r" (\d+)=(\d+\.\d+)")
+
+
+@scenario(timeout=300, tags=["voidworks", "terrain"], project=PROJECT, scene=PLANET)
+def GroundHasMaterials(session):
+    """Terrain::SampleMaterial under the crosshair: known material ids, shares sum to one"""
+    host = LaunchHost(session, Port())
+    WaitLoaded(session, host)
+
+    session.Step("look at the ground")
+    host.Drag(0, 300, frames=4)
+    host.WaitSeconds(1.0)
+    session.Screenshot("host", "ground")
+
+    output = host.Console("material 2")
+    session.Expect(output.startswith("materials:"), f"material: {output}")
+    materials = [(int(id), float(share)) for id, share in MATERIAL_PATTERN.findall(output)]
+    session.Expect(len(materials) > 0, f"no materials under the crosshair: {output}")
+    session.Expect(all(id in (0, 1, 2) for id, _ in materials), f"unexpected material ids: {output}")
+    session.Expect(abs(sum(share for _, share in materials) - 1.0) < 0.05, f"shares do not sum to one: {output}")
+
+
 @scenario(timeout=300, tags=["voidworks", "weather"], project=PROJECT, scene=PLANET)
 def YearHasFourSeasons(session):
     """The game starts on a summer morning, every season lasts about 12 days, the year - 48"""

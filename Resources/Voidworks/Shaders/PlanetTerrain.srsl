@@ -10,6 +10,7 @@
 #include <Voidworks/Shaders/PlanetShape.srsl>
 #include <Voidworks/Shaders/PlanetWater.srsl>
 #include <Voidworks/Shaders/PlanetFar.srsl>
+#include <Engine/Shaders/MarchingCubes/material-weights.srsl>
 
 /// Пожухлый цвет почвы в зимнем покое (множитель)
 [[uniform], [public]] vec3 dormantSoilTint = vec3(1.25, 1.0, 0.7);
@@ -40,7 +41,7 @@ vec4 triplanarSurfaceColor(vec4 color) {
         vec2 cover = planetTerrainCover(base);
         vec3 vegetation = climateVegetation(base);
 
-        float soilWeight = clamp(MATERIAL_WEIGHTS.x, 0.0, 1.0);
+        float soilWeight = clamp(terrainMaterialWeight(0u), 0.0, 1.0);
         result = result * mix(vec3(1.0), dormantSoilTint, max(vegetation.z, vegetation.x * 0.5) * soilWeight);
 
         /// мокрая поверхность темнее

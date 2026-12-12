@@ -31,7 +31,31 @@
         "field_of_view": "Угол обзора",
         "autosave": "Автосохранение каждые",
         "fullscreen": "Во весь экран",
-        "minutes": "{count, plural, =0{выкл.} other{# мин}}"
+        "minutes": "{count, plural, =0{выкл.} other{# мин}}",
+        "graphics": "Графика"
+    },
+    "graphics": {
+        "title": "Графика",
+        "preset": "Качество",
+        "shadows": "Тени",
+        "ambient_occlusion": "Затенение (SSAO)",
+        "bloom": "Свечение",
+        "clouds": "Объёмные облака",
+        "fog": "Объёмный туман",
+        "reflections": "Отражения",
+        "anti_aliasing": "Сглаживание",
+        "vsync": "Вертикальная синхр.",
+        "frame_limit": "Ограничение кадров",
+        "custom": "Своё",
+        "off": "Выкл.",
+        "on": "Вкл.",
+        "low": "Низкое",
+        "medium": "Среднее",
+        "high": "Высокое",
+        "ultra": "Ультра",
+        "extreme": "Максимум",
+        "samples": "{count}x",
+        "fps": "{count} к/с"
     },
     "world": {
         "autosave": "{name}  (автосохранение)",

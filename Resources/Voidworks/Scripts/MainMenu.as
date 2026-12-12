@@ -1,6 +1,6 @@
 /// Меню: главное (вне игры) и паузы (Escape в игре), новая игра, подключение и вопросы с подтверждением. Списки миров
-/// и сценариев - WorldListMenu.as, настройки - SettingsMenu.as. Кнопки и Enter в полях вызывают методы через события
-/// в префабе UI.
+/// и сценариев - WorldListMenu.as, настройки - SettingsMenu.as, графика - GraphicsMenu.as. Экраны - префабы
+/// Prefabs/UI/Menu внутри UI.prefab, кнопки и Enter в полях вызывают методы через события в них.
 /// Сохраняет и загружает мир только хост: у подключившегося игрока этих кнопок нет, а уход не требует сохранения.
 /// В одиночной игре открытое меню останавливает игровое время, в сетевой мир продолжает жить.
 
@@ -14,7 +14,8 @@ enum MenuScreen
     Worlds,
     Scenarios,
     Settings,
-    Confirm
+    Confirm,
+    Graphics
 }
 
 /// Что сделать после ответа на вопрос
@@ -98,6 +99,7 @@ class MainMenu : ScriptBehaviour
     EntityRef<GameObject> worldsPanel;
     EntityRef<GameObject> settingsPanel;
     EntityRef<GameObject> confirmPanel;
+    EntityRef<GameObject> graphicsPanel;
 
     EntityRef<UIInputField> worldNameInput;
     EntityRef<UIInputField> worldPortInput;
@@ -293,6 +295,7 @@ class MainMenu : ScriptBehaviour
         SetPanelEnabled(worldsPanel.get(), screen == MenuScreen::Worlds || screen == MenuScreen::Scenarios);
         SetPanelEnabled(settingsPanel.get(), screen == MenuScreen::Settings);
         SetPanelEnabled(confirmPanel.get(), screen == MenuScreen::Confirm);
+        SetPanelEnabled(graphicsPanel.get(), screen == MenuScreen::Graphics);
     }
 
     private void SetPanelEnabled(GameObject@ panel, bool isEnabled)
@@ -342,6 +345,13 @@ class MainMenu : ScriptBehaviour
         /// тесты работают с настройками игрока и не должны их менять
         if (m_screen == MenuScreen::Settings && !Automation::Instance().IsEnabled())
             GameSettings::Save();
+
+        if (m_screen == MenuScreen::Graphics) {
+            if (!Automation::Instance().IsEnabled())
+                GraphicsOptions::Save();
+            Show(MenuScreen::Settings);
+            return;
+        }
 
         if (m_screen == MenuScreen::Pause) {
             Show(MenuScreen::None);
@@ -409,6 +419,11 @@ class MainMenu : ScriptBehaviour
     void OnOpenSettings()
     {
         Show(MenuScreen::Settings);
+    }
+
+    void OnOpenGraphics()
+    {
+        Show(MenuScreen::Graphics);
     }
 
     void OnOpenJoin()

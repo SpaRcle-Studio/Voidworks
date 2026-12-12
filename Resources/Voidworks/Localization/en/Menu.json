@@ -31,7 +31,31 @@
         "field_of_view": "Field of view",
         "autosave": "Autosave every",
         "fullscreen": "Fullscreen",
-        "minutes": "{count, plural, =0{off} other{# min}}"
+        "minutes": "{count, plural, =0{off} other{# min}}",
+        "graphics": "Graphics"
+    },
+    "graphics": {
+        "title": "Graphics",
+        "preset": "Quality",
+        "shadows": "Shadows",
+        "ambient_occlusion": "Ambient occlusion",
+        "bloom": "Bloom",
+        "clouds": "Volumetric clouds",
+        "fog": "Volumetric fog",
+        "reflections": "Reflections",
+        "anti_aliasing": "Anti-aliasing",
+        "vsync": "Vertical sync",
+        "frame_limit": "Frame rate limit",
+        "custom": "Custom",
+        "off": "Off",
+        "on": "On",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "ultra": "Ultra",
+        "extreme": "Extreme",
+        "samples": "{count}x",
+        "fps": "{count} FPS"
     },
     "world": {
         "autosave": "{name}  (autosave)",

@@ -18,6 +18,10 @@ namespace GraphicsOptions
     /// Пресеты качества: Low, Medium, High, Ultra
     const int PRESETS_COUNT = 4;
 
+    /// Значения строки сглаживания: выключено, FXAA, иначе число сэмплов MSAA
+    const int ANTI_ALIASING_OFF = 0;
+    const int ANTI_ALIASING_FXAA = 1;
+
     Engine@ GetEngine()
     {
         Application@ application = ApplicationManager::Instance().GetApplication();
@@ -80,7 +84,8 @@ namespace GraphicsOptions
     {
         Vector<int> values;
         if (row == ANTI_ALIASING) {
-            values.pushBack(1);
+            values.pushBack(ANTI_ALIASING_OFF);
+            values.pushBack(ANTI_ALIASING_FXAA);
             values.pushBack(2);
             values.pushBack(4);
             values.pushBack(8);
@@ -112,8 +117,11 @@ namespace GraphicsOptions
 
     String GetValueText(const String&in row, int value)
     {
-        if (row == ANTI_ALIASING)
-            return value <= 1 ? Localization::Get("graphics.off") : Localization::Get("graphics.samples", "count", "" + value);
+        if (row == ANTI_ALIASING) {
+            if (value == ANTI_ALIASING_FXAA)
+                return Localization::Get("graphics.fxaa");
+            return value <= ANTI_ALIASING_OFF ? Localization::Get("graphics.off") : Localization::Get("graphics.samples", "count", "" + value);
+        }
         if (row == VSYNC)
             return Localization::Get(value != 0 ? "graphics.on" : "graphics.off");
         if (row == FRAME_LIMIT)
@@ -192,8 +200,11 @@ namespace GraphicsOptions
             return int(settings.volumetricFog);
         if (row == REFLECTIONS)
             return int(settings.SSR);
-        if (row == ANTI_ALIASING)
-            return int(settings.MSAA);
+        if (row == ANTI_ALIASING) {
+            if (settings.MSAA > 1)
+                return int(settings.MSAA);
+            return settings.FXAA ? ANTI_ALIASING_FXAA : ANTI_ALIASING_OFF;
+        }
         if (row == VSYNC)
             return settings.vsync ? 1 : 0;
         if (row == FRAME_LIMIT)
@@ -215,8 +226,10 @@ namespace GraphicsOptions
             settings.volumetricFog = Quality(value);
         else if (row == REFLECTIONS)
             settings.SSR = Quality(value);
-        else if (row == ANTI_ALIASING)
-            settings.MSAA = uint8(value);
+        else if (row == ANTI_ALIASING) {
+            settings.FXAA = value == ANTI_ALIASING_FXAA;
+            settings.MSAA = value > ANTI_ALIASING_FXAA ? uint8(value) : uint8(1);
+        }
         else if (row == VSYNC)
             settings.vsync = value != 0;
         else if (row == FRAME_LIMIT) {

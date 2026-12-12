@@ -54,7 +54,8 @@
         "high": "High",
         "ultra": "Ultra",
         "extreme": "Extreme",
-        "samples": "{count}x",
+        "samples": "MSAA {count}x",
+        "fxaa": "FXAA",
         "fps": "{count} FPS"
     },
     "world": {

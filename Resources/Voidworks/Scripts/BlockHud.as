@@ -165,6 +165,8 @@ class BlockHud : ScriptBehaviour
             const ProcessDefinition@ process = stack.IsEmpty() ? null : Processes::Find(stack.item);
             if (process !is null && record.progress[i] > 0.0f)
                 m_furnaceSlots.Show(i + 1, stack.item, "" + int(record.progress[i] / process.time * 100.0f) + "%", 1.0f, false);
+            else if (!stack.IsEmpty() && record.temperatures[i] > Heat::HOT)
+                m_furnaceSlots.Show(i + 1, stack.item, Localization::Get("block.degrees", "value", "" + int(record.temperatures[i])), 1.0f, false);
             else
                 m_furnaceSlots.ShowStack(i + 1, int(Blocks::FIRST_SLOT + i), record.content.slots[i], false);
         }
@@ -187,6 +189,8 @@ class BlockHud : ScriptBehaviour
                 continue;
 
             const String item = Items::GetNameLink(process.input);
+            if (!process.wetOutput.empty() && Drying::GetMoisture(record.content.slots[i].data) > Heat::CRACK_MOISTURE)
+                return Localization::Get("furnace.wet_clay", "item", item, "max", "" + int(Heat::CRACK_TEMPERATURE));
             if (process.maxTemperature > 0.0f && state.fire > process.maxTemperature)
                 return Localization::Get("furnace.too_hot", "item", item, "max", "" + int(process.maxTemperature));
             if (state.isLit || state.fire >= process.minTemperature) {

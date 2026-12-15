@@ -32,6 +32,10 @@ namespace LocalWeather
     /// м/с
     float wind = 0.0f;
     bool isSnow = false;
+    /// солнечные сутки, секунды игрового времени; 0 - неизвестны
+    double solarDay = 0.0;
+    /// местное солнечное время, 0..24
+    float hour = 12.0f;
 }
 
 namespace WeatherKind
@@ -447,6 +451,8 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         LocalWeather::precipitation = m_local.precipitation;
         LocalWeather::wind = m_local.wind;
         LocalWeather::isSnow = temperature < snowTemperature;
+        LocalWeather::solarDay = m_solarDay;
+        LocalWeather::hour = m_solarDay > 0.0 ? GetLocalHour(direction, time) : 12.0f;
 
         ApplyClouds(direction, time);
         ApplyFog(temperature);

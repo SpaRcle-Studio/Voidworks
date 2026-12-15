@@ -3,12 +3,12 @@
         {
             "layer": "Broadleaf trees", "id": "tree", "hits": 5, "replacement": "Stump", "regrowth": 900, "tool": "axe", "requiresTool": true,
             "trunkRadius": 0.45, "trunkHeight": 4.0,
-            "drops": [ { "item": "log", "count": 3 }, { "item": "stick", "count": 2 } ]
+            "drops": [ { "item": "log", "count": 3, "fresh": true }, { "item": "stick", "count": 2 } ]
         },
         {
             "layer": "Pines", "id": "pine", "hits": 5, "replacement": "Stump", "regrowth": 900, "tool": "axe", "requiresTool": true,
             "trunkRadius": 0.45, "trunkHeight": 5.0,
-            "drops": [ { "item": "log", "count": 2 }, { "item": "stick", "count": 3 } ]
+            "drops": [ { "item": "log", "count": 2, "fresh": true }, { "item": "stick", "count": 3 } ]
         },
         {
             "layer": "Dead trees", "id": "dead_tree", "hits": 3, "replacement": "Stump", "regrowth": 900, "tool": "axe", "requiresTool": true,

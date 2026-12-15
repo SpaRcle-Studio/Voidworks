@@ -34,6 +34,9 @@ class WorldSaveData
     Vector<BlockRecord> blocks;
 
     Vector<WaterSave> water;
+
+    /// стоянки, уже положенные в мир (Sites.as)
+    Vector<String> sites;
 }
 
 /// Строка списка сохранений: читается из метаданных слота, без самого мира

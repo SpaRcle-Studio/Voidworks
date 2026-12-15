@@ -18,6 +18,8 @@ class PlayerRecord
     uint iteration = 0;
     /// номер выдан, а капсула ещё не приземлилась: повторная просьба номер не тратит
     bool isInFlight = false;
+    /// Knowledge.as; остаются и у следующих персонажей игрока
+    Vector<KnowledgeEntry> knowledge;
 }
 
 class PlayersServer
@@ -92,6 +94,64 @@ class PlayersServer
         }
 
         return false;
+    }
+
+    /// ------------------------------------------ знания ------------------------------------------
+
+    /// Всё, что игрок уже знает: вместе с первым снимком инвентаря
+    void SendKnowledge(NetworkSession@ session, uint connection)
+    {
+        KnowledgeUpdate update;
+        update.entries = records[uint(FindRecord(connection))].knowledge;
+        update.isAll = true;
+
+        SerializedValue data;
+        if (data.Store(update))
+            session.SendTo(connection, data);
+    }
+
+    /// Новые для игрока предметы его инвентаря
+    void LearnInventory(NetworkSession@ session, uint connection)
+    {
+        const PlayerRecord@ record = records[uint(FindRecord(connection))];
+        Vector<String> items;
+        for (uint i = 0; i < record.inventory.slots.size(); ++i) {
+            if (!record.inventory.slots[i].IsEmpty())
+                items.pushBack(record.inventory.slots[i].item);
+        }
+        Learn(session, connection, Knowledge::ITEM, items);
+    }
+
+    void Learn(NetworkSession@ session, uint connection, const String&in kind, const String&in id)
+    {
+        Vector<String> ids;
+        ids.pushBack(id);
+        Learn(session, connection, kind, ids);
+    }
+
+    /// Уже известное пропускается
+    void Learn(NetworkSession@ session, uint connection, const String&in kind, const Vector<String>&in ids)
+    {
+        PlayerRecord@ record = records[uint(FindRecord(connection))];
+        KnowledgeUpdate update;
+        for (uint i = 0; i < ids.size(); ++i) {
+            if (Knowledge::Has(record.knowledge, kind, ids[i]))
+                continue;
+
+            KnowledgeEntry entry;
+            entry.kind = kind;
+            entry.id = ids[i];
+            entry.time = GameClock::Instance().GetTime();
+            entry.iteration = record.iteration;
+            record.knowledge.pushBack(entry);
+            update.entries.pushBack(entry);
+        }
+        if (update.entries.size() == 0)
+            return;
+
+        SerializedValue data;
+        if (data.Store(update))
+            session.SendTo(connection, data);
     }
 
     private void AssignIteration(uint index)

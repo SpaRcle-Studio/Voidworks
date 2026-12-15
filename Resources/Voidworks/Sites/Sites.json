@@ -1,0 +1,14 @@
+{
+    "sites": [
+        {
+            "id": "388", "body": "Earth", "direction": [ -0.90770348, 0.41845881, 0.03109028 ],
+            "objects": [
+                { "item": "campfire", "x": 0, "z": 0 },
+                { "item": "log", "count": 2, "fresh": true, "dropped": true, "x": 1.1, "z": 0.5, "yaw": 40 },
+                { "item": "old_woodpile", "x": -1.9, "z": 1.2, "yaw": 25 },
+                { "item": "skeleton", "note": "388", "x": 0.6, "z": -3, "yaw": 70 },
+                { "item": "note_388", "note": "388", "x": 2.1, "z": -1.7, "yaw": 20 }
+            ]
+        }
+    ]
+}

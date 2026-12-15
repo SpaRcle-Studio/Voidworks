@@ -19,7 +19,7 @@ class SlotView
     private String m_shownNote;
     private bool m_isHighlightShown = false;
     private bool m_isWearShown = false;
-    private bool m_isWearLow = false;
+    private String m_shownBarMaterial = Slots::WEAR_MATERIAL;
     private float m_shownWear = -1.0f;
     private float m_shownOpacity = 1.0f;
 
@@ -53,7 +53,8 @@ class SlotView
         return true;
     }
 
-    void Show(const String&in item, const String&in note, float wear, bool isHighlighted)
+    /// wear - доля оставшейся прочности, а у сырого (isMoisture) - влажность; 1 - полоски нет
+    void Show(const String&in item, const String&in note, float wear, bool isHighlighted, bool isMoisture = false)
     {
         if (!(m_shownItem == item)) {
             m_shownItem = item;
@@ -73,30 +74,30 @@ class SlotView
             m_highlight.SetEnabled(isHighlighted);
         }
 
-        ShowWear(wear);
+        ShowBar(wear, isMoisture ? Slots::MOISTURE_MATERIAL : (wear < Slots::LOW_WEAR ? Slots::LOW_WEAR_MATERIAL : Slots::WEAR_MATERIAL));
     }
 
-    /// Доля оставшейся прочности; 1 - полоски нет
-    private void ShowWear(float wear)
+    private void ShowBar(float wear, const String&in material)
     {
         const bool isShown = wear < 1.0f;
         if (m_isWearShown != isShown) {
             m_isWearShown = isShown;
             m_wear.SetEnabled(isShown);
         }
-        if (!isShown || m_wearRect is null || Math::Abs(wear - m_shownWear) < 0.005f)
+        if (!isShown || m_wearRect is null)
+            return;
+
+        if (!(m_shownBarMaterial == material) && m_wearFill !is null) {
+            m_shownBarMaterial = material;
+            m_wearFill.SetMaterial(Path(material));
+        }
+        if (Math::Abs(wear - m_shownWear) < 0.005f)
             return;
 
         m_shownWear = wear;
         m_wearAnchors.min = FVector2(0.0f, 0.0f);
         m_wearAnchors.max = FVector2(Math::Clamp(wear, 0.04f, 1.0f), 1.0f);
         m_wearRect.anchors = m_wearAnchors;
-
-        const bool isLow = wear < Slots::LOW_WEAR;
-        if (isLow != m_isWearLow && m_wearFill !is null) {
-            m_isWearLow = isLow;
-            m_wearFill.SetMaterial(Path(isLow ? Slots::LOW_WEAR_MATERIAL : Slots::WEAR_MATERIAL));
-        }
     }
 
     void SetOpacity(float opacity)
@@ -186,8 +187,11 @@ class SlotsView
         }
 
         const bool isOwn = stack !is null && count > 0 && stack.item == item;
-        Show(index, item, Slots::DescribeCount(count), isOwn ? Slots::GetWear(item, stack.data) : 1.0f,
-            isHighlighted || (hand !is null && hand.IsDraggedOver(slot)));
+        const float moisture = isOwn ? Drying::GetMoisture(stack.data) : 0.0f;
+        const bool isMoist = moisture > 0.0f;
+        m_slots[index].Show(item, Slots::DescribeCount(count),
+            isMoist ? Math::Min(moisture, 0.999f) : (isOwn ? Slots::GetWear(item, stack.data) : 1.0f),
+            isHighlighted || (hand !is null && hand.IsDraggedOver(slot)), isMoist);
     }
 }
 
@@ -196,6 +200,7 @@ namespace Slots
     const String PREFAB = "Voidworks/Prefabs/UI/InventorySlot.prefab";
     const String WEAR_MATERIAL = "Voidworks/Materials/UI/Vitals/Hunger.mat";
     const String LOW_WEAR_MATERIAL = "Voidworks/Materials/UI/Vitals/Health.mat";
+    const String MOISTURE_MATERIAL = "Voidworks/Materials/UI/Vitals/Thirst.mat";
     const float LOW_WEAR = 0.25f;
     const float STEP = 70.0f;
 

@@ -87,6 +87,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     private float m_verticalSpeed = 0.0f;
     private bool m_isFlying = true;
     private bool m_isSwimming = false;
+    private bool m_isOnGround = false;
     private bool m_isInWater = false;
     /// скорость течения у центра игрока по прошлому шагу физики
     private FVector3 m_waterFlow;
@@ -794,6 +795,17 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         return m_isSwimming;
     }
 
+    /// Стоит или идёт по земле (по прошлому шагу физики)
+    bool IsOnGround() const
+    {
+        return m_isOnGround;
+    }
+
+    bool IsFlying() const
+    {
+        return m_isFlying;
+    }
+
     /// Вода опорного тела, null - её нет
     WaterSystem@ GetWater()
     {
@@ -850,6 +862,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         if (!m_isInGame || !m_isInitialized || m_isFlying || m_controller is null || gameObject is null) {
             m_isSwimming = false;
             m_isInWater = false;
+            m_isOnGround = false;
             return;
         }
 
@@ -877,6 +890,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
         /// Сразу после прыжка проба земли ещё достаёт до неё
         const bool grounded = m_verticalSpeed <= 0.0f && m_controller.IsGrounded();
+        m_isOnGround = grounded;
         if (grounded) {
             m_verticalSpeed = 0.0f;
             if (input.GetKeyDown(KeyCode::Space) && !PlayerControl::IsBlocked())

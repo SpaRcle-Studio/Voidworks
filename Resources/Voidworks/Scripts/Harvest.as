@@ -7,6 +7,8 @@ class HarvestDrop
 {
     String item;
     uint count = 1;
+    /// свежесрубленное: с полной влажностью (Drying.as)
+    bool isFresh = false;
 }
 
 class HarvestDefinition
@@ -37,6 +39,14 @@ class HarvestDefinition
 
         const uint result = uint(Math::Ceiling(float(hits) / held.toolSpeed));
         return result < 1 ? 1 : result;
+    }
+
+    /// Дерево рубят топором, кусты режут ножом, остальное - камень
+    String GetHitSound() const
+    {
+        if (tool == "axe")
+            return "chop";
+        return tool == "knife" ? "rustle" : "knock";
     }
 
     bool IsTool(const ItemDefinition@ held) const
@@ -95,6 +105,7 @@ namespace Harvest
                     drop.item = String(dropEntry.Get("item").GetString());
                     const int64 count = dropEntry.Has("count") ? dropEntry.Get("count").GetInt() : 1;
                     drop.count = count < 1 ? 1 : uint(count);
+                    drop.isFresh = dropEntry.Has("fresh") && dropEntry.Get("fresh").GetBool();
 
                     if (Items::Exists(drop.item))
                         definition.drops.pushBack(drop);

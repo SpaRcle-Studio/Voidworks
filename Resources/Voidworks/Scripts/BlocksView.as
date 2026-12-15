@@ -181,6 +181,16 @@ class BlocksView : IConsoleCommandHandler
         return heat;
     }
 
+    /// Места горящих печей в мире
+    void CollectFires(Vector<FVector3>& positions) const
+    {
+        for (uint i = 0; i < m_views.size(); ++i) {
+            FVector3 center;
+            if (m_views[i].record.furnace.isLit && m_structures.GetPartPosition(m_views[i].record.grid, m_views[i].record.part, center))
+                positions.pushBack(center);
+        }
+    }
+
     /// Сколько жара дают печи помещения
     float GetRoomHeat(const Room@ room) const
     {
@@ -218,8 +228,11 @@ class BlocksView : IConsoleCommandHandler
 
     void Open(uint grid, uint part)
     {
-        if (FindDefinition(grid, part) is null || PlayerItems::local is null)
+        const BuildPartDefinition@ definition = FindDefinition(grid, part);
+        if (definition is null || PlayerItems::local is null)
             return;
+        if (definition.hasLid)
+            Sounds::Play("door", 0.4f);
 
         Close();
         m_isOpen = true;
@@ -278,6 +291,7 @@ class BlocksView : IConsoleCommandHandler
 
     void RequestFuel(uint grid, uint part, uint slot, uint count)
     {
+        Sounds::PlayNext("step_wood", 0.6f);
         FurnaceFuelRequest request;
         request.grid = grid;
         request.part = part;
@@ -464,8 +478,13 @@ class BlocksView : IConsoleCommandHandler
 
         text += ", items:";
         for (uint i = 0; i < record.content.slots.size(); ++i) {
-            if (!record.content.slots[i].IsEmpty())
-                text += " " + record.content.slots[i].item + " x" + record.content.slots[i].count;
+            if (record.content.slots[i].IsEmpty())
+                continue;
+
+            text += " " + record.content.slots[i].item + " x" + record.content.slots[i].count;
+            const float moisture = Drying::GetMoisture(record.content.slots[i].data);
+            if (moisture > 0.0f)
+                text += " wet " + Items::FormatPercent(moisture) + "%";
         }
         return text;
     }

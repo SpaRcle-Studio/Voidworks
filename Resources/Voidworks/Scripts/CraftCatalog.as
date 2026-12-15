@@ -116,7 +116,7 @@ class CraftCatalog
         return index < 0 || uint(index) >= m_counts.size() ? 0 : m_counts[uint(index)];
     }
 
-    /// Вызывается и при смене языка: тексты поиска - на языке игрока
+    /// Только известные игроку рецепты (Knowledge.as). Вызывается и при смене языка: тексты поиска - на языке игрока
     void Build()
     {
         m_searchNames.clear();
@@ -128,6 +128,9 @@ class CraftCatalog
 
         for (uint i = 0; i < Recipes::GetCount(); ++i) {
             Recipe@ recipe = Recipes::Get(i);
+            if (!Knowledge::IsRecipeKnown(recipe))
+                continue;
+
             const int found = Find(recipe.result);
             CraftEntry@ entry = found < 0 ? CreateEntry(recipe.result) : m_entries[uint(found)];
 

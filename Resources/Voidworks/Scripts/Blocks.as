@@ -6,7 +6,8 @@
 /// от топлива (Items.json: fuelHeat), заслонки (drafts) и прогрева стенок: холодная печь полного жара не даёт. Открытой
 /// заслонке нужно много топлива: если его мало, холодный воздух отнимает жар. Когда огонь погас, открытая заслонка
 /// выпускает тепло.
-/// Камера обрабатывает предметы (Processes.json): пока температура топки в пределах процесса, он идёт, выше - предмет сгорает.
+/// Камера греет предметы (Heat.as) и обрабатывает их (Processes.json): пока температура предмета в пределах процесса, он
+/// идёт, выше - предмет сгорает.
 
 namespace Blocks
 {
@@ -79,7 +80,11 @@ class ProcessDefinition
     String input;
     String output;
     uint count = 1;
-    /// температура топки, при которой процесс идёт; maxTemperature 0 - верхней границы нет
+    /// чем становится сырой глиняный предмет, нагретый раньше, чем высох (Heat::CRACK_TEMPERATURE); пусто - не трескается
+    String wetOutput;
+    /// чем становится перегретый; пусто - сгорает без следа
+    String burntOutput;
+    /// температура предмета, при которой процесс идёт; maxTemperature 0 - верхней границы нет
     float minTemperature = 100.0f;
     float maxTemperature = 0.0f;
     /// секунды игрового времени
@@ -110,6 +115,10 @@ namespace Processes
             ProcessDefinition@ definition = ProcessDefinition();
             definition.input = String(entry.Get("input").GetString());
             definition.output = String(entry.Get("output").GetString());
+            if (entry.Has("wetOutput"))
+                definition.wetOutput = String(entry.Get("wetOutput").GetString());
+            if (entry.Has("burntOutput"))
+                definition.burntOutput = String(entry.Get("burntOutput").GetString());
             definition.count = uint(Items::GetFloat(entry, "count", 1.0f));
             definition.minTemperature = Items::GetFloat(entry, "minTemperature", definition.minTemperature);
             definition.maxTemperature = Items::GetFloat(entry, "maxTemperature", definition.maxTemperature);
@@ -156,6 +165,12 @@ namespace Furnaces
     const float AMBIENT = 10.0f;
     /// топливо, попавшее в такую топку, загорается само
     const float IGNITION = 300.0f;
+    /// топливо с жаром ниже этого не разжечь: сырые дрова
+    const float MIN_LIGHT_HEAT = 620.0f;
+    /// с такой температуры топки предметы камеры сохнут
+    const float DRYING = 60.0f;
+    /// за сколько секунд предмет камеры проходит большую часть пути до температуры топки
+    const float ITEM_HEATING = 45.0f;
     /// шаг счёта не больше, секунды
     const double STEP = 2.0;
     const double MAX_STEPS = 2000.0;
@@ -183,6 +198,8 @@ class BlockRecord
     /// секунды процесса и перегрева предметов камеры
     Vector<float> progress;
     Vector<float> overheat;
+    /// градусы предметов камеры; у хранилища пусто: там остывают сами (ItemKeys::HEAT)
+    Vector<float> temperatures;
     FurnaceState furnace;
 
     void Reset(const BuildPartDefinition@ definition, uint gridId, uint partId)
@@ -193,10 +210,22 @@ class BlockRecord
         content.SetSize(size);
         progress.clear();
         overheat.clear();
+        temperatures.clear();
         for (uint i = 0; i < size; ++i) {
             progress.pushBack(0.0f);
             overheat.pushBack(0.0f);
+            if (definition.furnace !is null)
+                temperatures.pushBack(Furnaces::AMBIENT);
         }
+    }
+
+    /// Стопка ячейки, как её забирают: предмет камеры - со своей температурой
+    ItemStack GetStack(uint slot) const
+    {
+        ItemStack stack = content.slots[slot];
+        if (!stack.IsEmpty() && slot < temperatures.size())
+            Heat::Set(stack.data, temperatures[slot], GameClock::Instance().GetTime());
+        return stack;
     }
 
     bool IsEmpty() const
@@ -212,7 +241,7 @@ class BlockRecord
 
     private bool CanAccept(const BuildPartDefinition@ definition, const String&in item) const
     {
-        return definition.furnace is null || Processes::Find(item) !is null;
+        return definition.furnace is null ? definition.IsAccepted(item) : Processes::Find(item) !is null;
     }
 
     private uint GetLimit(const BuildPartDefinition@ definition, const String&in item) const
@@ -232,6 +261,23 @@ class BlockRecord
         content.slots[slot].data = data;
         progress[slot] = 0.0f;
         overheat[slot] = 0.0f;
+        if (slot < temperatures.size()) {
+            temperatures[slot] = Heat::Get(data);
+            content.slots[slot].data.Remove(ItemKeys::HEAT);
+        }
+    }
+
+    /// Предмет камеры стал другим, температура осталась; item пусто - исчез
+    private void Turn(uint slot, const String&in item, uint count)
+    {
+        if (item.empty()) {
+            TakeFrom(slot, 0);
+            return;
+        }
+
+        const float temperature = temperatures[slot];
+        Put(slot, item, count);
+        temperatures[slot] = temperature;
     }
 
     private void TakeFrom(uint slot, uint count)
@@ -250,7 +296,7 @@ class BlockRecord
         if (isFromBlock ? !content.IsValidSlot(source) : !inventory.IsValidSlot(source))
             return false;
 
-        const ItemStack stack = isFromBlock ? content.slots[source] : inventory.slots[source];
+        const ItemStack stack = isFromBlock ? GetStack(source) : inventory.slots[source];
         if (stack.IsEmpty())
             return false;
         if (count == 0 || count > stack.count)
@@ -278,20 +324,22 @@ class BlockRecord
         if (isToBlock && !CanAccept(definition, stack.item))
             return false;
 
-        const ItemStack present = isToBlock ? content.slots[target] : inventory.slots[target];
+        const ItemStack present = isToBlock ? GetStack(target) : inventory.slots[target];
         const uint limit = isToBlock ? GetLimit(definition, stack.item) : Items::GetMaxStack(stack.item);
 
-        if (present.IsEmpty() || (present.item == stack.item && present.data.Equals(stack.data))) {
+        if (present.IsEmpty() || (present.item == stack.item && present.data.CanMerge(stack.data))) {
             const uint moved = present.count >= limit ? 0 : Items::Min(count, limit - present.count);
             if (moved == 0)
                 return false;
 
+            ItemData merged = present.data;
+            merged.Merge(present.count, stack.data, moved);
             if (isToBlock)
-                Put(target, stack.item, present.count + moved, stack.data);
+                Put(target, stack.item, present.count + moved, merged);
             else {
                 inventory.slots[target].item = stack.item;
                 inventory.slots[target].count = present.count + moved;
-                inventory.slots[target].data = stack.data;
+                inventory.slots[target].data = merged;
             }
 
             if (isFromBlock)
@@ -330,12 +378,14 @@ class BlockRecord
             for (uint i = 0; i < content.slots.size() && left > 0; ++i) {
                 const bool isStarted = !content.slots[i].IsEmpty();
                 if (isStarted != (pass == 0)
-                    || (isStarted && (!(content.slots[i].item == item) || content.slots[i].count >= limit || !content.slots[i].data.Equals(data))))
+                    || (isStarted && (!(content.slots[i].item == item) || content.slots[i].count >= limit || !content.slots[i].data.CanMerge(data))))
                     continue;
 
                 const uint stored = isStarted ? content.slots[i].count : 0;
                 const uint added = Items::Min(left, limit - stored);
-                Put(i, item, stored + added, data);
+                ItemData merged = content.slots[i].data;
+                merged.Merge(stored, data, added);
+                Put(i, item, stored + added, merged);
                 left -= added;
             }
         }
@@ -351,11 +401,11 @@ class BlockRecord
         return fuel is null || fuel.fuel <= 0.0f || room <= 0.0f ? 0 : uint(room / fuel.fuel + 0.02f);
     }
 
-    /// Холодное топливо сбивает жар, а в горячей топке загорается само
-    void AddFuel(const FurnaceDefinition@ definition, const ItemDefinition@ fuel, uint count)
+    /// Холодное топливо сбивает жар, а в горячей топке загорается само. moisture - его влажность, 0..1
+    void AddFuel(const FurnaceDefinition@ definition, const ItemDefinition@ fuel, uint count, float moisture)
     {
-        const float added = fuel.fuel * float(count);
-        furnace.fuelHeat = (furnace.fuelHeat * furnace.fuel + fuel.fuelHeat * added) / (furnace.fuel + added);
+        const float added = fuel.GetBurnTime(moisture) * float(count);
+        furnace.fuelHeat = (furnace.fuelHeat * furnace.fuel + fuel.GetBurnHeat(moisture) * added) / (furnace.fuel + added);
         furnace.fuel += added;
         furnace.isLit = furnace.isLit || furnace.fire >= Furnaces::IGNITION;
         furnace.fire -= (furnace.fire - Furnaces::AMBIENT) * 0.3f * Math::Min(added / definition.capacity, 1.0f);
@@ -415,22 +465,34 @@ class BlockRecord
         return Furnaces::AMBIENT + heat * draft.heat * (0.55f + 0.45f * filling) * (0.6f + 0.4f * warmth);
     }
 
+    /// Предмет греется от топки. Сырое сначала высыхает, а глина, если не успела, трескается
     private void StepProcess(uint slot, float dt)
     {
+        const float temperature = temperatures[slot] + (furnace.fire - temperatures[slot]) * Furnaces::Approach(dt, Furnaces::ITEM_HEATING);
+        temperatures[slot] = temperature;
+
         const ProcessDefinition@ process = Processes::Find(content.slots[slot].item);
-        if (process is null || furnace.fire < process.minTemperature)
+        if (process !is null && !process.wetOutput.empty() && temperature > Heat::CRACK_TEMPERATURE
+            && Drying::GetMoisture(content.slots[slot].data) > Heat::CRACK_MOISTURE) {
+            Turn(slot, process.wetOutput, 1);
+            return;
+        }
+
+        if (furnace.fire >= Furnaces::DRYING && Drying::Dry(content.slots[slot].item, content.slots[slot].data, dt * Drying::CHAMBER_SPEED))
+            return;
+        if (process is null || temperature < process.minTemperature)
             return;
 
-        if (process.maxTemperature > 0.0f && furnace.fire > process.maxTemperature) {
+        if (process.maxTemperature > 0.0f && temperature > process.maxTemperature) {
             overheat[slot] += dt;
             if (overheat[slot] >= process.endurance)
-                TakeFrom(slot, 0);
+                Turn(slot, process.burntOutput, 1);
             return;
         }
 
         progress[slot] += dt;
         if (progress[slot] >= process.time)
-            Put(slot, process.output, process.count);
+            Turn(slot, process.output, process.count);
     }
 
     /// Сколько градусов печь добавляет на расстоянии distance: греют стенки, поэтому и после огня

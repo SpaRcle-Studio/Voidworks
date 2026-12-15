@@ -1,7 +1,7 @@
-/// Звуки пролога (Audio/Prologue, делает Tools/build_prologue_sounds.py): источники - дочерние объекты камеры, без
-/// пространства. Громкость длинных звуков меняется плавно, короткие играют один раз.
+/// Звуки игрока без места в мире: источники - дочерние объекты камеры. Громкость длинных звуков меняется плавно, короткие
+/// играют один раз. Имя звука - путь от папки набора без расширения.
 
-class PrologueSound
+class SoundSource
 {
     String name;
     AudioSource@ source;
@@ -22,46 +22,51 @@ class PrologueSound
     }
 }
 
-class PrologueSounds
+class SoundSet
 {
     private GameObject@ m_root;
-    private Vector<PrologueSound@> m_list;
+    private String m_folder;
+    private Vector<SoundSource@> m_list;
 
-    void Initialize(GameObject@ camera)
+    /// rootName - объект с источниками: у каждого набора свой; folder - папка звуков в Voidworks/Audio
+    void Initialize(GameObject@ camera, const String&in rootName, const String&in folder)
     {
-        @m_root = camera.GetOrCreateChild("Prologue Sounds");
+        @m_root = camera.GetOrCreateChild(rootName);
+        m_folder = folder;
         m_list.clear();
     }
 
     /// Зацикленный звук приходит к громкости volume за seconds
     void SetLoop(const String&in name, float volume, float seconds)
     {
-        PrologueSound@ sound = Get(name, true);
-        if (sound.target == volume)
+        SoundSource@ sound = Get(name, true);
+        if (Math::Abs(sound.target - volume) < 0.004f && (volume > 0.0f) == (sound.target > 0.0f))
             return;
 
+        const bool isSilent = sound.volume <= 0.0f && sound.target <= 0.0f;
         sound.target = volume;
         sound.speed = Math::Abs(volume - sound.volume) / Math::Max(seconds, 0.01f);
-        if (volume > 0.0f && sound.source !is null && !sound.source.IsPlaying() && !sound.source.IsPending()) {
+        if (isSilent && volume > 0.0f && sound.source !is null) {
             sound.source.SetVolume(sound.volume);
             sound.source.Play();
         }
     }
 
-    void Play(const String&in name, float volume)
+    void Play(const String&in name, float volume, float pitch = 1.0f)
     {
-        PrologueSound@ sound = Get(name, false);
+        SoundSource@ sound = Get(name, false);
         sound.volume = volume;
         sound.target = volume;
         if (sound.source !is null) {
             sound.source.SetVolume(volume);
+            sound.source.SetPitch(pitch);
             sound.source.Play();
         }
     }
 
     void Fade(const String&in name, float seconds)
     {
-        PrologueSound@ sound = Get(name, false);
+        SoundSource@ sound = Get(name, false);
         sound.target = 0.0f;
         sound.speed = sound.volume / Math::Max(seconds, 0.01f);
     }
@@ -82,21 +87,22 @@ class PrologueSounds
         }
     }
 
-    private PrologueSound@ Get(const String&in name, bool isLoop)
+    private SoundSource@ Get(const String&in name, bool isLoop)
     {
         for (uint i = 0; i < m_list.size(); ++i) {
             if (m_list[i].name == name)
                 return m_list[i];
         }
 
-        PrologueSound@ sound = PrologueSound();
+        SoundSource@ sound = SoundSource();
         sound.name = name;
         m_list.pushBack(sound);
 
         GameObject@ object = m_root !is null ? m_root.GetOrCreateChild(name) : null;
         if (object !is null && object.GetOrCreateComponent(@sound.source)) {
+            sound.source.playOnEnable = false;
             sound.source.SetSpatialize(SpatializeMode::Off);
-            sound.source.SetPath(Path("Voidworks/Audio/Prologue/" + name + ".wav"));
+            sound.source.SetPath(Path("Voidworks/Audio/" + m_folder + "/" + name + ".wav"));
             sound.source.SetLoop(isLoop);
         }
         return sound;

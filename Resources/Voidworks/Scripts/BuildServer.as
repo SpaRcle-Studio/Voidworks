@@ -134,6 +134,47 @@ class BuildServer
         return definition.IsBlock() && grid.record.parts[uint(index)].installed >= definition.total ? definition : null;
     }
 
+    void Dry(NetworkSession@ session, float seconds)
+    {
+        m_blocks.Dry(session, seconds, this);
+    }
+
+    /// Над центром детали есть достроенная деталь, которая закрывает помещения
+    bool IsRoofed(uint gridId, uint partId) const
+    {
+        BuildGrid@ grid = FindGrid(gridId);
+        const int index = grid is null ? -1 : grid.FindPart(partId);
+        if (index < 0)
+            return false;
+
+        const BuildPart part = grid.record.parts[uint(index)];
+        for (uint i = 0; i < grid.shapes.size(); ++i) {
+            const BuildShape@ shape = grid.shapes[i];
+            if (shape.definition.heatLoss > 0.0f && shape.minY >= grid.shapes[uint(index)].maxY && shape.minX <= part.x && shape.maxX >= part.x
+                && shape.minZ <= part.z && shape.maxZ >= part.z && shape.maxX > shape.minX && shape.maxZ > shape.minZ
+                && grid.record.parts[i].installed >= shape.definition.total)
+                return true;
+        }
+        return false;
+    }
+
+    /// Между центрами деталей одной постройки по наибольшей из осей, единицы сетки
+    int GetDistance(uint gridId, uint partId, uint otherId) const
+    {
+        BuildGrid@ grid = FindGrid(gridId);
+        const int index = grid is null ? -1 : grid.FindPart(partId);
+        const int other = grid is null ? -1 : grid.FindPart(otherId);
+        if (index < 0 || other < 0)
+            return 0x7fffffff;
+
+        const BuildPart a = grid.record.parts[uint(index)];
+        const BuildPart b = grid.record.parts[uint(other)];
+        const int x = BuildMath::Abs(a.x - b.x);
+        const int y = BuildMath::Abs(a.y - b.y);
+        const int z = BuildMath::Abs(a.z - b.z);
+        return x > y ? (x > z ? x : z) : (y > z ? y : z);
+    }
+
     String GetBody(uint gridId) const
     {
         BuildGrid@ grid = FindGrid(gridId);
@@ -180,6 +221,7 @@ class BuildServer
         BuildPart part = command.part;
         part.installed = command.isFree ? definition.total : 1;
         part.isOpen = false;
+        part.builtTime = GameClock::Instance().GetTime();
 
         BuildGrid@ grid;
         if (command.grid != 0) {
@@ -245,7 +287,8 @@ class BuildServer
             return;
         }
 
-        if (!items.GiveItem(session, players, player, definition.GetNextItem(part.installed - 1))) {
+        const String item = definition.GetNextItem(part.installed - 1);
+        if (!items.GiveItem(session, players, player, item, Drying::GetBuiltData(item, GameClock::Instance().GetTime() - part.builtTime))) {
             Notify(session, player, "notice.no_room");
             return;
         }
@@ -326,7 +369,7 @@ class BuildServer
 
                 collapse.drops.items.pushBack(definition.materials[j].item);
                 collapse.drops.counts.pushBack(count / 2);
-                collapse.drops.data.pushBack(Items::NO_DATA);
+                collapse.drops.data.pushBack(Drying::GetBuiltData(definition.materials[j].item, GameClock::Instance().GetTime() - part.builtTime));
                 collapse.drops.positions.pushBack(grid.GetBodyPosition(grid.shapes[falling[i]]));
             }
             m_blocks.Spill(grid.record.id, part.id, grid.GetBodyPosition(grid.shapes[falling[i]]), collapse.drops);

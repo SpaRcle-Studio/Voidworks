@@ -38,6 +38,12 @@ namespace TerrainEdits
     {
         return digger !is null && digger.IsSynced();
     }
+
+    /// Поверхность опорного тела, null - её нет
+    Terrain@ GetTerrain()
+    {
+        return digger is null ? null : digger.GetTerrain();
+    }
 }
 
 class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
@@ -55,6 +61,8 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     float handStrength = 0.1f;
     /// пока кнопка зажата, кисть срабатывает раз в interval секунд
     float interval = 0.15f;
+    /// кисть срабатывает чаще, чем звучит
+    float soundInterval = 0.45f;
     float waterReach = 50.0f;
 
     /// тело, на правки которого подписан игрок; пусто - не подписан
@@ -62,6 +70,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     private CelestialBody@ m_subscribedBodyHandle;
     private bool m_isSynced = false;
     private float m_cooldown = 0.0f;
+    private float m_soundTimer = 0.0f;
     /// команда water: м³ в секунду и сколько секунд ещё лить
     private float m_waterRate = 0.0f;
     private float m_waterTime = 0.0f;
@@ -208,6 +217,12 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     bool IsSynced() const
     {
         return m_isSynced;
+    }
+
+    Terrain@ GetTerrain()
+    {
+        CelestialBody@ body = m_system is null ? null : m_system.referenceBody.get();
+        return body is null ? null : FindTerrain(body);
     }
 
     /// Игра закончилась: следующий мир начинается с нетронутого грунта и воды
@@ -477,6 +492,12 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         SerializedValue data;
         if (data.Store(command))
             Session::client.Send(data);
+
+        m_soundTimer -= interval;
+        if (m_soundTimer <= 0.0f) {
+            m_soundTimer = soundInterval;
+            Sounds::PlayNext("dig", 0.6f);
+        }
 
         if (hasTool)
             PlayerItems::local.UseHeldTool(1);

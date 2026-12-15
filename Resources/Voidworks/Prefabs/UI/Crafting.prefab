@@ -91,6 +91,8 @@ use numeric depth: false
 																		-s:Engine/Materials/UI/text-mesh.mat
 														-v:textId
 															-s:hud.crafting
+														-v:richText
+															-b:true
 														-v:wordWrap
 															-b:false
 														-v:fontSize

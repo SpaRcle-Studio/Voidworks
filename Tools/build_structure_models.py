@@ -239,6 +239,23 @@ def BuildFurnace():
     inside.Save("furnace_inside")
 
 
+def BuildWoodpile():
+    """1 x 1 x 0.5: rails over the ground, posts at the ends and rows of split logs between them, ends towards -Z"""
+    Rods([((-0.48, -0.44, z), (0.48, -0.44, z), 0.045) for z in (-0.15, 0.15)]).Save("woodpile_rails")
+    Rods([((x, -0.5, z), (x, 0.42, z), 0.028) for x in (-0.46, 0.46) for z in (-0.15, 0.15)], sides=6).Save("woodpile_frame")
+
+    rng = random.Random(70)
+    logs = []
+    for row in range(5):
+        count = 6 - row % 2
+        for i in range(count):
+            x = (i - (count - 1) * 0.5) * 0.148
+            y = -0.33 + row * 0.128
+            length = 0.22 + rng.uniform(-0.02, 0.03)
+            logs.append(((x, y, -length), (x + rng.uniform(-0.008, 0.008), y, length), 0.072 * rng.uniform(0.9, 1.02)))
+    Rods(logs, sides=8).Save("woodpile_logs")
+
+
 def BuildEmbers():
     """A heap of coals of the radius 0.26 on the plane y = 0: glowing ones and the burnt out ones over them"""
     rng = random.Random(60)
@@ -267,6 +284,7 @@ def BuildEmbers():
 def Build():
     BuildChest()
     BuildFurnace()
+    BuildWoodpile()
     BuildEmbers()
 
     third = 1.0 / 3.0

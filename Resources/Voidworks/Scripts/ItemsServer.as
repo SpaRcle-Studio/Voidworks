@@ -54,6 +54,7 @@ class ItemsServer
 
         if (cast<InventoryRequest>(message) !is null) {
             SetChange(player, 0);
+            m_players.SendKnowledge(session, player);
             SendInventory(session, player, GetInventory(player));
             return true;
         }
@@ -83,10 +84,21 @@ class ItemsServer
             return true;
         }
 
+        NoteReadRequest@ read = cast<NoteReadRequest>(message);
+        if (read !is null) {
+            const int found = FindWorldItem(read.id);
+            if (found >= 0 && !m_worldItems[uint(found)].note.empty())
+                m_players.Learn(session, player, Knowledge::NOTE, m_worldItems[uint(found)].note);
+            return true;
+        }
+
         ItemGiveCommand@ give = cast<ItemGiveCommand>(message);
         if (give !is null) {
             const uint index = GetInventory(player);
-            m_players.records[index].inventory.Add(give.item, give.count);
+            ItemData data;
+            if (give.isFresh)
+                data.SetInteger(ItemKeys::MOISTURE, Drying::FULL);
+            m_players.records[index].inventory.Add(give.item, give.count, data);
             SendInventory(session, player, index);
             return true;
         }
@@ -197,6 +209,8 @@ class ItemsServer
         }
 
         SendInventory(session, player, index);
+        if (definition.isUnidentified)
+            m_players.Learn(session, player, Knowledge::USE, item);
 
         ItemConsumed consumed;
         consumed.item = item;
@@ -268,8 +282,13 @@ class ItemsServer
         while (crafted < count && recipe.Craft(m_players.records[index].inventory))
             ++crafted;
 
-        if (crafted > 0)
+        if (crafted > 0) {
             SendInventory(session, player, index);
+            for (uint i = 0; i < recipe.ingredients.size(); ++i) {
+                if (Items::Get(recipe.ingredients[i].item).isUnidentified)
+                    m_players.Learn(session, player, Knowledge::USE, recipe.ingredients[i].item);
+            }
+        }
         if (crafted < count && recipe.CanCraft(m_players.records[index].inventory))
             SendNotice(session, player, "notice.no_room");
     }
@@ -289,11 +308,11 @@ class ItemsServer
     }
 
     /// Одна штука item в инвентарь игрока. false - не поместилась
-    bool GiveItem(NetworkSession@ session, PlayersServer@ players, uint player, const String&in item)
+    bool GiveItem(NetworkSession@ session, PlayersServer@ players, uint player, const String&in item, const ItemData&in itemData)
     {
         @m_players = players;
         const uint index = GetInventory(player);
-        if (m_players.records[index].inventory.Add(item, 1) > 0)
+        if (m_players.records[index].inventory.Add(item, 1, itemData) > 0)
             return false;
 
         SendInventory(session, player, index);
@@ -315,6 +334,14 @@ class ItemsServer
         if (!m_players.records[index].inventory.IsValidSlot(slot) || m_players.records[index].inventory.slots[slot].IsEmpty())
             return null;
         return Items::Get(m_players.records[index].inventory.slots[slot].item);
+    }
+
+    /// 0..1, влажность стопки ячейки (Drying.as)
+    float GetSlotMoisture(PlayersServer@ players, uint player, uint slot)
+    {
+        @m_players = players;
+        const uint index = GetInventory(player);
+        return m_players.records[index].inventory.IsValidSlot(slot) ? Drying::GetMoisture(m_players.records[index].inventory.slots[slot].data) : 0.0f;
     }
 
     /// Возвращает, сколько взято
@@ -364,6 +391,29 @@ class ItemsServer
             SpawnItem(session, landed.body, i % 2 == 0 ? "cloth" : "cord", 1, landed.clothPositions[i], landed.clothUps[i]);
     }
 
+    /// Предмет стоянки прошлой итерации (Sites.as): стоящий - не горит
+    void PlaceSiteObject(NetworkSession@ session, const String&in body, const SiteObject&in object, const FVector3&in position, const FVector3&in up)
+    {
+        if (!Items::Exists(object.item))
+            return;
+
+        WorldItem worldItem;
+        worldItem.id = m_nextWorldItemId++;
+        worldItem.body = body;
+        worldItem.item = object.item;
+        worldItem.count = object.count;
+        worldItem.position = position;
+        worldItem.up = up;
+        worldItem.yaw = object.yaw;
+        worldItem.isPlaced = !object.isDropped;
+        worldItem.note = object.note;
+        if (object.isFresh)
+            worldItem.data.SetInteger(ItemKeys::MOISTURE, Drying::FULL);
+        m_worldItems.pushBack(worldItem);
+
+        SendWorldItem(session, worldItem);
+    }
+
     void SpawnItem(NetworkSession@ session, const String&in body, const String&in item, uint count, const FVector3&in position, const FVector3&in up)
     {
         SpawnItem(session, body, item, count, position, up, Items::NO_DATA);
@@ -409,6 +459,8 @@ class ItemsServer
         SerializedValue data;
         if (data.Store(snapshot))
             session.SendTo(player, data);
+
+        m_players.LearnInventory(session, player);
     }
 
     private void SetChange(uint player, uint change)
@@ -505,14 +557,18 @@ class ItemsServer
         bool hasLeft = false;
         const Vector<HarvestDrop> drops = Harvest::definitions[uint(definition)].drops;
         for (uint i = 0; i < drops.size(); ++i) {
-            const uint left = m_players.records[index].inventory.Add(drops[i].item, drops[i].count);
+            ItemData data;
+            if (drops[i].isFresh)
+                data.SetInteger(ItemKeys::MOISTURE, Drying::FULL);
+
+            const uint left = m_players.records[index].inventory.Add(drops[i].item, drops[i].count, data);
             SendReceived(session, player, drops[i].item, drops[i].count - left);
             if (left == 0)
                 continue;
 
             hasLeft = true;
             if (positions.size() > 0 && ups.size() == positions.size())
-                SpawnItem(session, body, drops[i].item, left, positions[i % positions.size()], ups[i % ups.size()]);
+                SpawnItem(session, body, drops[i].item, left, positions[i % positions.size()], ups[i % ups.size()], data);
         }
 
         SendInventory(session, player, index);
@@ -611,10 +667,15 @@ class ItemsServer
         const double previous = m_worldItems[worldIndex].burnUntil;
         const double start = previous > now ? previous : now;
         const double limit = now + double(target.GetMaxBurnTime());
+        const float moisture = Drying::GetMoisture(m_players.records[index].inventory.slots[request.slot].data);
+        if (previous <= now && moisture > Drying::WET) {
+            SendNotice(session, player, "notice.wet_fuel");
+            return;
+        }
         if (start >= limit - 1.0 || m_players.records[index].inventory.Take(request.slot, 1) == 0)
             return;
 
-        const double burnUntil = start + double(fuel.fuel);
+        const double burnUntil = start + double(fuel.GetBurnTime(moisture));
         m_worldItems[worldIndex].burnUntil = burnUntil < limit ? burnUntil : limit;
 
         SendInventory(session, player, index);
@@ -671,6 +732,45 @@ class ItemsServer
 
         SendInventory(session, player, index);
         SendWorldItem(session, m_worldItems[worldIndex]);
+    }
+
+    /// Лежащее у горящего огня сохнет, пока тот горит, а глина (airDried) - всегда (Drying.as). Рассылается, только когда изменилось показанное игрокам
+    void Dry(NetworkSession@ session, double from, double to)
+    {
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (m_worldItems[i].isPlaced || m_worldItems[i].data.IsEmpty() || !m_worldItems[i].data.Has(ItemKeys::MOISTURE))
+                continue;
+
+            const ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
+            const float seconds = GetFireTime(m_worldItems[i], from, to) * Drying::FIRE_SPEED
+                + (definition !is null && definition.isAirDried ? float(to - from) : 0.0f);
+            if (seconds <= 0.0f)
+                continue;
+
+            const int shown = int(Drying::GetMoisture(m_worldItems[i].data) * 10.0f);
+            Drying::Dry(m_worldItems[i].item, m_worldItems[i].data, seconds);
+            if (int(Drying::GetMoisture(m_worldItems[i].data) * 10.0f) != shown || !m_worldItems[i].data.Has(ItemKeys::MOISTURE))
+                SendWorldItem(session, m_worldItems[i]);
+        }
+    }
+
+    /// Сколько секунд промежутка рядом с item горел огонь
+    private float GetFireTime(const WorldItem&in item, double from, double to) const
+    {
+        double result = 0.0;
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (!m_worldItems[i].isPlaced || m_worldItems[i].burnUntil <= from || !(m_worldItems[i].body == item.body))
+                continue;
+
+            const ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
+            if (definition is null || definition.burnsAway || !definition.IsBurnable()
+                || (m_worldItems[i].position - item.position).Length() > definition.heatRadius * 0.6f)
+                continue;
+
+            const double until = m_worldItems[i].burnUntil < to ? m_worldItems[i].burnUntil : to;
+            result = until - from > result ? until - from : result;
+        }
+        return float(result);
     }
 
     /// -1 - предмета нет (подобран или сгорел)

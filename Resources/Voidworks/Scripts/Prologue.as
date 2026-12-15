@@ -192,7 +192,8 @@ class PrologueDirector : ScriptBehaviour, IConsoleCommandHandler
     private CapsuleView@ m_capsule;
     private CelestialSystem@ m_system;
     private Transform@ m_cameraTransform;
-    private PrologueSounds@ m_sounds;
+    /// Audio/Prologue, делает Tools/build_prologue_sounds.py
+    private SoundSet@ m_sounds;
     private Vector<TerrainScatterInstance> m_nearby;
 
     /// ------------------------------------------ жизненный цикл ------------------------------------------
@@ -210,8 +211,8 @@ class PrologueDirector : ScriptBehaviour, IConsoleCommandHandler
         GameObject@ cameraObject = camera.get();
         if (cameraObject !is null) {
             @m_cameraTransform = cameraObject.GetTransform();
-            @m_sounds = PrologueSounds();
-            m_sounds.Initialize(cameraObject);
+            @m_sounds = SoundSet();
+            m_sounds.Initialize(cameraObject, "Prologue Sounds", "Prologue");
         }
 
         ConsoleCommands::Register("prologue", "prologue [full|short|skip|speed <x>|<phase> [second]]", "arrival of the player from the Moon", this);

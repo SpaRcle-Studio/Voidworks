@@ -9,6 +9,8 @@ class ItemDefinition
     uint category = 0;
     /// картинка в ячейке (Tools/build_item_icons.py); пусто - вместо неё название
     String icon;
+    /// пока игрок не применил предмет, вместо названия - описание, а свойства скрыты (Knowledge.as)
+    bool isUnidentified = false;
     /// как предмет выглядит в мире; пусто - не виден, но подбирается
     String prefab;
     /// вид выброшенного (не поставленного) предмета; пусто - prefab
@@ -34,6 +36,8 @@ class ItemDefinition
     bool isPlaceable = false;
     /// поставленный предмет не подбирается
     bool isFixed = false;
+    /// на поставленном предмете надпись (WorldItem::note): E - прочитать в журнал
+    bool isReadable = false;
     /// под поставленным предметом не растёт трава: половина стороны площадки, м; 0 - растёт
     float footprint = 0.0f;
     /// во сколько раз лежащий предмет крупнее настоящего размера: мелкие в траве не видны
@@ -74,6 +78,10 @@ class ItemDefinition
     float fuel = 0.0f;
     /// температура его пламени в прогретой печи с открытой заслонкой (Blocks.as)
     float fuelHeat = 700.0f;
+    /// держит влагу: за сколько секунд высыхает под крышей (Drying.as); 0 - всегда сухой
+    float drying = 0.0f;
+    /// сохнет и просто лёжа на земле
+    bool isAirDried = false;
     /// предмет в руке сгорает за heldBurnTime секунд (одна штука из стопки)
     float heldBurnTime = 0.0f;
 
@@ -90,6 +98,17 @@ class ItemDefinition
     float GetMaxBurnTime() const
     {
         return maxBurnTime > burnTime ? maxBurnTime : burnTime;
+    }
+
+    /// На сколько секунд топливо с влажностью moisture (0..1) продлевает горение и каким жаром горит
+    float GetBurnTime(float moisture) const
+    {
+        return fuel * (1.0f - Drying::FUEL_LOSS * moisture);
+    }
+
+    float GetBurnHeat(float moisture) const
+    {
+        return fuelHeat * (1.0f - Drying::HEAT_LOSS * moisture);
     }
 }
 
@@ -147,6 +166,7 @@ namespace Items
             definition.category = FindCategory(entry.Has("category") ? String(entry.Get("category").GetString()) : "");
             if (entry.Has("icon"))
                 definition.icon = String(entry.Get("icon").GetString());
+            definition.isUnidentified = entry.Has("unidentified") && entry.Get("unidentified").GetBool();
             if (entry.Has("prefab"))
                 definition.prefab = String(entry.Get("prefab").GetString());
             if (entry.Has("droppedPrefab"))
@@ -168,6 +188,7 @@ namespace Items
             definition.boilFuel = GetFloat(entry, "boilFuel", 0.0f);
             definition.isPlaceable = entry.Has("placeable") && entry.Get("placeable").GetBool();
             definition.isFixed = entry.Has("fixed") && entry.Get("fixed").GetBool();
+            definition.isReadable = entry.Has("readable") && entry.Get("readable").GetBool();
             definition.footprint = GetFloat(entry, "footprint", 0.0f);
             definition.droppedScale = GetFloat(entry, "droppedScale", 1.0f);
             definition.pickRadius = GetFloat(entry, "pickRadius", 0.0f);
@@ -192,6 +213,8 @@ namespace Items
             definition.burnsAway = entry.Has("burnsAway") && entry.Get("burnsAway").GetBool();
             definition.fuel = GetFloat(entry, "fuel", 0.0f);
             definition.fuelHeat = GetFloat(entry, "fuelHeat", definition.fuelHeat);
+            definition.drying = GetFloat(entry, "drying", 0.0f);
+            definition.isAirDried = entry.Has("airDried") && entry.Get("airDried").GetBool();
             definition.heldBurnTime = GetFloat(entry, "heldBurnTime", 0.0f);
 
             if (!definition.id.empty())
@@ -243,10 +266,11 @@ namespace Items
         return index < 0 ? 0 : definitions[uint(index)].maxStack;
     }
 
-    /// Тексты предмета - Localization/<язык>/Content.json: item.<id> и его формы (item.<id>.acc и другие)
+    /// Тексты предмета - Localization/<язык>/Content.json: item.<id> и его формы (item.<id>.acc и другие), у неопознанного
+    /// игроком - unknown.<id>
     String GetNameId(const String&in id)
     {
-        return "item." + id;
+        return (Knowledge::IsIdentified(Get(id)) ? "item." : "unknown.") + id;
     }
 
     /// Название для узкой ячейки: item.<id>.short, а без него обычное
@@ -259,7 +283,7 @@ namespace Items
     /// Предмет как значение подстановки: нужную форму выбирает перевод, "{item.acc}"
     String GetNameLink(const String&in id)
     {
-        return "@item." + id;
+        return "@" + GetNameId(id);
     }
 
     /// "4 камня", "Факел x2"
@@ -289,6 +313,11 @@ namespace Items
         if (definition is null)
             return lines;
 
+        if (!Knowledge::IsIdentified(definition)) {
+            lines.pushBack(Localization::Get("item_info.unidentified"));
+            return lines;
+        }
+
         if (!definition.tool.empty())
             lines.pushBack(Localization::Get("item_info.tool", "tool", GetToolNameLink(definition.tool)));
         if (definition.durability > 0) {
@@ -309,8 +338,15 @@ namespace Items
             lines.pushBack(Localization::Get("item_info.rest", "value", FormatNumber(definition.restBonus)));
         if (definition.burnTime > 0.0f)
             lines.pushBack(Localization::Get("item_info.burn_time", "value", FormatNumber(definition.burnTime / 60.0f)));
+        const float moisture = Drying::GetMoisture(data);
+        if (moisture > 0.0f)
+            lines.pushBack(Localization::Get(definition.isAirDried ? "item_info.moisture_air" : "item_info.moisture", "value", FormatPercent(moisture)));
+        const float temperature = Heat::Get(data);
+        if (temperature > Furnaces::AMBIENT + 20.0f)
+            lines.pushBack(Localization::Get("item_info.temperature", "value", "" + int(temperature)));
         if (definition.fuel > 0.0f)
-            lines.pushBack(Localization::Get("item_info.fuel", "value", FormatNumber(definition.fuel / 60.0f), "heat", FormatNumber(definition.fuelHeat)));
+            lines.pushBack(Localization::Get("item_info.fuel", "value", FormatNumber(definition.GetBurnTime(moisture) / 60.0f), "heat",
+                FormatNumber(definition.GetBurnHeat(moisture))));
         if (definition.fillVolume > 0.0f)
             lines.pushBack(Localization::Get("item_info.fill"));
         return lines;
@@ -479,6 +515,16 @@ namespace ItemKeys
 {
     /// сколько применений инструмента уже потрачено (Items.json: durability)
     const String WEAR = "wear";
+    /// влажность, 0..Drying::FULL
+    const String MOISTURE = "moisture";
+    /// когда остынет, игровое время в миллисекундах (Heat.as)
+    const String HEAT = "heat";
+
+    /// Не мешает складывать стопки: у общей - среднее по числу штук
+    bool IsAveraged(const String&in key)
+    {
+        return key == MOISTURE || key == HEAT;
+    }
 }
 
 class ItemProperty
@@ -489,7 +535,8 @@ class ItemProperty
 }
 
 /// Метаданные экземпляра предмета: свойства по ключам (ItemKeys), у описания предмета их нет.
-/// Хранятся и передаются по сети вместе со стопкой; стопки складываются только с равными метаданными
+/// Хранятся и передаются по сети вместе со стопкой; складываются стопки, у которых равны все свойства, кроме усредняемых
+/// (ItemKeys::IsAveraged)
 class ItemData
 {
     Vector<ItemProperty> properties;
@@ -539,19 +586,59 @@ class ItemData
             properties.erase(uint(index));
     }
 
-    /// Порядок свойств не важен
-    bool Equals(const ItemData&in other) const
+    /// Стопки можно сложить: сырое с сухим не смешивается. Порядок свойств не важен
+    bool CanMerge(const ItemData&in other) const
     {
-        if (properties.size() != other.properties.size())
-            return false;
+        return Drying::IsWet(this) == Drying::IsWet(other) && HasAll(other) && other.HasAll(this);
+    }
 
-        for (uint i = 0; i < properties.size(); ++i) {
-            const int index = other.Find(properties[i].key);
-            if (index < 0 || properties[i].integer != other.properties[uint(index)].integer
-                || !(properties[i].text == other.properties[uint(index)].text))
+    /// Все неусредняемые свойства other есть и здесь
+    bool HasAll(const ItemData&in other) const
+    {
+        for (uint i = 0; i < other.properties.size(); ++i) {
+            if (ItemKeys::IsAveraged(other.properties[i].key))
+                continue;
+
+            const int index = Find(other.properties[i].key);
+            if (index < 0 || properties[uint(index)].integer != other.properties[i].integer
+                || !(properties[uint(index)].text == other.properties[i].text))
                 return false;
         }
         return true;
+    }
+
+    /// К стопке из count штук добавлено added штук с метаданными other
+    void Merge(uint count, const ItemData&in other, uint added)
+    {
+        if (count == 0) {
+            properties = other.properties;
+            return;
+        }
+
+        for (uint i = properties.size(); i > 0; --i) {
+            const String key = properties[i - 1].key;
+            if (ItemKeys::IsAveraged(key) && !other.Has(key))
+                Average(key, count, 0, added);
+        }
+        for (uint i = 0; i < other.properties.size(); ++i) {
+            if (ItemKeys::IsAveraged(other.properties[i].key))
+                Average(other.properties[i].key, count, other.properties[i].integer, added);
+        }
+    }
+
+    private void Average(const String&in key, uint count, int64 value, uint added)
+    {
+        /// остывшее остыло сейчас, а не в начале мира
+        const int64 least = key == ItemKeys::HEAT ? int64(GameClock::Instance().GetTime() * 1000.0) : 0;
+        int64 own = GetInteger(key);
+        own = own > least ? own : least;
+        value = value > least ? value : least;
+
+        const int64 result = (own * int64(count) + value * int64(added)) / int64(count + added);
+        if (result > least)
+            SetInteger(key, result);
+        else
+            Remove(key);
     }
 
     /// -1 - нет свойства
@@ -634,10 +721,11 @@ class Inventory
             return count;
 
         for (uint i = 0; i < slots.size() && count > 0; ++i) {
-            if (slots[i].IsEmpty() || !(slots[i].item == item) || slots[i].count >= maxStack || !slots[i].data.Equals(data))
+            if (slots[i].IsEmpty() || !(slots[i].item == item) || slots[i].count >= maxStack || !slots[i].data.CanMerge(data))
                 continue;
 
             const uint added = Items::Min(count, maxStack - slots[i].count);
+            slots[i].data.Merge(slots[i].count, data, added);
             slots[i].count += added;
             count -= added;
         }
@@ -763,7 +851,7 @@ class Inventory
         if (count == 0 || count > slots[from].count)
             count = slots[from].count;
 
-        if (slots[to].IsEmpty() || (slots[to].item == slots[from].item && slots[to].data.Equals(slots[from].data))) {
+        if (slots[to].IsEmpty() || (slots[to].item == slots[from].item && slots[to].data.CanMerge(slots[from].data))) {
             const uint maxStack = Items::GetMaxStack(slots[from].item);
             const uint stored = slots[to].IsEmpty() ? 0 : slots[to].count;
             const uint moved = stored >= maxStack ? 0 : Items::Min(count, maxStack - stored);
@@ -772,7 +860,7 @@ class Inventory
 
             slots[to].item = slots[from].item;
             slots[to].count = stored + moved;
-            slots[to].data = slots[from].data;
+            slots[to].data.Merge(stored, slots[from].data, moved);
             Take(from, moved);
             return true;
         }
@@ -812,9 +900,10 @@ class Inventory
         for (uint i = 0; i < sorted.size(); ++i) {
             uint left = sorted[i].count;
             const uint maxStack = Items::GetMaxStack(sorted[i].item);
-            if (slot > first && slots[slot - 1].item == sorted[i].item && slots[slot - 1].data.Equals(sorted[i].data)
+            if (slot > first && slots[slot - 1].item == sorted[i].item && slots[slot - 1].data.CanMerge(sorted[i].data)
                 && slots[slot - 1].count < maxStack) {
                 const uint added = Items::Min(left, maxStack - slots[slot - 1].count);
+                slots[slot - 1].data.Merge(slots[slot - 1].count, sorted[i].data, added);
                 slots[slot - 1].count += added;
                 left -= added;
             }

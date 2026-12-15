@@ -34,6 +34,7 @@ VIEWS = {
     "log": (50.0, 25.0, None),
     "sand": (35.0, 28.0, 0.0),
     "capsule": (30.0, 15.0, 0.0),
+    "note_388": (0.0, 35.0, 0.0),
     "cloth": (30.0, 45.0, 0.0),
     "cord": (30.0, 50.0, 0.0),
 }
@@ -42,6 +43,8 @@ VIEWS = {
 BADGES = {
     "flask_water": ["drop"],
     "flask_boiled": ["drop", "steam"],
+    "pot_water": ["drop"],
+    "pot_boiled": ["drop", "steam"],
     "campfire": ["fire"],
     "torch": ["torch_fire"],
     "digging_stick": ["soil"],
@@ -73,7 +76,7 @@ class Resources:
         if path not in self.materials:
             data = Unwrap(Unwrap(LoadSra(self.Find(path))["asset"])["data"])["defaultShader"]
             color, emission, texture = (1.0, 1.0, 1.0), (0.0, 0.0, 0.0), None
-            intensity = 0.0
+            intensity, saturation = 0.0, 1.0
             for uniform in data.get("uniforms", []):
                 if uniform["id"] == "color":
                     color = tuple(uniform["value"].get(axis, 0.0) for axis in "xyz")
@@ -81,9 +84,17 @@ class Resources:
                     emission = tuple(uniform["value"].get(axis, 0.0) for axis in "xyz")
                 elif uniform["id"] == "emissionIntensity":
                     intensity = uniform["value"]
+                elif uniform["id"] == "tint":
+                    # Structure.srsl multiplies linear colors, the icon is drawn in sRGB
+                    color = tuple(uniform["value"].get(axis, 0.0) ** (1.0 / 2.2) for axis in "xyz")
+                elif uniform["id"] == "saturation":
+                    saturation = uniform["value"]
             for sampler in data.get("samplers", []):
                 if sampler["id"] == "diffuse" and sampler.get("value"):
                     texture = self.Texture(sampler["value"])
+            if texture is not None and saturation < 1.0:
+                luminance = (texture @ numpy.array((0.299, 0.587, 0.114)))[..., None]
+                texture = luminance + (texture - luminance) * saturation
             self.materials[path] = (numpy.array(color), numpy.array(emission) * intensity, texture)
         return self.materials[path]
 

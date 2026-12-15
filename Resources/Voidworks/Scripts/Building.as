@@ -159,6 +159,10 @@ class BuildPartDefinition
 
     /// работающий блок (Blocks.as): число ячеек хранилища или печь
     uint storage = 0;
+    /// что помещается в хранилище; пусто - всё
+    Vector<String> accepts;
+    /// содержимое хранилища сохнет (Drying.as)
+    bool isDrying = false;
     FurnaceDefinition@ furnace;
 
     bool IsDoor() const
@@ -169,6 +173,15 @@ class BuildPartDefinition
     bool IsBlock() const
     {
         return storage > 0 || furnace !is null;
+    }
+
+    bool IsAccepted(const String&in item) const
+    {
+        for (uint i = 0; i < accepts.size(); ++i) {
+            if (accepts[i] == item)
+                return true;
+        }
+        return accepts.size() == 0;
     }
 
     /// Материал, который вкладывается следующим после installed штук
@@ -331,6 +344,12 @@ namespace BuildParts
             }
 
             definition.storage = uint(Items::GetFloat(entry, "storage", 0.0f));
+            definition.isDrying = entry.Has("isDrying") && entry.Get("isDrying").GetBool();
+            if (entry.Has("accepts")) {
+                JsonValueView@ accepts = entry.Get("accepts");
+                for (uint j = 0; j < accepts.GetCount(); ++j)
+                    definition.accepts.pushBack(String(accepts.At(j).GetString()));
+            }
             if (entry.Has("furnace")) {
                 @definition.furnace = FurnaceDefinition();
                 definition.furnace.Load(entry.Get("furnace"));

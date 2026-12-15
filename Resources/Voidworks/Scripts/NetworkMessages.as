@@ -226,11 +226,18 @@ class ItemPickupRequest : NetworkMessage
     uint id = 0;
 }
 
-/// Чит: положить предметы в свой инвентарь
+/// Прочитать надпись предмета мира id (Items.json: readable): она попадает в журнал (Knowledge.as)
+class NoteReadRequest : NetworkMessage
+{
+    uint id = 0;
+}
+
+/// Чит: положить предметы в свой инвентарь; isFresh - свежесрубленные, с полной влажностью
 class ItemGiveCommand : NetworkMessage
 {
     String item;
     uint count = 0;
+    bool isFresh = false;
 }
 
 /// Съесть один предмет из ячейки slot; при успехе ответ - ItemConsumed и снимок инвентаря

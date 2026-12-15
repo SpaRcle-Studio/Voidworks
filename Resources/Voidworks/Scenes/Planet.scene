@@ -1965,6 +1965,31 @@ use numeric depth: false
 									-s:Behaviour
 								-o:ptr
 									-v:entityId
+										-i:7340032000000720100
+									-v:behaviourName
+										-s:SitesView
+									-o:data
+						-k:i
+							-o:d
+								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
+										-i:7340032000000720102
+									-v:behaviourName
+										-s:WorldSounds
+									-o:data
+										-o:m_anyLayers
+											-v:type
+												-s:LayerMask
+											-v:scriptType
+												-s:LayerMask
+						-k:i
+							-o:d
+								-v:type
+									-s:Behaviour
+								-o:ptr
+									-v:entityId
 										-i:7340032000000301002
 									-v:behaviourName
 										-s:PrologueDirector
@@ -2017,6 +2042,13 @@ use numeric depth: false
 													-o:renderParameters
 														-a:includeLayers
 														-a:excludeLayers
+										-k:i
+											-o:d
+												-v:type
+													-s:AudioListener
+												-o:ptr
+													-v:entityId
+														-i:7340032000000720101
 									-v:name
 										-s:Camera
 									-a:children

@@ -14,6 +14,8 @@ class Recipe
     String id;
     String result;
     uint count = 1;
+    /// результат мокрый: с полной влажностью (Drying.as)
+    bool isFresh = false;
     Vector<RecipeIngredient> ingredients;
     /// вид инструмента (Items.json: tool), который должен быть в инвентаре: не тратится, изнашивается на одно применение;
     /// пусто - не нужен
@@ -52,7 +54,10 @@ class Recipe
         for (uint i = 0; i < ingredients.size(); ++i)
             inventory.Remove(ingredients[i].item, ingredients[i].count);
 
-        if (inventory.Add(result, count) > 0) {
+        ItemData data;
+        if (isFresh)
+            data.SetInteger(ItemKeys::MOISTURE, Drying::FULL);
+        if (inventory.Add(result, count, data) > 0) {
             inventory.slots = before;
             return false;
         }
@@ -113,6 +118,7 @@ namespace Recipes
             recipe.result = String(entry.Get("result").GetString());
             if (entry.Has("count"))
                 recipe.count = ReadCount(entry);
+            recipe.isFresh = entry.Has("fresh") && entry.Get("fresh").GetBool();
             if (entry.Has("tool"))
                 recipe.tool = String(entry.Get("tool").GetString());
 

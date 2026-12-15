@@ -41,6 +41,8 @@ class BlocksServer
                 record.content.slots[j] = data.blocks[i].content.slots[j];
                 record.progress[j] = data.blocks[i].progress[j];
                 record.overheat[j] = data.blocks[i].overheat[j];
+                if (j < record.temperatures.size() && j < data.blocks[i].temperatures.size())
+                    record.temperatures[j] = data.blocks[i].temperatures[j];
             }
             m_records.pushBack(record);
         }
@@ -165,16 +167,47 @@ class BlocksServer
         if (index < 0)
             return;
 
-        const Vector<ItemStack> slots = m_records[uint(index)].content.slots;
-        for (uint i = 0; i < slots.size(); ++i) {
-            if (slots[i].IsEmpty())
+        for (uint i = 0; i < m_records[uint(index)].content.slots.size(); ++i) {
+            const ItemStack stack = m_records[uint(index)].GetStack(i);
+            if (stack.IsEmpty())
                 continue;
-            drops.items.pushBack(slots[i].item);
-            drops.counts.pushBack(slots[i].count);
-            drops.data.pushBack(slots[i].data);
+            drops.items.pushBack(stack.item);
+            drops.counts.pushBack(stack.count);
+            drops.data.pushBack(stack.data);
             drops.positions.pushBack(position);
         }
         m_records.erase(uint(index));
+    }
+
+    /// Содержимое поленниц сохнет (Drying.as), seconds - игровое время с прошлого раза
+    void Dry(NetworkSession@ session, float seconds, BuildServer@ building)
+    {
+        for (uint i = 0; i < m_records.size(); ++i) {
+            BlockRecord@ record = m_records[i];
+            BuildPartDefinition@ definition = building.FindBlock(record.grid, record.part);
+            if (definition is null || !definition.isDrying || record.IsEmpty())
+                continue;
+
+            const float speed = IsNearFire(record, building) ? Drying::FURNACE_SPEED : (building.IsRoofed(record.grid, record.part) ? 1.0f : Drying::OPEN_SPEED);
+            bool isChanged = false;
+            for (uint j = 0; j < record.content.slots.size(); ++j) {
+                if (!record.content.slots[j].IsEmpty())
+                    isChanged = Drying::Dry(record.content.slots[j].item, record.content.slots[j].data, seconds * speed) || isChanged;
+            }
+            if (isChanged)
+                Send(session, record, definition, building);
+        }
+    }
+
+    /// Рядом горит печь той же постройки
+    private bool IsNearFire(const BlockRecord@ record, BuildServer@ building)
+    {
+        for (uint i = 0; i < m_records.size(); ++i) {
+            if (m_records[i].grid == record.grid && m_records[i].furnace.isLit
+                && building.GetDistance(record.grid, record.part, m_records[i].part) <= Drying::FURNACE_DISTANCE)
+                return true;
+        }
+        return false;
     }
 
     /// ------------------------------------------ рассылка ------------------------------------------
@@ -304,10 +337,11 @@ class BlocksServer
         if (request.count > 0)
             count = Items::Min(count, request.count);
 
+        const float moisture = items.GetSlotMoisture(players, player, request.slot);
         count = items.TakeSlot(session, players, player, request.slot, count);
         if (count == 0)
             return;
-        record.AddFuel(definition.furnace, fuel, count);
+        record.AddFuel(definition.furnace, fuel, count, moisture);
         Send(session, record, definition, building);
     }
 
@@ -320,6 +354,11 @@ class BlocksServer
 
         if (record.furnace.fuel <= 0.0f) {
             building.Notify(session, player, "notice.no_fuel");
+            return;
+        }
+
+        if (record.furnace.fuelHeat < Furnaces::MIN_LIGHT_HEAT) {
+            building.Notify(session, player, "notice.wet_fuel");
             return;
         }
 

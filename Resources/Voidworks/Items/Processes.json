@@ -1,6 +1,11 @@
 {
     "processes": [
         { "input": "log", "output": "charcoal", "count": 2, "minTemperature": 280, "maxTemperature": 620, "time": 240, "endurance": 40 },
-        { "input": "flask_water", "output": "flask_boiled", "minTemperature": 100, "time": 45 }
+        { "input": "flask_water", "output": "flask_boiled", "minTemperature": 100, "time": 45 },
+        {
+            "input": "pot_raw", "output": "pot", "minTemperature": 600, "maxTemperature": 1000, "time": 300, "endurance": 40,
+            "wetOutput": "shards", "burntOutput": "shards"
+        },
+        { "input": "pot_water", "output": "pot_boiled", "minTemperature": 100, "time": 90 }
     ]
 }

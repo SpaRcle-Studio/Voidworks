@@ -152,6 +152,18 @@
             "storage": 18
         },
         {
+            "id": "woodpile", "size": [ 8, 8, 4 ], "step": 2, "sink": 0.1,
+            "strength": 40, "lossUp": 10, "lossSide": 20, "lossHang": 60,
+            "materials": [ { "item": "stick", "count": 8 }, { "item": "fiber", "count": 2 } ],
+            "visuals": [
+                { "model": "woodpile_rails", "material": "Log" },
+                { "model": "woodpile_frame", "material": "Log", "from": 0.5 },
+                { "model": "woodpile_logs", "material": "Log", "from": 1 }
+            ],
+            "boxes": [ [ -0.5, -0.5, -0.25, 0.5, 0.3, 0.25 ] ],
+            "storage": 12, "accepts": [ "log", "stick" ], "isDrying": true
+        },
+        {
             "id": "furnace", "size": [ 8, 8, 8 ], "sink": 0.1,
             "strength": 80, "lossUp": 5, "lossSide": 35, "lossHang": 80,
             "heatLoss": 0.3, "airLeak": 0.05,

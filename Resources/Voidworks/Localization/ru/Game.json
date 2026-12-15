@@ -1,6 +1,6 @@
 {
     "hud": {
-        "stack": "{item}{count, plural, =1{} other{ x#}}",
+        "stack": "{item}{count, plural, =1{} other{ x#}}{state, select, wet{, {item.gender, select, f{сырая} n{сырое} other{сырой}}} hot{, {item.gender, select, f{горячая} n{горячее} other{горячий}}} other{}}",
         "pick_up": "<b>[E]</b> {@hud.stack}",
         "drink": "<b>[E]</b> Пить",
         "harvest": "<b>[ЛКМ]</b> {object}",
@@ -20,7 +20,8 @@
         "use_place_lit": "{@hud.use_place}  —  {percent}%",
         "use_in_water": "Нельзя поставить {item.acc} в воде",
         "capsule": "Итерация {iteration}",
-        "crafting": "ИЗГОТОВЛЕНИЕ",
+        "read": "<b>[E]</b> Прочитать",
+        "crafting": "ИЗГОТОВЛЕНИЕ   <alpha=0.55>J — журнал</alpha>",
         "backpack": "РЮКЗАК",
         "sort": "Сортировать",
         "controls": "<alpha=0.55>ПКМ — половина   Shift — переложить   1–9 — на панель   Q — выбросить</alpha>"
@@ -29,6 +30,7 @@
         "search": "<alpha=0.45>Поиск: предмет или материал</alpha>",
         "only_available": "Хватает материалов",
         "nothing": "Ничего не найдено",
+        "nothing_known": "Ты пока ничего не вспомнил. Возьми что-нибудь в руки",
         "make": "Изготовить{count, plural, =1{} other{ ×#}}",
         "make_all": "{count, plural, =0{Всё} other{Всё: #}}",
         "variant": "Рецепт {index} из {total}",
@@ -37,6 +39,7 @@
         "tip": "Двойной щелчок — изготовить, с Shift — всё"
     },
     "item_info": {
+        "unidentified": "Не опознано: попробуй применить",
         "tool": "Инструмент: {tool}",
         "durability": "Прочность: {left} / {total}",
         "food": "Еда: +{value}%",
@@ -47,6 +50,9 @@
         "rest": "Сон рядом быстрее в {value} раза",
         "burn_time": "Горит {value} мин",
         "fuel": "Топливо: {value} мин, жар {heat}°",
+        "moisture": "Влажность: {value}%. Сохнет у огня и в поленнице",
+        "moisture_air": "Влажность: {value}%. Положи сохнуть, у огня быстрее",
+        "temperature": "Температура: {value}°",
         "fill": "Засыпает ямы"
     },
     "build": {
@@ -92,7 +98,8 @@
         "close_draft": "Огонь погас. Закрой заслонку, чтобы сохранить тепло",
         "process": "{item} — {result}: {heat}°, осталось {left}",
         "process_from": "{item} — {result}: от {heat}°, осталось {left}",
-        "too_hot": "{item} сгорает! Держи жар ниже {max}°"
+        "too_hot": "{item} сгорает! Держи жар ниже {max}°",
+        "wet_clay": "{item}: глина ещё сырая и выше {max}° треснет. Сначала высуши"
     },
     "vitals": {
         "health": "ЗДОРОВЬЕ",
@@ -131,6 +138,8 @@
         "ground_too_hard": "Здесь скала: так её не раскопать",
         "no_fill": "Нечем засыпать: нужны земля, песок или глина",
         "no_fuel": "В топке нет дров",
+        "wet_fuel": "Дрова сырые: от них огонь не разгорится",
+        "hot_item": "Горячо! Положи на землю, пусть остынет",
         "no_tinder": "Нужны кремень и растительное волокно или горящий факел",
         "storage_not_empty": "Сначала освободи его",
         "furnace_in_use": "Сначала дай огню погаснуть и освободи камеру",

@@ -131,32 +131,15 @@ def Static():
 
 
 def Nature():
-    """A light wind and a few distant birds: (time, notes (frequency, bend, length), loudness)"""
+    """The open air after the capsule: a light wind in the grass"""
     seconds = 20.0
     wind = Noise(seconds, 150, 1800, 23, -5) * Wobble(seconds, 0.35, 0.7, 24)
-    birds = np.zeros(int(seconds * RATE))
-    near = ((2250, -260, 0.34), (1900, -120, 0.46))
-    far = ((2900, 180, 0.22), (2900, 180, 0.22), (2500, -300, 0.38))
-    for time, notes, loudness in ((3.2, near, 1.0), (8.6, far, 0.45), (14.4, near, 0.7)):
-        for frequency, bend, length in notes:
-            t = Time(length)
-            tone = np.sin(2 * np.pi * (frequency * t + bend * t * t / length * 0.5)) + 0.12 * np.sin(4 * np.pi * (frequency * t + bend * t * t / length * 0.5))
-            note = tone * np.minimum(t / 0.05, 1.0) * np.minimum((length - t) / 0.12, 1.0)
-            start = int(time * RATE)
-            birds[start:start + len(note)] += note * loudness
-            time += length + 0.12
-
-    """The open air: every call comes back blurred and quieter"""
-    echo = np.zeros_like(birds)
-    rng = np.random.default_rng(25)
-    for i in range(60):
-        delay = int((0.03 + 1.4 * (i / 60.0) ** 1.5 + rng.uniform(0.0, 0.02)) * RATE)
-        echo[delay:] += birds[: len(birds) - delay] * 0.22 * np.exp(-3.2 * i / 60.0) * rng.choice((-1.0, 1.0))
-    return (0.5 * wind + 0.16 * birds + 0.2 * echo) * Envelope(seconds, [(0.0, 0.0), (2.0, 1.0), (15.0, 1.0), (20.0, 0.0)])
+    grass = Noise(seconds, 1800, 6000, 25, -4) * Wobble(seconds, 0.5, 0.95, 26)
+    return (wind + 0.25 * grass) * Envelope(seconds, [(0.0, 0.0), (2.0, 1.0), (15.0, 1.0), (20.0, 0.0)])
 
 
 if __name__ == "__main__":
     for name, build, peak in (("hum", Hum, 0.5), ("breath", Breath, 0.35), ("launch", Launch, 0.8), ("entry", Entry, 0.9), ("chute", Chute, 0.9),
                               ("wind", Wind, 0.5), ("impact", Impact, 0.95), ("hatch", HatchOpen, 0.8), ("tick", Tick, 0.25), ("signal", Signal, 0.3),
-                              ("static", Static, 0.35), ("nature", Nature, 0.45)):
+                              ("static", Static, 0.35), ("nature", Nature, 0.3)):
         Save(name, build(), peak)

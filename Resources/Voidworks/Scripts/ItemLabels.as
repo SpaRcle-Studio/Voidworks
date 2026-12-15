@@ -32,6 +32,8 @@ class ItemLabels : ScriptBehaviour
     FVector2 spacing = FVector2(120.0f, 19.0f);
     /// раз в столько секунд проверяется, не заслонён ли предмет
     float checkInterval = 0.3f;
+    /// горячий предмет остывает без сообщений сервера: подписи собираются заново раз в столько секунд
+    float refreshInterval = 3.0f;
     /// сдвиг подписи меньше этого (доли экрана) не применяется: перестановка якорей перекладывает интерфейс
     float moveThreshold = 0.0002f;
 
@@ -40,6 +42,8 @@ class ItemLabels : ScriptBehaviour
     private Transform@ m_view;
     private TransformRect@ m_rect;
     private uint m_shownTexts = 0;
+    private uint m_shownWorld = 0;
+    private float m_refreshTimer = 0.0f;
     private float m_checkTimer = 0.0f;
     /// нативный объект: локальная переменная создавалась бы в куче каждый кадр
     private RectAnchors m_anchors;
@@ -72,8 +76,11 @@ class ItemLabels : ScriptBehaviour
         const bool isShown = Session::IsInGame() && !inventory.IsOpen() && !Menu::IsOpen() && !Building::IsMenuOpen()
             && !Vitals::IsIncapacitated() && !Prologue::IsActive() && PrepareView(inventory);
 
-        if (m_shownTexts != Localization::GetRevision()) {
-            m_shownTexts = Localization::GetRevision();
+        m_refreshTimer -= dt;
+        if (m_shownTexts != Knowledge::GetTextRevision() || m_shownWorld != inventory.GetWorldRevision() || m_refreshTimer <= 0.0f) {
+            m_refreshTimer = refreshInterval;
+            m_shownTexts = Knowledge::GetTextRevision();
+            m_shownWorld = inventory.GetWorldRevision();
             for (uint i = 0; i < m_labels.size(); ++i)
                 m_labels[i].count = 0;
         }

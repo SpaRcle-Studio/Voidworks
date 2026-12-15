@@ -37,6 +37,10 @@
             "ingredients": [ { "item": "stick", "count": 2 } ]
         },
         {
+            "id": "pot_raw", "result": "pot_raw", "count": 1, "fresh": true,
+            "ingredients": [ { "item": "clay", "count": 4 } ]
+        },
+        {
             "id": "bedroll_cloth", "result": "bedroll", "count": 1,
             "ingredients": [ { "item": "cloth", "count": 2 }, { "item": "cord", "count": 1 } ]
         },

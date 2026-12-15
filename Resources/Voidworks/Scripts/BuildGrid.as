@@ -25,6 +25,8 @@ class BuildPart
     uint installed = 0;
     bool isGrounded = false;
     bool isOpen = false;
+    /// игровое время (GameClock), когда деталь поставили: столько сохли её материалы (Drying.as)
+    double builtTime = 0.0;
 }
 
 /// Постройка для сохранения и сети. Положение - относительно центра тела body в его осях

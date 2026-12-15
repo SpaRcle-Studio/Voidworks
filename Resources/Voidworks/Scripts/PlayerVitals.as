@@ -20,7 +20,8 @@
 /// Смерть (здоровье 0): инвентарь выпадает на месте, через respawnDelay секунд вылетает следующий персонаж (Prologue.as).
 /// Значения свои у каждого игрока и не реплицируются; при входе в игру берутся из сохранённых сервером (PlayerState),
 /// у нового игрока - полные.
-/// Показывают их VitalsHud.as и ScreenEffects.as. Консоль: vitals [health|hunger|thirst|rest|warmth|all <0-100>].
+/// Показывают их VitalsHud.as и ScreenEffects.as. Консоль: vitals [health|hunger|thirst|rest|warmth|all <0-100>],
+/// god [on|off] - бессмертие.
 
 namespace Vitals
 {
@@ -88,6 +89,10 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     /// доля здоровья в секунду за каждую опустевшую потребность
     float depletionDamage = 0.0035f;
     float regenerationRate = 0.0015f;
+    /// ожог горячим предметом, реальное время
+    float burnInterval = 1.0f;
+    float burnDamage = 0.015f;
+    float burnLeastHealth = 0.15f;
     float wellFedLevel = 0.6f;
 
     /// за сколько секунд сна бодрость восстанавливается от нуля
@@ -175,6 +180,9 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private float m_breath = 1.0f;
     /// секунд игрового времени до конца болезни; 0 - здоров
     private float m_sickness = 0.0f;
+    private float m_burnTimer = 0.0f;
+    /// чит god: потребности полны, урона нет, перемотка времени не вредит
+    private bool m_isImmortal = false;
 
     /// временное сообщение строки состояния
     private String m_notice;
@@ -189,6 +197,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         @Vitals::local = this;
         gameObject.GetComponent(@m_player);
         ConsoleCommands::Register("vitals", "vitals [health|hunger|thirst|rest|warmth|all <0-100>]", "show or set the player's vitals", this);
+        ConsoleCommands::Register("god", "god [on|off]", "full vitals and no damage, also while the time is skipped", this);
     }
 
     void OnDestroy()
@@ -304,6 +313,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         if (definition is null)
             return;
 
+        Sounds::Play(definition.food > 0.0f ? "eat" : "drink", 0.7f);
         Add(Vitals::HUNGER, definition.food);
         Add(Vitals::THIRST, definition.water);
         TryGetSick(definition.sicknessChance);
@@ -359,13 +369,36 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
         HandleInput();
         UpdateEnvironment(dt);
-        if (!GameClock::Instance().IsPaused())
-            UpdateBreath(dt);
-        Simulate(gameDt);
+        if (m_isImmortal) {
+            Restore(1.0f);
+            m_breath = 1.0f;
+        }
+        else {
+            if (!GameClock::Instance().IsPaused()) {
+                UpdateBreath(dt);
+                UpdateBurns(dt);
+            }
+            Simulate(gameDt);
+        }
         UpdateSleepState(dt);
 
         if (m_health <= 0.0f)
             Die();
+    }
+
+    /// Горячий предмет (Heat.as) при себе обжигает раз в burnInterval, но не до смерти
+    private void UpdateBurns(float dt)
+    {
+        m_burnTimer -= dt;
+        if (m_burnTimer > 0.0f)
+            return;
+        m_burnTimer = burnInterval;
+
+        if (PlayerItems::local is null || !PlayerItems::local.HasHotItem())
+            return;
+        if (m_health > burnLeastHealth)
+            m_health = Math::Max(m_health - burnDamage, burnLeastHealth);
+        Notify(Localization::Get("notice.hot_item"));
     }
 
     /// Перемотанное в этом кадре время персонаж не проживает
@@ -451,6 +484,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
+        Sounds::Play("drink", 0.7f);
         Add(Vitals::THIRST, drinkAmount);
         Notify(Localization::Get("notice.drinking"));
         TryGetSick(drinkSicknessChance);
@@ -708,6 +742,12 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
     bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)
     {
+        if (command == "god") {
+            m_isImmortal = arguments == "on" || (arguments.empty() && !m_isImmortal);
+            output = m_isImmortal ? "god on" : "god off";
+            return true;
+        }
+
         if (!(command == "vitals"))
             return false;
 

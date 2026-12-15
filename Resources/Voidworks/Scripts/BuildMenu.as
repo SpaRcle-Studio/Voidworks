@@ -6,8 +6,10 @@
 class BuildMenu : ScriptBehaviour
 {
     String rowPrefab = "Voidworks/Prefabs/UI/CraftRow.prefab";
-    float firstRowY = 186.0f;
-    float rowStep = 39.0f;
+    /// центр первой строки и нижний отступ от краёв окна: его высота - по числу деталей
+    float headerHeight = 58.0f;
+    float bottomHeight = 26.0f;
+    float rowStep = 38.0f;
     float unselectedOpacity = 0.75f;
 
     private GameObject@ m_panel;
@@ -21,7 +23,7 @@ class BuildMenu : ScriptBehaviour
     private int m_isShelterShown = -1;
     private String m_shownShelter;
     private int m_shownSelected = -1;
-    /// Localization::GetRevision, с которой собраны строки
+    /// Knowledge::GetTextRevision, с которой собраны строки
     private uint m_shownTexts = 0;
 
     void Awake()
@@ -88,21 +90,28 @@ class BuildMenu : ScriptBehaviour
 
     private bool EnsureRows()
     {
-        if (m_panel !is null && m_buttons.size() == BuildParts::GetCount() && m_shownTexts == Localization::GetRevision())
+        if (m_panel !is null && m_buttons.size() == BuildParts::GetCount() && m_shownTexts == Knowledge::GetTextRevision())
             return true;
 
-        m_shownTexts = Localization::GetRevision();
+        m_shownTexts = Knowledge::GetTextRevision();
         @m_panel = gameObject.GetOrCreateChild("Panel");
         @m_hint = gameObject.GetOrCreateChild("Hint");
         @m_shelter = gameObject.GetOrCreateChild("Shelter");
         if (m_panel is null || m_hint is null || m_shelter is null)
             return false;
 
+        const float height = headerHeight + bottomHeight + rowStep * float(BuildParts::GetCount() - 1);
+        TransformRect@ panelRect = cast<TransformRect>(m_panel.GetTransform());
+        panelRect.SetSize(FVector2(panelRect.GetSizeDelta().x, height));
+        TransformRect@ titleRect = cast<TransformRect>(m_panel.GetOrCreateChild("Title").GetTransform());
+        titleRect.SetAnchoredPosition(FVector2(0.0f, height * 0.5f - 20.0f));
+
         m_buttons.clear();
         m_backgrounds.clear();
         for (uint i = 0; i < BuildParts::GetCount(); ++i) {
             BuildPartDefinition@ definition = BuildParts::Get(i);
-            GameObject@ object = HudRows::Get(m_panel, rowPrefab, "Part " + definition.id, FVector2(0.0f, firstRowY - rowStep * float(i)));
+            GameObject@ object = HudRows::Get(m_panel, rowPrefab, "Part " + definition.id,
+                FVector2(0.0f, height * 0.5f - headerHeight - rowStep * float(i)));
 
             UIButton@ button;
             Sprite@ background;

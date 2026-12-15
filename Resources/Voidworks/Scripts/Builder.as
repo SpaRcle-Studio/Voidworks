@@ -145,7 +145,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         m_promptKey.pushBack(int(m_selected));
         m_promptKey.pushBack(int(m_support + 0.5f));
         m_promptKey.pushBack(int(PlayerItems::local.GetRevision()));
-        m_promptKey.pushBack(int(Localization::GetRevision()));
+        m_promptKey.pushBack(int(Knowledge::GetTextRevision()));
         m_promptKey.pushBack(index < 0 ? -1 : int(m_targetGrid));
         m_promptKey.pushBack(index < 0 ? -1 : int(m_targetPart));
         if (index >= 0) {
@@ -433,6 +433,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         command.grid = m_targetGrid;
         command.part = m_targetPart;
         command.isOpen = !structure.grid.record.parts[uint(index)].isOpen;
+        Sounds::Play("door", 0.6f);
 
         SerializedValue data;
         if (data.Store(command))
@@ -697,6 +698,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         command.position = m_sitePosition;
         command.rotation = m_siteRotation;
         command.part = m_part;
+        Sounds::PlayNext("hammer", 0.6f);
 
         SerializedValue data;
         if (data.Store(command))

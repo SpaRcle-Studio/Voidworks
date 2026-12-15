@@ -537,7 +537,7 @@ class InventoryHand
     {
         const ItemStack@ stack = GetStack(slot);
         const ItemStack@ otherStack = GetStack(other);
-        return stack !is null && otherStack !is null && stack.item == otherStack.item && stack.data.Equals(otherStack.data);
+        return stack !is null && otherStack !is null && stack.item == otherStack.item && stack.data.CanMerge(otherStack.data);
     }
 
     /// Взятое ляжет в ячейку без обмена

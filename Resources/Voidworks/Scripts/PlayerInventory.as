@@ -60,7 +60,7 @@ class Prompt
     /// true - состояние сменилось, text нужно собрать заново
     bool Update(int kind, uint item, uint count, int percent, int selected)
     {
-        const uint texts = Localization::GetRevision();
+        const uint texts = Knowledge::GetTextRevision();
         if (kind == m_kind && item == m_item && count == m_count && percent == m_percent && selected == m_selected && texts == m_texts)
             return false;
 
@@ -119,6 +119,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     private CelestialBody@ m_bodyHandle;
     private bool m_isSubscribed = false;
     private Vector<WorldItem> m_worldItems;
+    private uint m_worldRevision = 0;
     /// нативный объект: временный LayerMask() создавался бы в куче на каждый луч
     private LayerMask m_anyLayers;
     /// вид m_worldItems[i] (GetVisualState): пересоздается, когда огонь гаснет или разгорается
@@ -165,7 +166,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         /// описания после перезагрузки скриптов загружаются заново: индексы прежнего экземпляра могли устареть
         RefreshDefinitions();
 
-        ConsoleCommands::Register("give", "give <item> [count]", "put items into the inventory", this);
+        ConsoleCommands::Register("give", "give <item> [count [fresh]]", "put items into the inventory", this);
         ConsoleCommands::Register("craft", "craft <recipe>", "craft an item from the inventory", this);
         ConsoleCommands::Register("use", "use <item>", "use an item from the inventory: eat, place, fill", this);
         ConsoleCommands::Register("inventory", "inventory", "items in the inventory", this);
@@ -260,8 +261,25 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     String DescribeWorldItem(uint id) const
     {
         const int index = FindWorldItem(id);
-        return index < 0 ? "" : Localization::Get("hud.stack", "item", Items::GetNameLink(m_worldItems[uint(index)].item), "count",
-            "" + m_worldItems[uint(index)].count);
+        return index < 0 ? "" : DescribeStack("hud.stack", m_worldItems[uint(index)]);
+    }
+
+    /// Растёт, когда у лежащих предметов меняется описание (DescribeWorldItem)
+    uint GetWorldRevision() const
+    {
+        return m_worldRevision;
+    }
+
+    private String DescribeStack(const String&in message, const WorldItem@ item) const
+    {
+        return Localization::Get(message, "item", Items::GetNameLink(item.item), "count", "" + item.count, "state",
+            GetStateId(item.data));
+    }
+
+    /// Состояние предмета в подписи (Game.json: hud.stack)
+    private String GetStateId(const ItemData&in data) const
+    {
+        return Heat::IsHot(data) ? "hot" : (Drying::IsWet(data) ? "wet" : "normal");
     }
 
     /// Площадки предметов, под которыми не растёт трава; player - относительно центра тела. Лежащим площадка нужна, чтобы
@@ -359,6 +377,16 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             Session::client.Send(data);
     }
 
+    /// При себе есть предмет, который обжигает (Heat.as)
+    bool HasHotItem() const
+    {
+        for (uint i = 0; i < m_inventory.slots.size(); ++i) {
+            if (!m_inventory.slots[i].data.IsEmpty() && Heat::IsHot(m_inventory.slots[i].data))
+                return true;
+        }
+        return false;
+    }
+
     uint CountItem(const String&in item) const
     {
         return m_inventory.Count(item);
@@ -380,13 +408,18 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         }
 
         if (definition !is null && item.isPlaced && definition.isFixed) {
-            if (m_prompt.Update(PlayerItems::PROMPT_NOTE, item.id, 0, 0, -1))
-                m_prompt.text = item.note.IsInteger() ? Localization::Get("hud.capsule", "iteration", item.note) : item.note;
+            if (!m_prompt.Update(PlayerItems::PROMPT_NOTE, item.id, 0, 0, -1))
+                return m_prompt.text;
+
+            if (definition.isReadable)
+                m_prompt.text = Localization::Get("hud.read");
+            else
+                m_prompt.text = item.note.empty() ? Localization::Get(Items::GetNameId(item.item)) : Localization::Get("hud.capsule", "iteration", item.note);
             return m_prompt.text;
         }
 
-        if (m_prompt.Update(PlayerItems::PROMPT_PICK_UP, item.id, item.count, 0, -1))
-            m_prompt.text = Localization::Get("hud.pick_up", "item", Items::GetNameLink(item.item), "count", "" + item.count);
+        if (m_prompt.Update(PlayerItems::PROMPT_PICK_UP, item.id, item.count, (Drying::IsWet(item.data) ? 1 : 0) + (Heat::IsHot(item.data) ? 2 : 0), -1))
+            m_prompt.text = DescribeStack("hud.pick_up", item);
         return m_prompt.text;
     }
 
@@ -702,6 +735,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     void RequestCraft(const String&in recipe, uint count = 1)
     {
         SendMoves();
+        Sounds::Play("craft", 0.6f);
 
         CraftRequest request;
         request.recipe = recipe;
@@ -780,6 +814,16 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         }
 
         return heat;
+    }
+
+    /// Места горящих поставленных предметов в мире
+    void CollectFires(Vector<FVector3>& positions) const
+    {
+        const FVector3 bodyOrigin = GetBodyOrigin();
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            if (m_visualStates[i] == PlayerItems::VISUAL_LIT)
+                positions.pushBack(bodyOrigin + m_worldItems[i].position);
+        }
     }
 
     /// Сколько жара дают поставленные предметы в помещении игрока; structure - его постройка
@@ -900,8 +944,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         const bool canFeedTarget = isTargetFire && !m_isTargetFlooded;
         const bool isTargetFixed = target !is null && m_worldItems[uint(m_target)].isPlaced && target.isFixed;
 
-        if (input.GetKeyDown(KeyCode::E) && m_target >= 0 && !isTargetFire && !isTargetFixed)
-            RequestPickup(m_worldItems[uint(m_target)].id);
+        if (input.GetKeyDown(KeyCode::E) && m_target >= 0 && !isTargetFire) {
+            if (!isTargetFixed)
+                RequestPickup(m_worldItems[uint(m_target)].id);
+            else if (target.isReadable)
+                RequestRead(m_worldItems[uint(m_target)]);
+        }
 
         if (input.GetKeyDown(KeyCode::Q))
             Drop(m_selected, input.GetKey(KeyCode::LCtrl) ? 0 : 1);
@@ -1015,6 +1063,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
     private void RequestFuel(uint id, uint slot)
     {
+        Sounds::PlayNext("step_wood", 0.6f);
         ItemFuelRequest request;
         request.id = id;
         request.slot = slot;
@@ -1078,7 +1127,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     }
 
     /// Опорное тело в сцене не вращается: его оси - оси сцены, остается только сдвиг
-    FVector3 GetBodyOrigin()
+    FVector3 GetBodyOrigin() const
     {
         if (m_system is null)
             return FVector3::Zero();
@@ -1182,6 +1231,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
             m_worldItems[uint(index)].count = item.count;
             m_worldItems[uint(index)].burnUntil = item.burnUntil;
+            m_worldItems[uint(index)].data = item.data;
+            ++m_worldRevision;
             m_worldItems[uint(index)].isPlaced = item.isPlaced;
 
             if (isPlacedChanged)
@@ -1213,6 +1264,31 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         m_visualStates.clear();
         m_worldDefinitions.clear();
         m_target = -1;
+    }
+
+    /// Первая надпись note на опорном теле. false - такой нет
+    bool ReadNote(const String&in note)
+    {
+        for (uint i = 0; i < m_worldItems.size(); ++i) {
+            ItemDefinition@ definition = GetWorldDefinition(i);
+            if (definition !is null && definition.isReadable && m_worldItems[i].note == note) {
+                RequestRead(m_worldItems[i]);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void RequestRead(const WorldItem@ item)
+    {
+        NoteReadRequest request;
+        request.id = item.id;
+
+        SerializedValue data;
+        if (data.Store(request))
+            Session::client.Send(data);
+        if (Journal::hud !is null)
+            Journal::hud.OpenNote(item.note);
     }
 
     private void RequestPickup(uint id)
@@ -1494,8 +1570,9 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return false;
 
         Vector<String> words = arguments.SplitWords();
-        if (words.size() == 0 || words.size() > 2) {
-            output = "usage: give <item> [count]; items: " + Items::GetIds();
+        const bool isFresh = words.size() == 3 && words[2] == "fresh";
+        if (words.size() == 0 || (words.size() > 2 && !isFresh)) {
+            output = "usage: give <item> [count [fresh]]; items: " + Items::GetIds();
             return true;
         }
 
@@ -1506,7 +1583,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         }
 
         uint count = 1;
-        if (words.size() == 2) {
+        if (words.size() >= 2) {
             if (!words[1].IsInteger() || words[1].ToInt(0) <= 0) {
                 output = "usage: give <item> [count]";
                 return true;
@@ -1522,6 +1599,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         ItemGiveCommand give;
         give.item = item;
         give.count = count;
+        give.isFresh = isFresh;
 
         SerializedValue data;
         if (!data.Store(give) || !Session::client.Send(data)) {

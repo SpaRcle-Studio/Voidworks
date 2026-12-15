@@ -42,7 +42,18 @@
         "cord": "Parachute cord",
         "cord.short": "Cord",
         "cord.count": "{count, plural, one{# parachute cord} other{# parachute cords}}",
-        "capsule": "Capsule"
+        "capsule": "Capsule",
+        "shards": "Shards",
+        "pot_raw": "Unfired clay pot",
+        "pot_raw.short": "Unfired",
+        "pot": "Clay pot",
+        "pot.short": "Pot",
+        "pot_water": "Pot of water",
+        "pot_boiled": "Pot of boiled water",
+        "pot_boiled.short": "Boiled water",
+        "skeleton": "Remains",
+        "old_woodpile": "Unfinished woodpile",
+        "note_388": "Stone with an inscription"
     },
     "tool": {
         "axe": "axe",
@@ -70,6 +81,7 @@
         "stairs": "Log stairs",
         "stone_small": "Small stone block",
         "chest": "Chest",
+        "woodpile": "Woodpile",
         "furnace": "Furnace"
     },
     "harvest": {

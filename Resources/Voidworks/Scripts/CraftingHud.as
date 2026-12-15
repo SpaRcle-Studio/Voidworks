@@ -78,8 +78,9 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isFilterDirty = true;
     private bool m_isViewDirty = true;
     private bool m_isClosing = false;
-    /// Localization::GetRevision, с которой собран список
+    /// Knowledge::GetTextRevision, с которой собран список
     private uint m_shownTexts = 0;
+    private bool m_isCatalogBuilt = false;
     private PlayerInventory@ m_shownInventory;
     private uint m_shownRevision = 0;
 
@@ -104,7 +105,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     void Update(float dt)
     {
         PlayerInventory@ inventory = PlayerItems::local;
-        const bool isShown = inventory !is null && Session::IsInGame() && inventory.IsOpen() && !Blocks::IsOpen();
+        const bool isShown = inventory !is null && Session::IsInGame() && inventory.IsOpen() && !Blocks::IsOpen() && !Journal::IsOpen();
         if (!EnsureLayout())
             return;
 
@@ -174,7 +175,8 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         if (!isSelectedVisible)
             Select(m_visible.size() > 0 ? int(m_visible[0]) : -1);
 
-        Menu::SetText(m_panel, "Empty", m_visible.size() > 0 ? "" : Localization::Get("craft.nothing"));
+        Menu::SetText(m_panel, "Empty", m_visible.size() > 0 ? ""
+            : Localization::Get(m_catalog.GetCount() > 0 ? "craft.nothing" : "craft.nothing_known"));
         Menu::SetEnabled(m_onlyAvailableButton.GetGameObject(), "Selected", m_isOnlyAvailable);
         for (uint i = 0; i < m_categories.size(); ++i)
             Menu::SetEnabled(m_categories[i].button.GetGameObject(), "Selected", m_categories[i].category == m_category);
@@ -518,13 +520,14 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     {
         if (m_panel is null && !FindLayout())
             return false;
-        if (m_shownTexts == Localization::GetRevision() && m_catalog.GetCount() > 0)
+        if (m_shownTexts == Knowledge::GetTextRevision() && m_isCatalogBuilt)
             return true;
 
         const CraftEntry@ selected = m_selected < 0 ? null : m_catalog.Get(uint(m_selected));
         const String item = selected is null ? "" : selected.item;
 
-        m_shownTexts = Localization::GetRevision();
+        m_shownTexts = Knowledge::GetTextRevision();
+        m_isCatalogBuilt = true;
         m_catalog.Build();
         m_selected = item.empty() ? -1 : m_catalog.Find(item);
         m_variant = 0;
@@ -561,7 +564,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         m_ingredients.clear();
         m_rows = 0;
         m_isShown = -1;
-        m_shownTexts = 0;
+        m_isCatalogBuilt = false;
         m_catalog = CraftCatalog();
         @m_panel = panel;
         return true;
@@ -570,6 +573,9 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     /// Разделы без рецептов не показываются
     private void BuildCategories()
     {
+        for (uint i = 0; i < m_categories.size(); ++i)
+            m_categories[i].button.GetGameObject().SetEnabled(false);
+
         m_categories.clear();
         AddCategory(-1, "all", m_catalog.GetCount());
         for (uint i = 0; i < Items::categories.size(); ++i) {
@@ -580,13 +586,16 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
 
     private void AddCategory(int category, const String&in id, uint count)
     {
-        GameObject@ object = HudRows::Get(m_panel.GetOrCreateChild("Categories"), categoryPrefab, "Category " + id,
-            FVector2(0.0f, -categoryStep * float(m_categories.size())));
+        const FVector2 position(0.0f, -categoryStep * float(m_categories.size()));
+        GameObject@ object = HudRows::Get(m_panel.GetOrCreateChild("Categories"), categoryPrefab, "Category " + id, position);
 
         CraftCategoryButton@ button = CraftCategoryButton();
         if (object is null || !object.GetComponent(@button.button))
             return;
 
+        /// раздел, в котором появился первый рецепт, сдвигает следующие за ним
+        cast<TransformRect>(object.GetTransform()).SetAnchoredPosition(position);
+        object.SetEnabled(true);
         button.category = category;
         HudRows::SetTextId(object, "Label", "category." + id);
         HudRows::SetText(object, "Count", "" + count);

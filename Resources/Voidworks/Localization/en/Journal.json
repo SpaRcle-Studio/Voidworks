@@ -1,0 +1,62 @@
+{
+    "hud": {
+        "journal": "JOURNAL   <alpha=0.55>J - close</alpha>"
+    },
+    "unknown": {
+        "flint": "Dark smooth stone",
+        "flint.short": "Dark stone",
+        "flint.count": "{count, plural, one{# dark stone} other{# dark stones}}",
+        "clay": "Sticky earth",
+        "clay.count": "{count, plural, one{# lump of sticky earth} other{# lumps of sticky earth}}",
+        "berries": "Unfamiliar berries",
+        "berries.count": "{count, plural, one{# unfamiliar berry} other{# unfamiliar berries}}"
+    },
+    "journal": {
+        "empty": "Empty. Take something in your hands, and you will remember",
+        "new": "new",
+        "uses": "<alpha=0.6>Useful for:</alpha> {items}",
+        "when": "Iteration {iteration}",
+        "when_day": "Iteration {iteration}, day {day}",
+        "recalled": "<color=#F2C46B>Recalled: {item}</color>",
+        "identified": "<color=#9BD86A>Identified: {item}</color>",
+        "note_title": "The note of {iteration}",
+        "note": {
+            "388": "\"THE WOOD IS WET\"\n\nA stone by a fire ring. The letters are crooked, the last ones barely visible: the hand no longer obeyed. The fire was laid right, but it never caught. The woodpile was started too late.\n\nFresh wood does not burn. It has to be dried: by a live fire, under a roof, in a woodpile. Dead trees burn at once."
+        },
+        "unknown": {
+            "flint": "Heavy, smooth, the edges are sharper than they look. Other stones are not like this. What if it is struck?",
+            "clay": "Reddish, sticks to the hands and keeps any shape. Ordinary earth cannot do that. Try to mold something?",
+            "berries": "Red, soft, smell sweet. Birds eat them. That does not mean anything yet."
+        },
+        "item": {
+            "stone": "A stone. Heavy, keeps heat, does not burn. This is what goes around a fire.",
+            "flint": "Flint. It flakes into sharp edges and gives a spark. Everything once started with it.",
+            "dirt": "Dirt. It fills a hole or raises a platform.",
+            "sand": "Sand. It runs through the fingers. Somewhere in memory it is tied to glass.",
+            "clay": "Wet, heavy, remembers the shape of the fingers. Fire turns it into stone.",
+            "stick": "A stick. A handle, a prop, kindling. Almost nothing can be made without it.",
+            "log": "A log. Burns longer and hotter than branches when it is dry. Walls are made of these.",
+            "charcoal": "Charcoal. Wood from which the fire has taken everything extra. Burns much hotter than firewood.",
+            "fiber": "Plant fiber. One strand breaks, many hold. It binds things and catches a spark.",
+            "berries": "Berries. Edible: tested on myself. Berries alone are not a meal.",
+            "flask": "A flask carved from wood. Empty, it weighs nothing and is worth nothing.",
+            "flask_water": "Water straight from the lake. It looks clean. Iterations have already died from such water.",
+            "flask_boiled": "Boiled water. Warm, smells of smoke. It can be drunk without thinking.",
+            "pot_raw": "A pot, but only the shape of it so far. Let it dry, then into the furnace: long and hot, from 600°. A wet one will crack.",
+            "pot": "A pot. The first thing made by the fire and not by the hands. It holds water and does not mind the heat.",
+            "pot_water": "A pot of water. Almost enough for a day. Drinking it raw is as dangerous as ever.",
+            "pot_boiled": "A pot of boiled water. A whole day without a thought of thirst.",
+            "shards": "Shards. It was a pot. There was water left in the clay, and the fire found it before it was gone.",
+            "campfire": "A campfire. It warms, gives light, boils water. It stands the rain, but not a flood.",
+            "bedroll": "A bedroll. There must be something between the back and the ground: it takes heat all night.",
+            "torch": "A torch. Light that walks beside you. It also lights a furnace.",
+            "mallet": "A mallet. Softer than a hammer, enough for wood. With it in hand one can see where the wall will be.",
+            "flint_flake": "A flake. Cuts better than it looks, but not for long. It needs a handle.",
+            "flint_knife": "A knife. The first thing with a handle. It gets easier from here.",
+            "stone_axe": "An axe. Now a tree is logs.",
+            "digging_stick": "A digging stick. Just a sharpened stick, but the ground yields to it faster than to fingernails.",
+            "cloth": "Parachute cloth. Light and strong. Nothing like it can be made here for a very long time.",
+            "cord": "Parachute cord. It held the capsule, it will hold anything."
+        }
+    }
+}

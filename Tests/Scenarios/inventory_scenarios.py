@@ -136,7 +136,8 @@ def ShiftMovesAcrossAndSortOrders(session):
 
 @scenario(timeout=400, tags=["voidworks", "inventory"], project=PROJECT, scene=PLANET)
 def CraftingWindowFindsRecipes(session):
-    host = Open(session, "stone 16", "stick 32", "fiber 32")
+    # recipes are known only after their ingredients have been in the hands
+    host = Open(session, "stone 16", "stick 32", "fiber 32", "flint_flake")
 
     def Menu(arguments=""):
         host.WaitFrames(5)
@@ -148,7 +149,11 @@ def CraftingWindowFindsRecipes(session):
 
     output, items = Menu()
     session.Expect(len(items) == len(set(items)), f"an item is listed twice: {output}")
-    session.Expect(items.index("campfire") < items.index("flint_knife"), f"available items are not first: {output}")
+    session.Expect("stone_axe" not in items, f"a recipe with an unknown ingredient is shown: {output}")
+    host.Console("give flint_knife")
+    host.Console("give stone_axe")
+    items = Menu()[1]
+    session.Expect(items.index("campfire") < items.index("stone_axe"), f"available items are not first: {Menu()[0]}")
 
     session.Step("search by the item and by the material, in any case")
     host.Console("language ru")

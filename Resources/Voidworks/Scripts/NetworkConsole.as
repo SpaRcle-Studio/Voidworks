@@ -29,6 +29,8 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
     private TerrainObjectsServer m_terrainObjects;
     private BuildServer m_building;
     private SleepServer m_sleep;
+    private DryingServer m_drying;
+    private SitesServer m_sites;
 
     /// Session::isJoined и iteration, пережившие перезагрузку скриптов
     private bool m_isJoined = false;
@@ -84,9 +86,12 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
             if (Session::server.IsServer()) {
                 m_terrainObjects.Update(Session::server, dt);
                 m_sleep.Update(Session::server, dt);
+                m_drying.Update(Session::server, m_items, m_building, dt);
             }
-            else
+            else {
                 m_sleep.Clear();
+                m_drying.Clear();
+            }
         }
 
         if (Session::client !is null) {
@@ -105,6 +110,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
         m_items.Store(data);
         m_terrainObjects.Store(data);
         m_building.Store(data);
+        m_sites.Store(data);
     }
 
     void RestoreWorld(const WorldSaveData&in data)
@@ -117,9 +123,11 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
         m_terrainPlayers.clear();
         m_terrainBodies.clear();
 
+        m_drying.Clear();
         m_items.Restore(data);
         m_terrainObjects.Restore(data);
         m_building.Restore(data);
+        m_sites.Restore(data);
     }
 
     /// ------------------------------------------ вход игрока ------------------------------------------
@@ -207,6 +215,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
             if (m_sleep.Handle(session.GetMessageSender(), message))
                 continue;
 
+            if (m_sites.Handle(session, session.GetMessageSender(), message, m_items))
+                continue;
+
             TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);
             if (terrainEdit !is null) {
                 m_terrainEdits.pushBack(terrainEdit);
@@ -242,6 +253,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
 
         if (!session.IsServer() && !m_building.IsEmpty())
             m_building.Clear();
+
+        if (!session.IsServer())
+            m_sites.Clear();
 
         const uint playersCount = session.IsServer() ? session.GetPeersCount() : 0;
         if (playersCount != m_lastPlayersCount) {
@@ -289,8 +303,13 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
                 Print(text);
                 if (Vitals::local !is null)
                     Vitals::local.Notify(text);
+                if (notice.textId == "notice.tool_broken")
+                    Sounds::Play("break", 0.8f);
                 continue;
             }
+
+            if (Knowledge::Handle(message))
+                continue;
 
             if (PlayerItems::Handle(message))
                 continue;
@@ -302,6 +321,9 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
                 continue;
 
             if (Structures::Handle(message))
+                continue;
+
+            if (Sites::Handle(message))
                 continue;
 
             TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);

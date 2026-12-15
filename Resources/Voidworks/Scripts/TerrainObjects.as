@@ -358,6 +358,11 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         if (Harvest::definitions[uint(definition)].IsTool(held))
             PlayerItems::local.UseHeldTool(1);
 
+        const String sound = Harvest::definitions[uint(definition)].GetHitSound();
+        Sounds::PlayNext(sound, 0.8f);
+        if (m_hits >= total && sound == "chop")
+            Sounds::Play("tree_fall", 0.9f);
+
         if (m_hits >= total) {
             HarvestObject(terrain, target, Harvest::definitions[uint(definition)]);
             ClearTarget();

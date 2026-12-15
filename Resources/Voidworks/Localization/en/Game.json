@@ -1,6 +1,6 @@
 {
     "hud": {
-        "stack": "{item}{count, plural, =1{} other{ x#}}",
+        "stack": "{item}{count, plural, =1{} other{ x#}}{state, select, wet{, wet} hot{, hot} other{}}",
         "pick_up": "<b>[E]</b> {@hud.stack}",
         "drink": "<b>[E]</b> Drink",
         "harvest": "<b>[LMB]</b> {object}",
@@ -20,7 +20,8 @@
         "use_place_lit": "{@hud.use_place}  -  {percent}%",
         "use_in_water": "Can't place {item} in water",
         "capsule": "Iteration {iteration}",
-        "crafting": "CRAFTING",
+        "read": "<b>[E]</b> Read",
+        "crafting": "CRAFTING   <alpha=0.55>J - journal</alpha>",
         "backpack": "BACKPACK",
         "sort": "Sort",
         "controls": "<alpha=0.55>RMB - half   Shift - move across   1-9 - to the hotbar   Q - drop</alpha>"
@@ -29,6 +30,7 @@
         "search": "<alpha=0.45>Search: an item or a material</alpha>",
         "only_available": "Enough materials",
         "nothing": "Nothing found",
+        "nothing_known": "You do not remember anything yet. Take something in your hands",
         "make": "Craft{count, plural, =1{} other{ ×#}}",
         "make_all": "{count, plural, =0{All} other{All: #}}",
         "variant": "Recipe {index} of {total}",
@@ -37,6 +39,7 @@
         "tip": "Double click to craft, with Shift - all"
     },
     "item_info": {
+        "unidentified": "Not identified: try to use it",
         "tool": "Tool: {tool}",
         "durability": "Durability: {left} / {total}",
         "food": "Food: +{value}%",
@@ -47,6 +50,9 @@
         "rest": "Sleep nearby is {value} times faster",
         "burn_time": "Burns {value} min",
         "fuel": "Fuel: {value} min, heat {heat}°",
+        "moisture": "Moisture: {value}%. Dries by a fire and in a woodpile",
+        "moisture_air": "Moisture: {value}%. Put it down to dry, it is faster by a fire",
+        "temperature": "Temperature: {value}°",
         "fill": "Fills holes in the ground"
     },
     "build": {
@@ -92,7 +98,8 @@
         "close_draft": "The fire is out. Close the damper to keep the heat",
         "process": "{item} -> {result}: {heat}°, {left} left",
         "process_from": "{item} -> {result}: from {heat}°, {left} left",
-        "too_hot": "{item} is burning up! Keep it below {max}°"
+        "too_hot": "{item} is burning up! Keep it below {max}°",
+        "wet_clay": "{item}: the clay is still wet and will crack above {max}°. Dry it first"
     },
     "vitals": {
         "health": "HEALTH",
@@ -131,6 +138,8 @@
         "ground_too_hard": "This is bedrock: it cannot be dug like this",
         "no_fill": "Nothing to fill with: dirt, sand or clay is needed",
         "no_fuel": "There is no fuel in the firebox",
+        "wet_fuel": "The wood is wet: it will not catch fire",
+        "hot_item": "Hot! Put it on the ground to cool down",
         "no_tinder": "Flint and plant fiber are needed, or a burning torch",
         "storage_not_empty": "Empty it first",
         "furnace_in_use": "Put the fire out and empty the chamber first",

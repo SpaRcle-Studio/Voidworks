@@ -181,6 +181,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     float retryDelay = 0.5f;
     /// глубже земля под постройкой не ищется, м
     float groundSearch = 200.0f;
+    /// дальше стройку не слышно, м
+    float workSoundDistance = 25.0f;
 
     private Vector<Structure@> m_structures;
     /// состояния работающих деталей, огонь печей
@@ -392,9 +394,19 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         BuildShape@ shape = structure.grid.Change(update.part);
         if (update.part.installed < shape.definition.total)
             m_blocks.Remove(update.grid, update.part.id);
+        if (update.part.installed != previous.installed)
+            PlayWork(GetBodyOrigin() + structure.grid.GetBodyPosition(shape));
         if (shape.definition.GetLook(previous.installed, previous.isOpen) != shape.definition.GetLook(update.part.installed, update.part.isOpen)
             || previous.isGrounded != update.part.isGrounded)
             GetChunk(structure, shape).isDirty = true;
+    }
+
+    /// Стук работы над деталью, своей и чужой; position - в мире
+    private void PlayWork(const FVector3&in position) const
+    {
+        const float closeness = 1.0f - (position - gameObject.GetTransform().GetGlobalTranslation()).Length() / workSoundDistance;
+        if (closeness > 0.0f)
+            Sounds::PlayNext("hammer", 0.6f * closeness);
     }
 
     private void RemoveParts(BuildPartsRemoved@ removed)

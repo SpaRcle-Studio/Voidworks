@@ -1,5 +1,5 @@
 /// Список полученных предметов справа от прицела: добыча, подбор, разборка (ItemReceived). Повторный предмет прибавляется
-/// к своей строке. Текст - дочерний объект List.
+/// к своей строке. Ниже - что игрок при этом узнал (Knowledge.as). Текст - дочерний объект List.
 
 namespace Loot
 {
@@ -10,12 +10,21 @@ namespace Loot
     {
         if (hud !is null)
             hud.Add(item, count);
+        Sounds::Play("pickup", 0.4f);
+    }
+
+    void AddText(const String&in text)
+    {
+        if (hud !is null)
+            hud.AddText(text);
     }
 }
 
 class LootLine
 {
+    /// пусто - строка показывает text
     String item;
+    String text;
     uint count = 0;
     float timeLeft = 0.0f;
 }
@@ -24,11 +33,14 @@ class LootHud : ScriptBehaviour
 {
     /// сколько секунд видна строка
     float lifetime = 4.0f;
-    uint maxLines = 6;
+    float textLifetime = 7.0f;
+    uint maxLines = 8;
 
     private GameObject@ m_list;
     private Vector<LootLine> m_lines;
     private bool m_isDirty = true;
+    /// на месте списка открытое окно
+    private bool m_isCovered = false;
 
     void Awake()
     {
@@ -57,6 +69,21 @@ class LootHud : ScriptBehaviour
         line.item = item;
         line.count = count;
         line.timeLeft = lifetime;
+        Push(line);
+    }
+
+    void AddText(const String&in text)
+    {
+        m_isDirty = true;
+
+        LootLine line;
+        line.text = text;
+        line.timeLeft = textLifetime;
+        Push(line);
+    }
+
+    private void Push(const LootLine&in line)
+    {
         m_lines.pushBack(line);
         if (m_lines.size() > maxLines)
             m_lines.erase(0);
@@ -69,7 +96,17 @@ class LootHud : ScriptBehaviour
         if (!Session::IsInGame())
             m_lines.clear();
 
+        const bool isCovered = PlayerItems::IsInventoryOpen();
+        if (isCovered != m_isCovered) {
+            m_isCovered = isCovered;
+            m_isDirty = true;
+        }
+
         for (uint i = m_lines.size(); i > 0; --i) {
+            /// узнанное, пока открыт рюкзак, видно после него
+            if (m_isCovered && m_lines[i - 1].item.empty())
+                continue;
+
             m_lines[i - 1].timeLeft -= dt;
             if (m_lines[i - 1].timeLeft <= 0.0f) {
                 m_lines.erase(i - 1);
@@ -92,8 +129,10 @@ class LootHud : ScriptBehaviour
         m_list.SetEnabled(true);
 
         String text;
-        for (uint i = 0; i < m_lines.size(); ++i)
-            text += (i > 0 ? "\n+" : "+") + Items::DescribeCount(m_lines[i].item, m_lines[i].count);
+        for (uint i = 0; !m_isCovered && i < m_lines.size(); ++i) {
+            text += (i > 0 ? "\n" : "")
+                + (m_lines[i].item.empty() ? m_lines[i].text : "+" + Items::DescribeCount(m_lines[i].item, m_lines[i].count));
+        }
         HudRows::SetText(gameObject, "List", text);
     }
 }

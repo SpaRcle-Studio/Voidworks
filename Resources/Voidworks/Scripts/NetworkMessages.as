@@ -132,14 +132,25 @@ class InventoryRequest : NetworkMessage
 class InventorySnapshot : NetworkMessage
 {
     Vector<ItemStack> slots;
+    /// номер последнего учтённого перекладывания этого игрока (InventoryMoveCommand::change), 0 - их не было
+    uint change = 0;
 }
 
-/// Переложить предметы между ячейками своего инвентаря (Inventory::Move)
-class InventoryMoveCommand : NetworkMessage
+/// Одно перекладывание между ячейками своего инвентаря (Inventory::Move)
+class InventoryMove
 {
     uint from = 0;
     uint to = 0;
     uint count = 0;
+}
+
+/// Перекладывания одного кадра по порядку, затем сортировка рюкзака, если isSorted (Inventory::Sort).
+/// Игрок уже применил их у себя и снимки с меньшим change пропускает: они устарели
+class InventoryMoveCommand : NetworkMessage
+{
+    Vector<InventoryMove> moves;
+    bool isSorted = false;
+    uint change = 0;
 }
 
 /// Выбросить предметы из ячейки slot; положение - как у WorldItem. isPlaced - поставить один (Items.json: placeable)
@@ -258,10 +269,11 @@ class InventoryDropAllRequest : NetworkMessage
     Vector<FVector3> ups;
 }
 
-/// Изготовить предмет по рецепту recipe (Recipes.as)
+/// Изготовить по рецепту recipe (Recipes.as) count раз или сколько получится
 class CraftRequest : NetworkMessage
 {
     String recipe;
+    uint count = 1;
 }
 
 /// ------------------------------------------ сон ------------------------------------------

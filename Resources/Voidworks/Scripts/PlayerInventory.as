@@ -3,7 +3,7 @@
 /// командой, подбор и выброс - только запросом, результат приходит снимком инвентаря и изменениями предметов мира.
 /// Управление: 1-9 - ячейка панели, E - подобрать, Q - выбросить один предмет (Ctrl+Q - стопку),
 /// R - использовать выбранный предмет (съесть или поставить в мир; под прицелом поставленный огонь, а выбрано
-/// топливо - подкинуть), Tab - рюкзак (курсор свободен; перекладывание мышью - InventoryHud.as, изготовление -
+/// топливо - подкинуть), Tab - рюкзак (курсор свободен; перекладывание мышью - InventoryHand.as, изготовление -
 /// CraftingHud.as). Выбранный предмет с holdable игрок держит в руке (HeldItem.as), горящий в руке прогорает.
 /// Поставленный предмет - постройка: греет, ускоряет сон, горит (Items.json); выброшенный только лежит.
 /// Вода гасит огонь: горящий поставленный предмет в воде гасит сервер по запросу любого видящего его игрока (у сервера
@@ -107,6 +107,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     private uint m_selected = 0;
     /// растет при каждом изменении ячеек или выбора: HUD перерисовывает ячейки только после него
     private uint m_revision = 0;
+    /// перекладывания, применённые у себя и ещё не отправленные (SendMoves)
+    private Vector<InventoryMove> m_moves;
+    /// номер последнего отправленного InventoryMoveCommand
+    private uint m_change = 0;
     private bool m_isOpen = false;
     private bool m_isInGame = false;
 
@@ -191,6 +195,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     /// Между инвентарём и открытым блоком. false - ничего не изменилось
     bool Transfer(BlockRecord& record, const BuildPartDefinition@ definition, uint from, uint to, uint count)
     {
+        SendMoves();
         if (!record.Transfer(definition, m_inventory, from, to, count))
             return false;
         OnSlotsChanged();
@@ -289,19 +294,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return m_inventory.slots[slot].item;
     }
 
-    uint GetSlotCount(uint slot) const
-    {
-        if (!m_inventory.IsValidSlot(slot))
-            return 0;
-        return m_inventory.slots[slot].count;
-    }
-
     /// null - нет такой ячейки
-    const ItemData@ GetSlotData(uint slot) const
+    const ItemStack@ GetSlotStack(uint slot) const
     {
         if (!m_inventory.IsValidSlot(slot))
             return null;
-        return m_inventory.slots[slot].data;
+        return m_inventory.slots[slot];
     }
 
     /// Инструмент в руке (GetHeldDefinition) применён uses раз: износ сразу у себя и командой серверу.
@@ -503,18 +501,44 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return definition !is null && definition.fuel > 0.0f ? definition : null;
     }
 
-    /// count 0 - вся стопка
-    void Move(uint from, uint to, uint count)
+    /// count 0 - вся стопка. Сразу у себя, серверу - вместе с другими перекладываниями кадра (SendMoves).
+    /// false - ничего не изменилось
+    bool Move(uint from, uint to, uint count)
     {
         if (!m_inventory.Move(from, to, count))
-            return;
+            return false;
 
         OnSlotsChanged();
 
+        InventoryMove move;
+        move.from = from;
+        move.to = to;
+        move.count = count;
+        m_moves.pushBack(move);
+        return true;
+    }
+
+    /// Рюкзак без панели быстрого доступа
+    void Sort()
+    {
+        m_inventory.Sort(Items::HOTBAR_SIZE);
+        OnSlotsChanged();
+        SendMoves(true);
+    }
+
+    /// Порядок команд важен: вызывается перед любой другой командой, которая меняет инвентарь
+    void SendMoves(bool isSorted = false)
+    {
+        if (m_moves.size() == 0 && !isSorted)
+            return;
+
+        ++m_change;
+
         InventoryMoveCommand command;
-        command.from = from;
-        command.to = to;
-        command.count = count;
+        command.moves = m_moves;
+        command.isSorted = isSorted;
+        command.change = m_change;
+        m_moves.clear();
 
         SerializedValue data;
         if (data.Store(command))
@@ -661,15 +685,27 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             Session::client.Send(data);
     }
 
-    bool CanCraft(const Recipe@ recipe) const
+    /// Сколько штук каждого предмета в инвентаре, по индексам Items::Find
+    void CollectCounts(Vector<uint>& counts) const
     {
-        return recipe !is null && recipe.CanCraft(m_inventory);
+        counts.clear();
+        for (uint i = 0; i < Items::GetCount(); ++i)
+            counts.pushBack(0);
+
+        for (uint i = 0; i < m_inventory.slots.size(); ++i) {
+            const int index = m_inventory.slots[i].IsEmpty() ? -1 : Items::Find(m_inventory.slots[i].item);
+            if (index >= 0)
+                counts[uint(index)] += m_inventory.slots[i].count;
+        }
     }
 
-    void RequestCraft(const String&in recipe)
+    void RequestCraft(const String&in recipe, uint count = 1)
     {
+        SendMoves();
+
         CraftRequest request;
         request.recipe = recipe;
+        request.count = count;
 
         SerializedValue data;
         if (data.Store(request))
@@ -800,6 +836,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (!FindDropPoint(position, up))
             return;
 
+        SendMoves();
+
         ItemDropRequest request;
         request.slot = slot;
         request.count = count;
@@ -843,8 +881,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         else if (m_isOpen && input.GetKeyDown(KeyCode::Escape))
             m_isOpen = false;
 
-        /// Ctrl+цифра - телепорт (PlanetPlayer)
-        if (!input.GetKey(KeyCode::LCtrl))
+        /// Ctrl+цифра - телепорт (PlanetPlayer), цифра над ячейкой - перекладывание (InventoryHand.as)
+        if (!input.GetKey(KeyCode::LCtrl) && (!m_isOpen || InventoryPick::hovered < 0))
             SelectByKeys(input);
 
         if (m_isOpen) {
@@ -997,6 +1035,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         m_isOpen = false;
         m_selected = 0;
         m_inventory.Reset();
+        m_moves.clear();
+        m_change = 0;
         OnSlotsChanged();
         ClearWorldItems();
         m_body = "";
@@ -1075,6 +1115,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     {
         InventorySnapshot@ inventory = cast<InventorySnapshot>(message);
         if (inventory !is null) {
+            /// отправлен до последних перекладываний: снимок с ними ещё придёт
+            if (inventory.change != 0 && inventory.change < m_change)
+                return true;
+
             m_inventory.slots = inventory.slots;
             OnSlotsChanged();
 

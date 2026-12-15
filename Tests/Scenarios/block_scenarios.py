@@ -111,6 +111,60 @@ def ChestIsSharedAndSaved(session):
     session.Eventually(lambda: Objects(host, "20")[2] >= itemsBefore + 4, timeout=10, message="the contents are lost")
 
 
+@scenario(timeout=420, tags=["voidworks", "blocks", "inventory"], project=PROJECT, scene=PLANET)
+def BlocksAreFilledWithMouse(session):
+    """The chest and the furnace with the mouse: slots of the block are 1000 + number, the firebox is 2000"""
+    host = LaunchHost(session, Port())
+
+    def Drag(slots, button="left"):
+        host.Console(f"hover {slots[0]}")
+        host.WaitFrames(2)
+        host.Mouse(button, "down")
+        host.WaitFrames(2)
+        for slot in slots[1:]:
+            host.Console(f"hover {slot}")
+            host.WaitFrames(2)
+        host.Mouse(button, "up")
+        host.WaitFrames(3)
+
+    def ExpectChest(items, message):
+        host.WaitSeconds(0.7)
+        output = host.Console("block")
+        session.Expect(output.endswith("items:" + items), f"{message}: {output}")
+
+    session.Step("drag into the chest, split there")
+    StartFloor(session, host)
+    Build(session, host, "chest 3 10 2")
+    Give(session, host, stone=10, stick=6)
+    host.Console("block open")
+    session.Eventually(lambda: "open, items:" in host.Console("block"), timeout=10, message="the chest did not open")
+    Drag([Slot(host, "stone"), 1000])
+    ExpectChest(" stone x10", "the stack is not in the chest")
+    Drag([1000], "right")
+    Drag([1001, 1002])
+    ExpectChest(" stone x6 stone x2 stone x2", "wrong split")
+    session.Screenshot("host", "chest")
+
+    session.Step("a stack of the chest is not dropped, Shift moves every slot under the cursor")
+    Drag([1000])
+    host.Key("LShift", "down")
+    Drag([1000, 1001, 1002])
+    host.Key("LShift", "up")
+    ExpectChest("", "the chest is not empty")
+    session.Expect(Count(host, "stone") == 10, f"stones are lost: {host.Console('inventory')}")
+    host.Console("block close")
+
+    session.Step("Shift puts fuel into the firebox of the furnace")
+    Build(session, host, "furnace -4 12 4")
+    session.Eventually(lambda: host.Console("block furnace open").startswith("furnace"), timeout=20, message="no furnace")
+    host.WaitSeconds(0.5)
+    host.Key("LShift", "down")
+    Drag([Slot(host, "stick")])
+    host.Key("LShift", "up")
+    session.Eventually(lambda: Count(host, "stick") == 0, timeout=10, message=f"sticks are not in the firebox: {host.Console('inventory')}")
+    session.Screenshot("host", "furnace")
+
+
 @scenario(timeout=420, tags=["voidworks", "blocks", "network", "save"], project=PROJECT, scene=PLANET)
 def FurnaceMakesCharcoal(session):
     """Fuel, flint and fiber, the damper: moderate heat makes charcoal, strong heat burns the log, warm walls outlive the fire"""

@@ -700,7 +700,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             }
 
             HandleTeleport();
-            HandleTimeScale();
+            if (!PlayerItems::IsInventoryOpen())
+                HandleTimeScale();
         }
 
         /// Знак тангажа относительно "вверх" зависит от осей камеры - берётся из текущего поворота

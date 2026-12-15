@@ -5,6 +5,8 @@ class RecipeIngredient
 {
     String item;
     uint count = 1;
+    /// Items::Find, -1 - такого предмета нет
+    int index = -1;
 }
 
 class Recipe
@@ -27,6 +29,17 @@ class Recipe
                 return false;
         }
         return true;
+    }
+
+    /// На сколько изготовлений хватит ингредиентов, инструмент не учитывается. counts - PlayerInventory::CollectCounts
+    uint GetMaxCrafts(const Vector<uint>&in counts) const
+    {
+        uint result = ingredients.size() == 0 ? 1 : 0xffffffff;
+        for (uint i = 0; i < ingredients.size(); ++i) {
+            const uint stored = ingredients[i].index < 0 || uint(ingredients[i].index) >= counts.size() ? 0 : counts[uint(ingredients[i].index)];
+            result = Items::Min(result, stored / ingredients[i].count);
+        }
+        return result;
     }
 
     /// Все или ничего: без ингредиентов или места под результат инвентарь не меняется
@@ -109,6 +122,7 @@ namespace Recipes
 
                 RecipeIngredient ingredient;
                 ingredient.item = String(ingredientEntry.Get("item").GetString());
+                ingredient.index = Items::Find(ingredient.item);
                 if (ingredientEntry.Has("count"))
                     ingredient.count = ReadCount(ingredientEntry);
                 recipe.ingredients.pushBack(ingredient);

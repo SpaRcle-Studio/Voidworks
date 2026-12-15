@@ -90,6 +90,8 @@ use numeric depth: false
 											-f:1
 										-v:y
 											-f:1
+								-v:localPriority
+									-i:1
 			-k:i
 				-o:d
 					-v:type
@@ -133,7 +135,65 @@ use numeric depth: false
 										-v:y
 											-f:1
 								-v:localPriority
-									-i:1
+									-i:2
+			-k:i
+				-o:d
+					-v:type
+						-s:GameObject
+					-o:ptr
+						-v:entityId
+							-i:7340032000000000812
+						-a:components
+							-k:i
+								-o:d
+									-v:type
+										-s:Sprite
+									-o:ptr
+										-v:entityId
+											-i:7340032000000000813
+										-o:material
+											-v:type
+												-s:Material
+											-o:ptr
+												-o:source
+													-v:mode
+														-s:File
+													-v:path
+														-s:Voidworks/Materials/UI/Icon.mat
+										-v:spriteMode
+											-s:Simple
+						-v:name
+							-s:Icon
+						-v:isEnabled
+							-b:false
+						-o:transform
+							-v:type
+								-s:TransformRect
+							-o:ptr
+								-o:size
+									-v:x
+										-f:-12
+									-v:y
+										-f:-12
+								-o:offsetMin
+									-v:x
+										-f:6
+									-v:y
+										-f:6
+								-o:offsetMax
+									-v:x
+										-f:-6
+									-v:y
+										-f:-6
+								-o:anchors
+									-o:min
+									-o:max
+										-v:x
+											-f:1
+										-v:y
+											-f:1
+								-v:localPriority
+									-i:3
 			-k:i
 				-o:d
 					-v:type
@@ -193,7 +253,109 @@ use numeric depth: false
 										-v:y
 											-f:1
 								-v:localPriority
-									-i:2
+									-i:3
+			-k:i
+				-o:d
+					-v:type
+						-s:GameObject
+					-o:ptr
+						-v:entityId
+							-i:7340032000000000814
+						-a:components
+							-k:i
+								-o:d
+									-v:type
+										-s:Sprite
+									-o:ptr
+										-v:entityId
+											-i:7340032000000000815
+										-o:material
+											-v:type
+												-s:Material
+											-o:ptr
+												-o:source
+													-v:mode
+														-s:File
+													-v:path
+														-s:Voidworks/Materials/UI/Vitals/Track.mat
+										-v:pixelsPerUnitMultiplier
+											-f:5.68
+						-v:name
+							-s:Wear
+						-a:children
+							-k:i
+								-o:d
+									-v:type
+										-s:GameObject
+									-o:ptr
+										-v:entityId
+											-i:7340032000000000816
+										-a:components
+											-k:i
+												-o:d
+													-v:type
+														-s:Sprite
+													-o:ptr
+														-v:entityId
+															-i:7340032000000000817
+														-o:material
+															-v:type
+																-s:Material
+															-o:ptr
+																-o:source
+																	-v:mode
+																		-s:File
+																	-v:path
+																		-s:Voidworks/Materials/UI/Vitals/Hunger.mat
+														-v:pixelsPerUnitMultiplier
+															-f:5.68
+										-v:name
+											-s:Fill
+										-o:transform
+											-v:type
+												-s:TransformRect
+											-o:ptr
+												-o:size
+												-o:anchors
+													-o:min
+													-o:max
+														-v:x
+															-f:1
+														-v:y
+															-f:1
+												-v:localPriority
+													-i:1
+						-v:isEnabled
+							-b:false
+						-o:transform
+							-v:type
+								-s:TransformRect
+							-o:ptr
+								-o:translation
+									-v:y
+										-f:8
+								-o:size
+									-v:x
+										-f:-16
+									-v:y
+										-f:5
+								-o:offsetMin
+									-v:x
+										-f:8
+									-v:y
+										-f:5.5
+								-o:offsetMax
+									-v:x
+										-f:-8
+									-v:y
+										-f:10.5
+								-o:anchors
+									-o:min
+									-o:max
+										-v:x
+											-f:1
+								-v:localPriority
+									-i:4
 			-k:i
 				-o:d
 					-v:type
@@ -255,7 +417,7 @@ use numeric depth: false
 										-v:y
 											-f:1
 								-v:localPriority
-									-i:3
+									-i:6
 		-v:layer
 			-s:UI
 		-o:transform

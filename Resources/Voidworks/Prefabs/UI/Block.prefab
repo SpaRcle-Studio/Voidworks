@@ -54,6 +54,15 @@ use numeric depth: false
 														-s:Voidworks/Materials/UI/Panel.mat
 										-v:pixelsPerUnitMultiplier
 											-f:5.68
+							-k:i
+								-o:d
+									-v:type
+										-s:UIButton
+									-o:ptr
+										-v:entityId
+											-i:7340032000000700804
+										-v:focusable
+											-b:false
 						-v:name
 							-s:Storage
 						-a:children
@@ -164,7 +173,7 @@ use numeric depth: false
 									-v:x
 										-f:0
 									-v:y
-										-f:366
+										-f:388
 								-o:size
 									-v:x
 										-f:648
@@ -174,12 +183,12 @@ use numeric depth: false
 									-v:x
 										-f:-324
 									-v:y
-										-f:268
+										-f:290
 								-o:offsetMax
 									-v:x
 										-f:324
 									-v:y
-										-f:464
+										-f:486
 								-o:anchors
 									-o:min
 										-v:x
@@ -213,6 +222,15 @@ use numeric depth: false
 														-s:Voidworks/Materials/UI/Panel.mat
 										-v:pixelsPerUnitMultiplier
 											-f:5.68
+							-k:i
+								-o:d
+									-v:type
+										-s:UIButton
+									-o:ptr
+										-v:entityId
+											-i:7340032000000700805
+										-v:focusable
+											-b:false
 						-v:name
 							-s:Furnace
 						-a:children
@@ -2609,7 +2627,7 @@ use numeric depth: false
 									-v:x
 										-f:0
 									-v:y
-										-f:384
+										-f:406
 								-o:size
 									-v:x
 										-f:648
@@ -2619,12 +2637,12 @@ use numeric depth: false
 									-v:x
 										-f:-324
 									-v:y
-										-f:268
+										-f:290
 								-o:offsetMax
 									-v:x
 										-f:324
 									-v:y
-										-f:500
+										-f:522
 								-o:anchors
 									-o:min
 										-v:x

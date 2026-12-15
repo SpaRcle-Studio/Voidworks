@@ -20,7 +20,34 @@
         "use_place_lit": "{@hud.use_place}  -  {percent}%",
         "use_in_water": "Can't place {item} in water",
         "capsule": "Iteration {iteration}",
-        "crafting": "CRAFTING"
+        "crafting": "CRAFTING",
+        "backpack": "BACKPACK",
+        "sort": "Sort",
+        "controls": "<alpha=0.55>RMB - half   Shift - move across   1-9 - to the hotbar   Q - drop</alpha>"
+    },
+    "craft": {
+        "search": "<alpha=0.45>Search: an item or a material</alpha>",
+        "only_available": "Enough materials",
+        "nothing": "Nothing found",
+        "make": "Craft{count, plural, =1{} other{ ×#}}",
+        "make_all": "{count, plural, =0{All} other{All: #}}",
+        "variant": "Recipe {index} of {total}",
+        "has_tool": "yes",
+        "no_tool": "no",
+        "tip": "Double click to craft, with Shift - all"
+    },
+    "item_info": {
+        "tool": "Tool: {tool}",
+        "durability": "Durability: {left} / {total}",
+        "food": "Food: +{value}%",
+        "water": "Water: +{value}%",
+        "sickness": "Raw: may make you sick",
+        "fillable": "Can be filled at water",
+        "heat": "Warms: +{value}°",
+        "rest": "Sleep nearby is {value} times faster",
+        "burn_time": "Burns {value} min",
+        "fuel": "Fuel: {value} min, heat {heat}°",
+        "fill": "Fills holes in the ground"
     },
     "build": {
         "title": "BUILDING",

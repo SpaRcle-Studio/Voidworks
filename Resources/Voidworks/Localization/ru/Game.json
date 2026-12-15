@@ -20,7 +20,34 @@
         "use_place_lit": "{@hud.use_place}  —  {percent}%",
         "use_in_water": "Нельзя поставить {item.acc} в воде",
         "capsule": "Итерация {iteration}",
-        "crafting": "ИЗГОТОВЛЕНИЕ"
+        "crafting": "ИЗГОТОВЛЕНИЕ",
+        "backpack": "РЮКЗАК",
+        "sort": "Сортировать",
+        "controls": "<alpha=0.55>ПКМ — половина   Shift — переложить   1–9 — на панель   Q — выбросить</alpha>"
+    },
+    "craft": {
+        "search": "<alpha=0.45>Поиск: предмет или материал</alpha>",
+        "only_available": "Хватает материалов",
+        "nothing": "Ничего не найдено",
+        "make": "Изготовить{count, plural, =1{} other{ ×#}}",
+        "make_all": "{count, plural, =0{Всё} other{Всё: #}}",
+        "variant": "Рецепт {index} из {total}",
+        "has_tool": "есть",
+        "no_tool": "нет",
+        "tip": "Двойной щелчок — изготовить, с Shift — всё"
+    },
+    "item_info": {
+        "tool": "Инструмент: {tool}",
+        "durability": "Прочность: {left} / {total}",
+        "food": "Еда: +{value}%",
+        "water": "Вода: +{value}%",
+        "sickness": "Сырая: можно заболеть",
+        "fillable": "Наполняется у воды",
+        "heat": "Греет: +{value}°",
+        "rest": "Сон рядом быстрее в {value} раза",
+        "burn_time": "Горит {value} мин",
+        "fuel": "Топливо: {value} мин, жар {heat}°",
+        "fill": "Засыпает ямы"
     },
     "build": {
         "title": "СТРОИТЕЛЬСТВО",

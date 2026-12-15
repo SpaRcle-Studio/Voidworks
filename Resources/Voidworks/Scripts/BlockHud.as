@@ -1,6 +1,6 @@
 /// Окно открытого работающего блока (BlocksView.as) над рюкзаком: Storage - ячейки хранилища, Furnace - печь: шкалы огня,
 /// стенок и топлива, топка, камера и заслонка. Кнопки вызывают методы через события в префабе UI, предметы перекладывает
-/// InventoryHud. Строка Hint говорит, что мешает делу.
+/// InventoryHand. Строка Hint говорит, что мешает делу.
 
 namespace Blocks
 {
@@ -43,7 +43,7 @@ class BlockHud : ScriptBehaviour
     private int m_isStorageShown = -1;
     private int m_isFurnaceShown = -1;
     private uint m_shownRevision = 0;
-    private int m_shownPicked = -1;
+    private uint m_shownHand = 0;
     private bool m_isShown = false;
     private float m_timer = 0.0f;
 
@@ -77,7 +77,7 @@ class BlockHud : ScriptBehaviour
         }
 
         m_timer -= dt;
-        const bool isChanged = !m_isShown || Blocks::local.GetRevision() != m_shownRevision || InventoryPick::slot != m_shownPicked;
+        const bool isChanged = !m_isShown || Blocks::local.GetRevision() != m_shownRevision || InventoryPick::GetRevision() != m_shownHand;
         if (!isChanged && (definition.furnace is null || m_timer > 0.0f))
             return;
 
@@ -87,25 +87,34 @@ class BlockHud : ScriptBehaviour
         m_isShown = true;
         m_timer = refreshInterval;
         m_shownRevision = Blocks::local.GetRevision();
-        m_shownPicked = InventoryPick::slot;
+        m_shownHand = InventoryPick::GetRevision();
         if (definition.furnace is null)
             ShowStorage(record);
         else
             ShowFurnace(record, definition.furnace);
     }
 
-    /// Ячейка под курсором: Blocks::FIRST_SLOT + номер, Blocks::FIRE_SLOT или -1
-    int FindHoveredSlot() const
+    /// Ячейка в этом состоянии (SlotsView::Find): Blocks::FIRST_SLOT + номер, Blocks::FIRE_SLOT или -1
+    int FindSlot(UIControlState state) const
     {
         if (m_isStorageShown == 1) {
-            const int slot = m_storageSlots.FindHovered();
+            const int slot = m_storageSlots.Find(state);
             return slot < 0 ? -1 : int(Blocks::FIRST_SLOT) + slot;
         }
         if (m_isFurnaceShown == 1) {
-            const int slot = m_furnaceSlots.FindHovered();
+            const int slot = m_furnaceSlots.Find(state);
             return slot < 0 ? -1 : (slot == 0 ? int(Blocks::FIRE_SLOT) : int(Blocks::FIRST_SLOT) + slot - 1);
         }
         return -1;
+    }
+
+    /// Ячейка Blocks::FIRST_SLOT + номер на экране; null - её нет
+    SlotView@ GetSlot(int slot)
+    {
+        if (slot < int(Blocks::FIRST_SLOT) || slot == int(Blocks::FIRE_SLOT))
+            return null;
+        const uint index = uint(slot) - Blocks::FIRST_SLOT;
+        return m_isFurnaceShown == 1 ? m_furnaceSlots.Get(index + 1) : m_storageSlots.Get(index);
     }
 
     private int SetShown(GameObject@ object, bool isShown, int wasShown)
@@ -128,10 +137,8 @@ class BlockHud : ScriptBehaviour
                 m_storageSlots.Add(parent, "Slot " + i, Slots::GetPosition(i, columns, (count + columns - 1) / columns));
         }
 
-        for (uint i = 0; i < m_storageSlots.GetCount(); ++i) {
-            const ItemStack stack = record.content.slots[i];
-            m_storageSlots.Show(i, stack.item, Slots::Describe(stack.item, stack.count, stack.data), int(Blocks::FIRST_SLOT + i) == InventoryPick::slot);
-        }
+        for (uint i = 0; i < m_storageSlots.GetCount(); ++i)
+            m_storageSlots.ShowStack(i, int(Blocks::FIRST_SLOT + i), record.content.slots[i], false);
     }
 
     /// ------------------------------------------ печь ------------------------------------------
@@ -152,13 +159,14 @@ class BlockHud : ScriptBehaviour
         const FurnaceDraft draft = definition.drafts[state.draft < definition.drafts.size() ? state.draft : 0];
         ShowGauge(2, Localization::Get("block.minutes", "value", "" + int(state.fuel / draft.rate / 60.0f + 0.5f)), state.fuel / definition.capacity);
 
-        m_furnaceSlots.Show(0, "", "", state.isLit);
+        m_furnaceSlots.Show(0, "", "", 1.0f, state.isLit);
         for (uint i = 0; i < definition.chamber && i + 1 < m_furnaceSlots.GetCount(); ++i) {
             const ItemStack stack = record.content.slots[i];
             const ProcessDefinition@ process = stack.IsEmpty() ? null : Processes::Find(stack.item);
-            const String note = process !is null && record.progress[i] > 0.0f
-                ? "" + int(record.progress[i] / process.time * 100.0f) + "%" : Slots::DescribeCount(stack.count);
-            m_furnaceSlots.Show(i + 1, stack.item, note, int(Blocks::FIRST_SLOT + i) == InventoryPick::slot);
+            if (process !is null && record.progress[i] > 0.0f)
+                m_furnaceSlots.Show(i + 1, stack.item, "" + int(record.progress[i] / process.time * 100.0f) + "%", 1.0f, false);
+            else
+                m_furnaceSlots.ShowStack(i + 1, int(Blocks::FIRST_SLOT + i), record.content.slots[i], false);
         }
 
         for (uint i = 0; i < m_draftMarks.size(); ++i) {

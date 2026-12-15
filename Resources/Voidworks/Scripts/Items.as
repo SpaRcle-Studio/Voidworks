@@ -5,6 +5,10 @@ class ItemDefinition
 {
     String id;
     uint maxStack = 1;
+    /// раздел списка изготовления и порядок при сортировке рюкзака: номер в Items::categories
+    uint category = 0;
+    /// картинка в ячейке (Tools/build_item_icons.py); пусто - вместо неё название
+    String icon;
     /// как предмет выглядит в мире; пусто - не виден, но подбирается
     String prefab;
     /// вид выброшенного (не поставленного) предмета; пусто - prefab
@@ -99,6 +103,8 @@ namespace Items
 
     /// Глобальные переменные сбрасываются при перезагрузке скриптов: описания загружаются заново при первом обращении
     Vector<ItemDefinition> definitions;
+    /// Items.json: categories; название - Content.json: category.<id>
+    Vector<String> categories;
     bool isLoaded = false;
 
     uint Min(uint a, uint b)
@@ -117,10 +123,15 @@ namespace Items
     {
         isLoaded = true;
         definitions.clear();
+        categories.clear();
 
         JsonValue json;
         if (!json.LoadResource("Voidworks/Items/Items.json"))
             return;
+
+        JsonValueView@ names = json.View().Get("categories");
+        for (uint i = 0; names !is null && i < names.GetCount(); ++i)
+            categories.pushBack(String(names.At(i).GetString()));
 
         JsonValueView@ list = json.View().Get("items");
         if (list is null || !list.IsValid())
@@ -133,6 +144,9 @@ namespace Items
             definition.id = String(entry.Get("id").GetString());
             const int64 maxStack = entry.Has("maxStack") ? entry.Get("maxStack").GetInt() : 1;
             definition.maxStack = maxStack < 1 ? 1 : uint(maxStack);
+            definition.category = FindCategory(entry.Has("category") ? String(entry.Get("category").GetString()) : "");
+            if (entry.Has("icon"))
+                definition.icon = String(entry.Get("icon").GetString());
             if (entry.Has("prefab"))
                 definition.prefab = String(entry.Get("prefab").GetString());
             if (entry.Has("droppedPrefab"))
@@ -183,6 +197,24 @@ namespace Items
             if (!definition.id.empty())
                 definitions.pushBack(definition);
         }
+    }
+
+    /// Неизвестный раздел - последний
+    uint FindCategory(const String&in id)
+    {
+        for (uint i = 0; i < categories.size(); ++i) {
+            if (categories[i] == id)
+                return i;
+        }
+        return categories.size() == 0 ? 0 : categories.size() - 1;
+    }
+
+    /// Описания в порядке Items.json: индексы те же, что у Find
+    uint GetCount()
+    {
+        if (!isLoaded)
+            Load();
+        return definitions.size();
     }
 
     /// -1 - нет такого предмета
@@ -239,21 +271,49 @@ namespace Items
         return Localization::Get("hud.stack", "item", GetNameLink(id), "count", "" + count);
     }
 
-    /// Остаток прочности "73%"; пусто - предмет не ломается или еще не изношен
-    String DescribeWear(const String&in id, const ItemData&in data)
+    String FormatPercent(float value)
     {
-        const int64 wear = data.GetInteger(ItemKeys::WEAR);
-        if (wear <= 0)
-            return "";
+        return "" + int(value * 100.0f + 0.5f);
+    }
 
+    String FormatNumber(float value)
+    {
+        return String::FromFloat(value, Math::Abs(value - float(int(value))) < 0.05f ? 0 : 1);
+    }
+
+    /// Свойства предмета для игрока, по одному на строку: чем работает, сколько прочности, чем полезен
+    Vector<String> DescribeProperties(const String&in id, const ItemData&in data)
+    {
+        Vector<String> lines;
         ItemDefinition@ definition = Get(id);
-        if (definition is null || definition.durability == 0)
-            return "";
+        if (definition is null)
+            return lines;
 
-        const int64 durability = int64(definition.durability);
-        const int64 left = wear >= durability ? 0 : durability - wear;
-        const int64 percent = left * 100 / durability;
-        return "" + (percent == 0 ? 1 : percent) + "%";
+        if (!definition.tool.empty())
+            lines.pushBack(Localization::Get("item_info.tool", "tool", GetToolNameLink(definition.tool)));
+        if (definition.durability > 0) {
+            const int64 left = int64(definition.durability) - data.GetInteger(ItemKeys::WEAR);
+            lines.pushBack(Localization::Get("item_info.durability", "left", "" + (left < 0 ? 0 : left), "total", "" + definition.durability));
+        }
+        if (definition.food > 0.0f)
+            lines.pushBack(Localization::Get("item_info.food", "value", FormatPercent(definition.food)));
+        if (definition.water > 0.0f)
+            lines.pushBack(Localization::Get("item_info.water", "value", FormatPercent(definition.water)));
+        if (definition.sicknessChance > 0.0f)
+            lines.pushBack(Localization::Get("item_info.sickness"));
+        if (!definition.filledItem.empty())
+            lines.pushBack(Localization::Get("item_info.fillable"));
+        if (definition.isPlaceable && definition.heat > 0.0f)
+            lines.pushBack(Localization::Get("item_info.heat", "value", FormatNumber(definition.heat)));
+        if (definition.isPlaceable && definition.restBonus > 1.0f)
+            lines.pushBack(Localization::Get("item_info.rest", "value", FormatNumber(definition.restBonus)));
+        if (definition.burnTime > 0.0f)
+            lines.pushBack(Localization::Get("item_info.burn_time", "value", FormatNumber(definition.burnTime / 60.0f)));
+        if (definition.fuel > 0.0f)
+            lines.pushBack(Localization::Get("item_info.fuel", "value", FormatNumber(definition.fuel / 60.0f), "heat", FormatNumber(definition.fuelHeat)));
+        if (definition.fillVolume > 0.0f)
+            lines.pushBack(Localization::Get("item_info.fill"));
+        return lines;
     }
 
     /// Название вида инструмента (Items.json: tool) как значение подстановки - Localization/<язык>/Content.json: tool.<вид>
@@ -724,6 +784,61 @@ class Inventory
         slots[to] = slots[from];
         slots[from] = stored;
         return true;
+    }
+
+    /// Ячейки от first и дальше: начатые стопки складываются, порядок - разделы и описания Items.json, затем износ.
+    /// Результат зависит только от содержимого: игрок и сервер сортируют каждый у себя
+    void Sort(uint first)
+    {
+        Vector<ItemStack> sorted;
+        for (uint i = first; i < slots.size(); ++i) {
+            if (slots[i].IsEmpty())
+                continue;
+
+            uint place = sorted.size();
+            while (place > 0 && IsBefore(slots[i], sorted[place - 1]))
+                --place;
+
+            sorted.pushBack(ItemStack());
+            for (uint j = sorted.size() - 1; j > place; --j)
+                sorted[j] = sorted[j - 1];
+            sorted[place] = slots[i];
+        }
+
+        for (uint i = first; i < slots.size(); ++i)
+            slots[i].Clear();
+
+        uint slot = first;
+        for (uint i = 0; i < sorted.size(); ++i) {
+            uint left = sorted[i].count;
+            const uint maxStack = Items::GetMaxStack(sorted[i].item);
+            if (slot > first && slots[slot - 1].item == sorted[i].item && slots[slot - 1].data.Equals(sorted[i].data)
+                && slots[slot - 1].count < maxStack) {
+                const uint added = Items::Min(left, maxStack - slots[slot - 1].count);
+                slots[slot - 1].count += added;
+                left -= added;
+            }
+            if (left == 0)
+                continue;
+
+            slots[slot] = sorted[i];
+            slots[slot].count = left;
+            ++slot;
+        }
+    }
+
+    private bool IsBefore(const ItemStack&in stack, const ItemStack&in other) const
+    {
+        const int index = Items::Find(stack.item);
+        const int otherIndex = Items::Find(other.item);
+        if (index == otherIndex)
+            return stack.data.GetInteger(ItemKeys::WEAR) < other.data.GetInteger(ItemKeys::WEAR);
+
+        const ItemDefinition@ definition = Items::GetAt(index);
+        const ItemDefinition@ otherDefinition = Items::GetAt(otherIndex);
+        if (definition is null || otherDefinition is null)
+            return definition !is null;
+        return definition.category == otherDefinition.category ? index < otherIndex : definition.category < otherDefinition.category;
     }
 }
 

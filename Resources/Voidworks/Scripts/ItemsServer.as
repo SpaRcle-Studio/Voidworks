@@ -14,6 +14,10 @@ class ItemsServer
     private Vector<uint> m_subscribers;
     private Vector<String> m_subscribedBodies;
 
+    /// InventorySnapshot::change игроков m_changePlayers
+    private Vector<uint> m_changePlayers;
+    private Vector<uint> m_changes;
+
     bool IsEmpty() const
     {
         return m_worldItems.size() == 0 && m_subscribers.size() == 0;
@@ -24,6 +28,8 @@ class ItemsServer
         m_worldItems.clear();
         m_subscribers.clear();
         m_subscribedBodies.clear();
+        m_changePlayers.clear();
+        m_changes.clear();
         m_nextWorldItemId = 1;
     }
 
@@ -47,6 +53,7 @@ class ItemsServer
         RemoveBurnedAway(session);
 
         if (cast<InventoryRequest>(message) !is null) {
+            SetChange(player, 0);
             SendInventory(session, player, GetInventory(player));
             return true;
         }
@@ -54,7 +61,11 @@ class ItemsServer
         InventoryMoveCommand@ move = cast<InventoryMoveCommand>(message);
         if (move !is null) {
             const uint index = GetInventory(player);
-            m_players.records[index].inventory.Move(move.from, move.to, move.count);
+            for (uint i = 0; i < move.moves.size(); ++i)
+                m_players.records[index].inventory.Move(move.moves[i].from, move.moves[i].to, move.moves[i].count);
+            if (move.isSorted)
+                m_players.records[index].inventory.Sort(Items::HOTBAR_SIZE);
+            SetChange(player, move.change);
             /// и при отказе: игрок уже переложил у себя
             SendInventory(session, player, index);
             return true;
@@ -112,7 +123,7 @@ class ItemsServer
 
         CraftRequest@ craft = cast<CraftRequest>(message);
         if (craft !is null) {
-            Craft(session, player, craft.recipe);
+            Craft(session, player, craft.recipe, craft.count);
             return true;
         }
 
@@ -246,15 +257,21 @@ class ItemsServer
             SendNotice(session, player, "notice.no_room");
     }
 
-    private void Craft(NetworkSession@ session, uint player, const String&in id)
+    private void Craft(NetworkSession@ session, uint player, const String&in id, uint count)
     {
         Recipe@ recipe = Recipes::Find(id);
         if (recipe is null)
             return;
 
         const uint index = GetInventory(player);
-        if (recipe.Craft(m_players.records[index].inventory))
+        uint crafted = 0;
+        while (crafted < count && recipe.Craft(m_players.records[index].inventory))
+            ++crafted;
+
+        if (crafted > 0)
             SendInventory(session, player, index);
+        if (crafted < count && recipe.CanCraft(m_players.records[index].inventory))
+            SendNotice(session, player, "notice.no_room");
     }
 
     /// ------------------------------------------ для других систем сервера ------------------------------------------
@@ -384,10 +401,26 @@ class ItemsServer
     {
         InventorySnapshot snapshot;
         snapshot.slots = m_players.records[index].inventory.slots;
+        for (uint i = 0; i < m_changePlayers.size(); ++i) {
+            if (m_changePlayers[i] == player)
+                snapshot.change = m_changes[i];
+        }
 
         SerializedValue data;
         if (data.Store(snapshot))
             session.SendTo(player, data);
+    }
+
+    private void SetChange(uint player, uint change)
+    {
+        for (uint i = 0; i < m_changePlayers.size(); ++i) {
+            if (m_changePlayers[i] == player) {
+                m_changes[i] = change;
+                return;
+            }
+        }
+        m_changePlayers.pushBack(player);
+        m_changes.pushBack(change);
     }
 
     /// ------------------------------------------ предметы мира ------------------------------------------

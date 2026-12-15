@@ -2324,22 +2324,22 @@ use numeric depth: false
 						-o:ptr
 							-o:translation
 								-v:x
-									-f:1220
+									-f:1127
 								-v:y
 									-f:776
 							-o:size
 								-v:x
-									-f:1626.67
+									-f:1502.67
 								-v:y
 									-f:1034.67
 							-o:offsetMin
 								-v:x
-									-f:406.667
+									-f:375.667
 								-v:y
 									-f:258.667
 							-o:offsetMax
 								-v:x
-									-f:2033.33
+									-f:1878.33
 								-v:y
 									-f:1293.33
 							-o:anchors

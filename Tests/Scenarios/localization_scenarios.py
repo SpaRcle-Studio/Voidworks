@@ -42,12 +42,15 @@ def LanguageIsSelectedInSettings(session):
     host.Console("language en")
     host.Key("Tab")
     host.WaitSeconds(0.5)
-    path = "Crafting/Panel/Recipe campfire"
-    session.Expect(Text(host, f"{path}/Cost") == "4 stones, 3 sticks", f"wrong recipe: {Text(host, path + '/Cost')}")
+    host.Console("craft_menu campfire")
+    host.WaitFrames(5)
+    path = "Crafting/Panel/Details"
+    ingredient = f"{path}/Ingredients/Row 0/Name"
+    session.Expect(Text(host, ingredient) == "Stone", f"wrong ingredient: {Text(host, ingredient)}")
     host.Console("language ru")
     host.WaitFrames(5)
     session.Expect(Text(host, f"{path}/Name") == "Костёр", f"wrong name: {Text(host, path + '/Name')}")
-    session.Expect(Text(host, f"{path}/Cost") == "4 камня, 3 палки", f"wrong recipe: {Text(host, path + '/Cost')}")
+    session.Expect(Text(host, ingredient) == "Камень", f"wrong ingredient: {Text(host, ingredient)}")
     session.Screenshot("host", "inventory_ru")
 
     missing = host.ReadLog(contains="no message", limit=50)["lines"]

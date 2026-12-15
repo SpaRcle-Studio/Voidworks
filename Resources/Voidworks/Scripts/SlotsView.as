@@ -1,124 +1,202 @@
-/// Ячейки с предметами на экране: рюкзак (InventoryHud.as) и открытый блок (BlockHud.as). Ячейка - экземпляр PREFAB.
+/// Ячейки с предметами на экране: рюкзак (InventoryHud.as), открытый блок (BlockHud.as) и список изготовления
+/// (CraftingHud.as). Ячейка - экземпляр PREFAB: картинка предмета (без неё - название), число и полоска прочности.
+
+/// Одна ячейка и то, что в ней показано: обновляется только изменившееся
+class SlotView
+{
+    UIButton@ button;
+    private Sprite@ m_icon;
+    private Sprite@ m_background;
+    private TextMesh@ m_name;
+    private TextMesh@ m_note;
+    private GameObject@ m_highlight;
+    private GameObject@ m_wear;
+    private Sprite@ m_wearFill;
+    private TransformRect@ m_wearRect;
+    private RectAnchors m_wearAnchors;
+
+    private String m_shownItem;
+    private String m_shownNote;
+    private bool m_isHighlightShown = false;
+    private bool m_isWearShown = false;
+    private bool m_isWearLow = false;
+    private float m_shownWear = -1.0f;
+    private float m_shownOpacity = 1.0f;
+
+    /// false - это не экземпляр Slots::PREFAB
+    bool Initialize(GameObject@ slot)
+    {
+        if (slot is null || !slot.GetComponent(@button))
+            return false;
+
+        slot.GetComponent(@m_background);
+        @m_name = Menu::FindText(slot, "Name");
+        @m_note = Menu::FindText(slot, "Count");
+        @m_highlight = slot.GetOrCreateChild("Selected");
+        @m_wear = slot.GetOrCreateChild("Wear");
+        GameObject@ icon = slot.GetOrCreateChild("Icon");
+        if (m_name is null || m_note is null || m_highlight is null || m_wear is null || icon is null || !icon.GetComponent(@m_icon))
+            return false;
+
+        GameObject@ fill = m_wear.GetOrCreateChild("Fill");
+        if (fill !is null) {
+            fill.GetComponent(@m_wearFill);
+            @m_wearRect = cast<TransformRect>(fill.GetTransform());
+        }
+
+        icon.SetEnabled(false);
+        m_highlight.SetEnabled(false);
+        m_wear.SetEnabled(false);
+        m_name.SetTextId("");
+        m_name.text = "";
+        m_note.text = "";
+        return true;
+    }
+
+    void Show(const String&in item, const String&in note, float wear, bool isHighlighted)
+    {
+        if (!(m_shownItem == item)) {
+            m_shownItem = item;
+            ItemDefinition@ definition = Items::Get(item);
+            const bool hasIcon = definition !is null && !definition.icon.empty() && m_icon.SetTexturePath(Path(definition.icon));
+            m_icon.GetGameObject().SetEnabled(hasIcon);
+            m_name.SetTextId(definition is null || hasIcon ? "" : Items::GetShortNameId(item));
+        }
+
+        if (!(m_shownNote == note)) {
+            m_shownNote = note;
+            m_note.text = note;
+        }
+
+        if (m_isHighlightShown != isHighlighted) {
+            m_isHighlightShown = isHighlighted;
+            m_highlight.SetEnabled(isHighlighted);
+        }
+
+        ShowWear(wear);
+    }
+
+    /// Доля оставшейся прочности; 1 - полоски нет
+    private void ShowWear(float wear)
+    {
+        const bool isShown = wear < 1.0f;
+        if (m_isWearShown != isShown) {
+            m_isWearShown = isShown;
+            m_wear.SetEnabled(isShown);
+        }
+        if (!isShown || m_wearRect is null || Math::Abs(wear - m_shownWear) < 0.005f)
+            return;
+
+        m_shownWear = wear;
+        m_wearAnchors.min = FVector2(0.0f, 0.0f);
+        m_wearAnchors.max = FVector2(Math::Clamp(wear, 0.04f, 1.0f), 1.0f);
+        m_wearRect.anchors = m_wearAnchors;
+
+        const bool isLow = wear < Slots::LOW_WEAR;
+        if (isLow != m_isWearLow && m_wearFill !is null) {
+            m_isWearLow = isLow;
+            m_wearFill.SetMaterial(Path(isLow ? Slots::LOW_WEAR_MATERIAL : Slots::WEAR_MATERIAL));
+        }
+    }
+
+    void SetOpacity(float opacity)
+    {
+        if (m_background is null || Math::Abs(opacity - m_shownOpacity) < 0.01f)
+            return;
+
+        m_shownOpacity = opacity;
+        m_background.SetSubtreeOpacity(opacity);
+    }
+
+    void SetShown(bool isShown)
+    {
+        GameObject@ object = button.GetGameObject();
+        if (object.IsEnabled() != isShown)
+            object.SetEnabled(isShown);
+    }
+
+    TransformRect@ GetRect()
+    {
+        return cast<TransformRect>(button.GetGameObject().GetTransform());
+    }
+}
 
 class SlotsView
 {
-    private Vector<UIButton@> m_buttons;
-    private Vector<TextMesh@> m_names;
-    private Vector<TextMesh@> m_notes;
-    private Vector<GameObject@> m_highlights;
-    /// что показано в ячейках: обновляется только изменившееся
-    private Vector<String> m_shownItems;
-    private Vector<String> m_shownNotes;
-    private Vector<bool> m_shownHighlights;
+    private Vector<SlotView@> m_slots;
 
     uint GetCount() const
     {
-        return m_buttons.size();
+        return m_slots.size();
     }
 
     void Clear()
     {
-        m_buttons.clear();
-        m_names.clear();
-        m_notes.clear();
-        m_highlights.clear();
-        m_shownItems.clear();
-        m_shownNotes.clear();
-        m_shownHighlights.clear();
+        m_slots.clear();
     }
 
     /// Ячейка, созданная прежним экземпляром скрипта, находится по имени; иначе создается из префаба
     bool Add(GameObject@ parent, const String&in name, const FVector2&in position)
     {
-        GameObject@ slot = GetSlot(parent, name, position);
-        UIButton@ button;
-        if (slot is null || !slot.GetComponent(@button))
+        GameObject@ object = HudRows::Get(parent, Slots::PREFAB, name, position);
+        SlotView@ slot = SlotView();
+        if (!slot.Initialize(object))
             return false;
 
-        m_buttons.pushBack(button);
-        m_names.pushBack(Menu::FindText(slot, "Name"));
-        m_notes.pushBack(Menu::FindText(slot, "Count"));
-        GameObject@ highlight = slot.GetOrCreateChild("Selected");
-        if (highlight !is null)
-            highlight.SetEnabled(false);
-        m_highlights.pushBack(highlight);
-
-        /// заведомо отличается от показываемого: первый Show заполнит ячейку
-        m_shownItems.pushBack("-");
-        m_shownNotes.pushBack("-");
-        m_shownHighlights.pushBack(false);
+        m_slots.pushBack(slot);
         return true;
     }
 
-    private GameObject@ GetSlot(GameObject@ parent, const String&in name, const FVector2&in position)
+    /// null - нет такой ячейки
+    SlotView@ Get(uint slot)
     {
-        GameObject@ slot = parent.GetOrCreateChild(name);
-        UIButton@ button;
-        if (slot !is null && slot.GetComponent(@button))
-            return slot;
-
-        /// GetOrCreateChild создал пустой объект
-        if (slot !is null)
-            slot.Destroy();
-
-        @slot = cast<GameObject>(parent.GetScene().InstanceFromFile(Path(Slots::PREFAB)));
-        if (slot is null)
+        if (slot >= m_slots.size())
             return null;
-
-        slot.SetName(name);
-        slot.SetLayer("UI");
-        if (!slot.MoveToTree(parent)) {
-            slot.Destroy();
-            return null;
-        }
-
-        TransformRect@ rect = cast<TransformRect>(slot.GetTransform());
-        if (rect !is null) {
-            rect.SetSize(FVector2(Slots::SIZE, Slots::SIZE));
-            rect.SetAnchoredPosition(position);
-            rect.localPriority = 1;
-        }
-        return slot;
+        return m_slots[slot];
     }
 
-    /// Ячейка под курсором, -1 - нет
-    int FindHovered() const
+    /// -1 - нет. Под курсором ячейка Hovered, а без неё - Pressed: ячейка, над которой зажали кнопку, остаётся Pressed,
+    /// и когда курсор уже над другой
+    int Find(UIControlState state) const
     {
-        for (uint i = 0; i < m_buttons.size(); ++i) {
-            const UIControlState state = m_buttons[i].GetState();
-            if (state == UIControlState::Hovered || state == UIControlState::Pressed)
+        for (uint i = 0; i < m_slots.size(); ++i) {
+            if (m_slots[i].button.GetState() == state)
                 return int(i);
         }
         return -1;
     }
 
-    /// note - в углу ячейки: число или ход обработки
-    void Show(uint slot, const String&in item, const String&in note, bool isHighlighted)
+    /// note - в углу ячейки: число или ход обработки; wear - доля оставшейся прочности
+    void Show(uint slot, const String&in item, const String&in note, float wear, bool isHighlighted)
     {
-        if (!(m_shownItems[slot] == item)) {
-            m_shownItems[slot] = item;
-            if (m_names[slot] !is null)
-                m_names[slot].SetTextId(item.empty() ? "" : Items::GetShortNameId(item));
+        m_slots[slot].Show(item, note, wear, isHighlighted);
+    }
+
+    /// Стопка ячейки slot (Blocks::FIRST_SLOT + i у блока) с учётом взятого мышью
+    void ShowStack(uint index, int slot, const ItemStack@ stack, bool isHighlighted)
+    {
+        String item;
+        uint count = 0;
+        InventoryHand@ hand = InventoryPick::hand;
+        if (hand !is null)
+            hand.GetShown(slot, stack, item, count);
+        else if (stack !is null) {
+            item = stack.item;
+            count = stack.count;
         }
 
-        if (!(m_shownNotes[slot] == note)) {
-            m_shownNotes[slot] = note;
-            if (m_notes[slot] !is null)
-                m_notes[slot].text = note;
-        }
-
-        if (m_shownHighlights[slot] != isHighlighted) {
-            m_shownHighlights[slot] = isHighlighted;
-            if (m_highlights[slot] !is null)
-                m_highlights[slot].SetEnabled(isHighlighted);
-        }
+        const bool isOwn = stack !is null && count > 0 && stack.item == item;
+        Show(index, item, Slots::DescribeCount(count), isOwn ? Slots::GetWear(item, stack.data) : 1.0f,
+            isHighlighted || (hand !is null && hand.IsDraggedOver(slot)));
     }
 }
 
 namespace Slots
 {
     const String PREFAB = "Voidworks/Prefabs/UI/InventorySlot.prefab";
-    const float SIZE = 64.0f;
+    const String WEAR_MATERIAL = "Voidworks/Materials/UI/Vitals/Hunger.mat";
+    const String LOW_WEAR_MATERIAL = "Voidworks/Materials/UI/Vitals/Health.mat";
+    const float LOW_WEAR = 0.25f;
     const float STEP = 70.0f;
 
     /// Центр ячейки index в сетке из columns столбцов и rows строк вокруг начала координат родителя
@@ -132,10 +210,16 @@ namespace Slots
         return count > 1 ? "" + count : "";
     }
 
-    /// Изношенный инструмент - остаток прочности, иначе число
-    String Describe(const String&in item, uint count, const ItemData@ data)
+    /// Доля оставшейся прочности, 1 - предмет не изношен или не ломается
+    float GetWear(const String&in item, const ItemData&in data)
     {
-        const String wearNote = data is null ? "" : Items::DescribeWear(item, data);
-        return wearNote.empty() ? DescribeCount(count) : wearNote;
+        const int64 wear = data.IsEmpty() ? 0 : data.GetInteger(ItemKeys::WEAR);
+        if (wear <= 0)
+            return 1.0f;
+
+        ItemDefinition@ definition = Items::Get(item);
+        if (definition is null || definition.durability == 0)
+            return 1.0f;
+        return Math::Clamp(1.0f - float(wear) / float(definition.durability), 0.0f, 0.999f);
     }
 }

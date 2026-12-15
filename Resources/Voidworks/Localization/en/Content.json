@@ -47,7 +47,15 @@
     "tool": {
         "axe": "axe",
         "knife": "knife",
-        "dig": "digging stick"
+        "dig": "digging stick",
+        "build": "mallet"
+    },
+    "category": {
+        "all": "All",
+        "tools": "Tools",
+        "camp": "Camp",
+        "food": "Food and water",
+        "materials": "Materials"
     },
     "part": {
         "foundation": "Stone foundation",

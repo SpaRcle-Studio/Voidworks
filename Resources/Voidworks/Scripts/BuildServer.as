@@ -1,11 +1,24 @@
 /// Постройки на сервере: решает, встанет ли деталь (место, опора, материалы в инвентаре строителя), и что обрушится.
 /// Сообщения разбирает NetworkConsole и передает сюда (BuildMessages.as).
 
+/// Деталь, которую поставил игрок
+class BuildPlacement
+{
+    uint player = 0;
+    uint grid = 0;
+    uint part = 0;
+}
+
 class BuildServer
 {
+    /// сколько своих последних деталей игрок может отменить
+    uint undoDepth = 64;
+
     private Vector<BuildGrid@> m_grids;
     private uint m_nextGridId = 1;
     private BlocksServer m_blocks;
+    /// в порядке установки; с миром не сохраняется
+    private Vector<BuildPlacement> m_placements;
 
     /// Подписки: игрок m_subscribers[i] получает постройки тела m_subscribedBodies[i]
     private Vector<uint> m_subscribers;
@@ -24,6 +37,7 @@ class BuildServer
         m_subscribers.clear();
         m_subscribedBodies.clear();
         m_nextGridId = 1;
+        m_placements.clear();
         m_blocks.Clear();
     }
 
@@ -81,9 +95,15 @@ class BuildServer
         BuildWorkCommand@ work = cast<BuildWorkCommand>(message);
         if (work !is null) {
             if (work.isDismantling)
-                Dismantle(session, players, player, work, items);
+                Dismantle(session, players, player, work.grid, work.part, 1, items);
             else
                 Install(session, players, player, work, items);
+            return true;
+        }
+
+        BuildUndoCommand@ undo = cast<BuildUndoCommand>(message);
+        if (undo !is null) {
+            Undo(session, players, player, items);
             return true;
         }
 
@@ -254,6 +274,8 @@ class BuildServer
         part.id = grid.record.nextPartId++;
         grid.Add(part);
         SendPart(session, grid, part);
+        if (!command.isFree)
+            RememberPlacement(player, grid.record.id, part.id);
     }
 
     private void Install(NetworkSession@ session, PlayersServer@ players, uint player, BuildWorkCommand@ command, ItemsServer@ items)
@@ -273,27 +295,36 @@ class BuildServer
         SendPart(session, grid, part);
     }
 
-    private void Dismantle(NetworkSession@ session, PlayersServer@ players, uint player, BuildWorkCommand@ command, ItemsServer@ items)
+    /// Снимает с детали до count штук материалов в инвентарь игрока. false - снять удалось не все: деталь чем-то занята или
+    /// в инвентаре нет места
+    private bool Dismantle(NetworkSession@ session, PlayersServer@ players, uint player, uint gridId, uint partId, uint count, ItemsServer@ items)
     {
-        BuildGrid@ grid = FindGrid(command.grid);
-        const int index = grid is null ? -1 : grid.FindPart(command.part);
+        BuildGrid@ grid = FindGrid(gridId);
+        const int index = grid is null ? -1 : grid.FindPart(partId);
         if (index < 0)
-            return;
+            return true;
 
         BuildPart part = grid.record.parts[uint(index)];
         BuildPartDefinition@ definition = grid.shapes[uint(index)].definition;
-        if (definition.IsBlock() && part.installed >= definition.total && !m_blocks.Remove(command.grid, command.part, definition)) {
+        if (definition.IsBlock() && part.installed >= definition.total && !m_blocks.Remove(gridId, partId, definition)) {
             Notify(session, player, definition.furnace !is null ? "notice.furnace_in_use" : "notice.storage_not_empty");
-            return;
+            return false;
         }
 
-        const String item = definition.GetNextItem(part.installed - 1);
-        if (!items.GiveItem(session, players, player, item, Drying::GetBuiltData(item, GameClock::Instance().GetTime() - part.builtTime))) {
-            Notify(session, player, "notice.no_room");
-            return;
+        uint taken = 0;
+        while (taken < count && part.installed > 0) {
+            const String item = definition.GetNextItem(part.installed - 1);
+            if (!items.GiveItem(session, players, player, item, Drying::GetBuiltData(item, GameClock::Instance().GetTime() - part.builtTime))) {
+                Notify(session, player, "notice.no_room");
+                break;
+            }
+            --part.installed;
+            ++taken;
         }
+        if (taken == 0)
+            return false;
 
-        --part.installed;
+        const bool isComplete = taken == count || part.installed == 0;
         part.isOpen = false;
         if (part.installed > 0) {
             grid.Change(part);
@@ -306,6 +337,48 @@ class BuildServer
             SendRemoved(session, grid, removed);
         }
         Collapse(session, player, grid);
+        return isComplete;
+    }
+
+    /// ------------------------------------------ отмена ------------------------------------------
+
+    private void RememberPlacement(uint player, uint grid, uint part)
+    {
+        uint count = 0;
+        int oldest = -1;
+        for (uint i = 0; i < m_placements.size(); ++i) {
+            if (m_placements[i].player != player)
+                continue;
+            ++count;
+            if (oldest < 0)
+                oldest = int(i);
+        }
+        if (count >= undoDepth)
+            m_placements.erase(uint(oldest));
+
+        BuildPlacement placement;
+        placement.player = player;
+        placement.grid = grid;
+        placement.part = part;
+        m_placements.pushBack(placement);
+    }
+
+    /// Детали, которых уже нет, пропускаются
+    private void Undo(NetworkSession@ session, PlayersServer@ players, uint player, ItemsServer@ items)
+    {
+        for (uint i = m_placements.size(); i > 0; --i) {
+            const BuildPlacement placement = m_placements[i - 1];
+            if (placement.player != player)
+                continue;
+
+            BuildGrid@ grid = FindGrid(placement.grid);
+            const bool isGone = grid is null || grid.FindPart(placement.part) < 0;
+            if (isGone || Dismantle(session, players, player, placement.grid, placement.part, 0xffffffff, items))
+                m_placements.erase(i - 1);
+            if (!isGone)
+                return;
+        }
+        Notify(session, player, "notice.nothing_to_undo");
     }
 
     private void Open(NetworkSession@ session, BuildOpenCommand@ command)

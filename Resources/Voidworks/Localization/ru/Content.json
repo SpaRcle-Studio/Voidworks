@@ -89,6 +89,11 @@
         "stone_axe.short": "Топор",
         "stone_axe.acc": "каменный топор",
         "stone_axe.gen": "каменного топора",
+        "stone_pick": "Каменная кирка",
+        "stone_pick.short": "Кирка",
+        "stone_pick.acc": "каменную кирку",
+        "stone_pick.gen": "каменной кирки",
+        "stone_pick.gender": "f",
         "digging_stick": "Копалка",
         "digging_stick.acc": "копалку",
         "digging_stick.gen": "копалки",
@@ -137,6 +142,7 @@
     "tool": {
         "axe": "топор",
         "knife": "нож",
+        "pick": "кирка",
         "dig": "копалка",
         "build": "киянка"
     },
@@ -170,7 +176,9 @@
         "bush": "Куст",
         "berry_bush": "Ягодный куст",
         "fern": "Папоротник",
-        "rock": "Валун"
+        "rock": "Валун",
+        "loose_stone": "Подобрать камень",
+        "loose_flint": "Подобрать тёмный гладкий камень"
     },
     "scenario": {
         "clean": "С чистого листа",

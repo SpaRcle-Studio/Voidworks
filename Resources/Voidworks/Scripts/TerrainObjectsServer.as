@@ -139,10 +139,12 @@ class TerrainObjectsServer
 
         const uint index = uint(found);
         uint removedCount = 0;
+        float scale = 1.0f;
         for (uint i = 0; i < change.removed.size(); ++i) {
             const int instance = FindInstance(index, change.removed[i]);
             if (instance >= 0) {
-                if (regrowth > 0.0f)
+                scale = m_areas[index].instances[uint(instance)].axisY.Length();
+                if (regrowth > 0.0f && !ContinueRegrowth(change, change.removed[i], regrowth))
                     AddRegrowth(change, m_areas[index].instances[uint(instance)], regrowth);
 
                 m_areas[index].instances.erase(uint(instance));
@@ -162,9 +164,31 @@ class TerrainObjectsServer
         }
 
         if (!change.harvestLayer.empty())
-            items.GiveHarvest(session, players, player, change.body, change.harvestLayer, change.harvestPrototype, change.dropPositions, change.dropUps);
+            items.GiveHarvest(session, players, player, change.body, change.harvestLayer, change.harvestPrototype, scale, change.dropPositions,
+                change.dropUps);
 
         SendArea(session, m_areas[index]);
+    }
+
+    /// Добыта часть расколотого объекта: вернётся он целиком, и отсчёт начинается заново. false - id не часть
+    private bool ContinueRegrowth(TerrainObjectsChange@ change, uint64 id, float time)
+    {
+        for (uint i = 0; i < m_regrowths.size(); ++i) {
+            if (m_regrowths[i].x != change.x || m_regrowths[i].y != change.y || m_regrowths[i].z != change.z || !(m_regrowths[i].body == change.body))
+                continue;
+
+            for (uint j = 0; j < m_regrowths[i].replacements.size(); ++j) {
+                if (m_regrowths[i].replacements[j] != id)
+                    continue;
+
+                m_regrowths[i].replacements.erase(j);
+                for (uint k = 0; k < change.added.size(); ++k)
+                    m_regrowths[i].replacements.pushBack(change.added[k].id);
+                m_regrowths[i].timeLeft = time;
+                return true;
+            }
+        }
+        return false;
     }
 
     private void AddRegrowth(TerrainObjectsChange@ change, const TerrainScatterInstance&in instance, float time)

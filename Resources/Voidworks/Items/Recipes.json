@@ -33,6 +33,10 @@
             "ingredients": [ { "item": "flint", "count": 1 }, { "item": "stick", "count": 1 }, { "item": "fiber", "count": 3 } ]
         },
         {
+            "id": "stone_pick", "result": "stone_pick", "count": 1, "tool": "knife",
+            "ingredients": [ { "item": "stone", "count": 2 }, { "item": "stick", "count": 1 }, { "item": "fiber", "count": 3 } ]
+        },
+        {
             "id": "digging_stick", "result": "digging_stick", "count": 1, "tool": "knife",
             "ingredients": [ { "item": "stick", "count": 2 } ]
         },

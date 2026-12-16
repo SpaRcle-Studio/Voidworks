@@ -4,7 +4,7 @@ import os
 
 from srengine_automation import scenario
 
-from voidworks_common import PLANET, PROJECT, GotoHarvestable, LaunchHost, Port
+from voidworks_common import PLANET, PROJECT, LaunchHost, Port
 
 
 def Playing(engine):
@@ -46,20 +46,14 @@ def WorldIsHeard(session):
     ExpectSound(session, host, "shore", timeout=40)
     session.Eventually(lambda: "fire" not in Playing(host), timeout=10, message="the fire is heard from afar")
 
-    session.Step("a strike and what it gives")
-    host.Console("give stone_axe")
-    session.Eventually(lambda: "stone_axe" in host.Console("inventory"), timeout=10, message="no axe")
+    session.Step("digging")
+    host.Console("give digging_stick")
+    session.Eventually(lambda: host.Console("inventory").startswith("digging_stick"), timeout=10, message="no digging stick")
     host.Key("_1")
-    GotoHarvestable(session, host)
-    for _ in range(12):
-        if "harvest.target" in host.Flags():
-            break
-        host.Drag(0, 40, frames=2)
-        host.WaitSeconds(0.2)
+    host.Drag(0, 300, frames=4)
     host.Mouse("left", "down")
     try:
-        session.Eventually(lambda: any(name.startswith(("chop", "knock", "rustle", "dig")) for name in Playing(host)), timeout=10, interval=0.05,
-                           message=f"no strike: {Playing(host)}")
+        ExpectSound(session, host, "dig")
     finally:
         host.Mouse("left", "up")
 

@@ -54,7 +54,8 @@
             "flint_flake": "A flake. Cuts better than it looks, but not for long. It needs a handle.",
             "flint_knife": "A knife. The first thing with a handle. It gets easier from here.",
             "stone_axe": "An axe. Now a tree is logs.",
-            "digging_stick": "A digging stick. Just a sharpened stick, but the ground yields to it faster than to fingernails.",
+            "stone_pick": "A pick. A boulder does not give up at once: first in half, then again. There is a whole house of stone in it.",
+            "digging_stick": "A digging stick. Just a sharpened stick, but the ground does not yield to fingernails at all.",
             "cloth": "Parachute cloth. Light and strong. Nothing like it can be made here for a very long time.",
             "cord": "Parachute cord. It held the capsule, it will hold anything."
         }

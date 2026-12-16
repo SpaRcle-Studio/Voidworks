@@ -1,0 +1,66 @@
+/// Деталь постройки сквозь землю и стены (PartGhost.as), на слое Particles: у него своя глубина, поэтому грунт деталь не
+/// закрывает, а что за ним скрыто, видно по G-buffer.
+
+ShaderType Spatial;
+
+PolygonMode Fill;
+CullMode Back;
+DepthCompare LessOrEqual;
+PrimitiveTopology TriangleList;
+DepthWrite false;
+BlendEnabled true;
+BlendMode Premultiplied;
+DepthTest true;
+
+[[uniform], [public]] vec3 xrayColor = vec3(1.0, 0.7, 0.2);
+/// Плотность там, где деталь чем-то закрыта, и там, где она на виду
+[[uniform], [public]] float hiddenAlpha = 0.3;
+[[uniform], [public]] float visibleAlpha = 0.0;
+
+#ifdef SR_DEFINE_TRANSPARENT_PASS
+    [[uniform]] sampler2D positionMap;
+    [[uniform]] sampler2D coverageMap;
+
+    #include <Engine/Shaders/Common/gbuffer.srsl>
+#endif
+
+void fragment() {
+    float alpha = visibleAlpha;
+
+#ifdef SR_DEFINE_TRANSPARENT_PASS
+    vec2 screenUV = FRAG_COORD.xy / vec2(textureSize(positionMap, 0));
+    float sceneCoverage = textureLod(coverageMap, screenUV, 0.0).r;
+    vec4 scenePosition = textureLod(positionMap, screenUV, 0.0);
+    float sceneDistance = gbufferDistance(scenePosition, sceneCoverage);
+    float partDistance = length(VERTEX - VIEW_POSITION);
+
+    /// запас: сама деталь, уже нарисованная в G-buffer, себя не закрывает
+    if (partDistance > sceneDistance + 0.03) {
+        float stripe = fract((FRAG_COORD.x + FRAG_COORD.y) / 12.0);
+        alpha = hiddenAlpha * (stripe > 0.5 ? 1.0 : 0.55);
+    }
+#endif
+
+    if (alpha < 0.002) {
+        discard;
+    }
+
+    vec3 toCamera = normalize(VIEW_POSITION - VERTEX);
+    float facing = 0.65 + 0.35 * abs(dot(normalize(NORMAL), toCamera));
+
+    COLOR = vec4(xrayColor * facing * alpha, alpha);
+    COLOR_INDEX_1 = vec4(0.0);
+    COLOR_INDEX_2 = vec4(0.0);
+    COLOR_INDEX_3 = vec4(0.0);
+}
+
+void vertex() {
+    NORMAL = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+    VERTEX = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+
+#ifdef SR_DEFINE_CASCADED_SHADOW_MAP_PASS
+    #include <Engine/Shaders/Common/apply-cascades-transform.inl.srsl>
+#else
+    OUT_POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(VERTEX, 1.0);
+#endif
+}

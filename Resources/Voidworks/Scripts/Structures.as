@@ -171,6 +171,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     EntityRef<GameObject> solarSystem;
 
     String chunkPrefab = "Voidworks/Prefabs/Building/StructureChunk.prefab";
+    /// силуэт того, чего недостроенной детали ещё не хватает
+    String unfinishedMaterial = "Voidworks/Materials/Building/GhostUnfinished.mat";
     /// слой кусков террейна: по нему луч отличает землю от всего остального
     String terrainLayer = "OpaqueNoShadow";
     /// тег кусков построек (TagManagerSettings.xml движка)
@@ -866,8 +868,12 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         bool hasLeaf = false;
 
         for (uint i = 0; i < definition.visuals.size(); ++i) {
-            if (progress < definition.visuals[i].from)
+            if (progress < definition.visuals[i].from) {
+                const uint ghost = GetMesh(chunk, unfinishedMaterial);
+                ++chunk.counts[ghost];
+                chunk.meshes[ghost].AddMesh(chunk.meshes[ghost].GetModel(Path(definition.visuals[i].model)), 0, shape.position, shape.orientation);
                 continue;
+            }
 
             if (isAnimated && definition.visuals[i].isLeaf) {
                 hasLeaf = true;
@@ -982,7 +988,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         GameObject@ object = chunk.object.CreateChild("Mesh");
         ProceduralMesh@ mesh = cast<ProceduralMesh@>(object.GetOrCreateComponent("ProceduralMesh"));
         mesh.SetMaterial(Path(material));
-        mesh.castShadows = true;
+        mesh.castShadows = !(material == unfinishedMaterial);
 
         chunk.materials.pushBack(material);
         chunk.counts.pushBack(0);

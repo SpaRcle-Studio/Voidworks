@@ -2,6 +2,7 @@
 /// и, если задан, прототипа: описание с прототипом важнее описания всего слоя.
 /// Описания одинаковы у всех процессов: игрок по ним находит ствол под прицелом, сервер - что выпадает и когда отрастает.
 /// trunkRadius и trunkHeight - в единицах модели: умножаются на масштаб объекта.
+/// Валун (sized, split) раскалывается на меньшие, пока они не станут мельче split.scale; добыча есть на каждом шаге.
 
 class HarvestDrop
 {
@@ -31,14 +32,40 @@ class HarvestDefinition
     String tool;
     bool requiresTool = false;
 
-    /// Сколько ударов нужно предметом held в руке (null - голыми руками); 0 - так не добыть
-    uint GetHits(const ItemDefinition@ held) const
-    {
-        if (!IsTool(held))
-            return requiresTool ? 0 : hits;
+    /// hits и drops - для объекта с масштабом 1: ударов нужно пропорционально масштабу, добычи - объёму
+    bool isSized = false;
+    /// объект с масштабом от splitScale раскалывается на splitPieces частей в splitRatio своего размера, и добыча - только то,
+    /// что не ушло в них; 0 - добывается целиком
+    float splitScale = 0.0f;
+    uint splitPieces = 2;
+    float splitRatio = 0.65f;
 
-        const uint result = uint(Math::Ceiling(float(hits) / held.toolSpeed));
+    /// Сколько ударов нужно предметом held в руке (null - голыми руками) по объекту с масштабом scale; 0 - так не добыть
+    uint GetHits(const ItemDefinition@ held, float scale) const
+    {
+        const bool isWithTool = IsTool(held);
+        if (!isWithTool && requiresTool)
+            return 0;
+
+        const uint result = uint(Math::Ceiling(float(hits) * (isSized ? scale : 1.0f) / (isWithTool ? held.toolSpeed : 1.0f)));
         return result < 1 ? 1 : result;
+    }
+
+    bool IsSplit(float scale) const
+    {
+        return splitScale > 0.0f && scale >= splitScale;
+    }
+
+    uint GetDropCount(const HarvestDrop&in drop, float scale) const
+    {
+        if (!isSized)
+            return drop.count;
+
+        float volume = scale * scale * scale;
+        if (IsSplit(scale))
+            volume *= Math::Max(1.0f - float(splitPieces) * splitRatio * splitRatio * splitRatio, 0.0f);
+        const uint count = uint(float(drop.count) * volume + 0.5f);
+        return count < 1 ? 1 : count;
     }
 
     /// Дерево рубят топором, кусты режут ножом, остальное - камень
@@ -95,6 +122,13 @@ namespace Harvest
             if (entry.Has("tool"))
                 definition.tool = String(entry.Get("tool").GetString());
             definition.requiresTool = entry.Has("requiresTool") && entry.Get("requiresTool").GetBool();
+            definition.isSized = entry.Has("sized") && entry.Get("sized").GetBool();
+            if (entry.Has("split")) {
+                JsonValueView@ split = entry.Get("split");
+                definition.splitScale = Items::GetFloat(split, "scale", 0.0f);
+                definition.splitPieces = uint(Items::GetFloat(split, "pieces", 2.0f));
+                definition.splitRatio = Items::GetFloat(split, "ratio", definition.splitRatio);
+            }
 
             JsonValueView@ drops = entry.Get("drops");
             if (drops !is null && drops.IsValid()) {

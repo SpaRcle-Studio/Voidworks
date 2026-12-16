@@ -2094,17 +2094,17 @@ use numeric depth: false
 														-f:-84
 												-o:size
 													-v:x
-														-f:600
+														-f:900
 													-v:y
 														-f:26
 												-o:offsetMin
 													-v:x
-														-f:-300
+														-f:-450
 													-v:y
 														-f:-97
 												-o:offsetMax
 													-v:x
-														-f:300
+														-f:450
 													-v:y
 														-f:-71
 							-k:i

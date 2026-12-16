@@ -33,6 +33,11 @@ class BuildWorkCommand : NetworkMessage
     bool isDismantling = false;
 }
 
+/// Разобрать последнюю из деталей, которые поставил этот игрок, и вернуть ему всё вложенное
+class BuildUndoCommand : NetworkMessage
+{
+}
+
 class BuildOpenCommand : NetworkMessage
 {
     uint grid = 0;

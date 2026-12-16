@@ -79,8 +79,9 @@ def HarvestNearSpawn(session, engine):
     return output
 
 
-def GotoHarvestable(session, engine):
-    output = engine.Console("objects_goto 300")
+def GotoHarvestable(session, engine, kind=""):
+    """kind - id in Harvest.json, any object by default"""
+    output = engine.Console(f"objects_goto 300 {kind}".strip())
     session.Expect(output.startswith("moved to"), f"objects_goto: {output}")
     engine.WaitSeconds(1.0)
     return output

@@ -84,6 +84,8 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
                 m_prompt = Vitals::GetPrompt();
             if (m_prompt.empty())
                 m_prompt = inventory.GetUsePrompt();
+            if (m_prompt.empty())
+                m_prompt = TerrainEdits::GetPrompt();
         }
         SetPrompt(m_prompt);
 

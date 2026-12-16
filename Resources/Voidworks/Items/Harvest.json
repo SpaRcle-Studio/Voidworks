@@ -31,9 +31,20 @@
             "drops": [ { "item": "fiber", "count": 2 } ]
         },
         {
-            "layer": "Rocks", "id": "rock", "hits": 6, "regrowth": 1800,
+            "layer": "Rocks", "id": "rock", "hits": 18, "regrowth": 1800, "tool": "pick", "requiresTool": true,
+            "sized": true, "split": { "scale": 0.7, "pieces": 2, "ratio": 0.65 },
             "trunkRadius": 1.4, "trunkHeight": 1.8,
-            "drops": [ { "item": "stone", "count": 3 }, { "item": "flint", "count": 1 } ]
+            "drops": [ { "item": "stone", "count": 36 }, { "item": "flint", "count": 4 } ]
+        },
+        {
+            "layer": "Loose stones", "id": "loose_stone", "hits": 1, "regrowth": 2400,
+            "trunkRadius": 2.2, "trunkHeight": 1.5,
+            "drops": [ { "item": "stone", "count": 1 } ]
+        },
+        {
+            "layer": "Loose stones", "prototype": "Loose flint", "id": "loose_flint", "hits": 1, "regrowth": 2400,
+            "trunkRadius": 2.2, "trunkHeight": 1.5,
+            "drops": [ { "item": "flint", "count": 1 } ]
         }
     ]
 }

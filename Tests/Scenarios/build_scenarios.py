@@ -75,6 +75,14 @@ def BuildWithMallet(session):
     session.Eventually(lambda: not Structures(host), timeout=10, message="the part is still here")
     session.Expect(CountItem(host, "stone") == 10, "dismantling lost materials")
 
+    session.Step("undo the placement")
+    host.Mouse("right", seconds=0.05)
+    session.Eventually(lambda: Structures(host) == [(1, 1, 1, 50)], timeout=10, message="no second frame")
+    host.Mouse("left", seconds=1.0)
+    host.Key("U")
+    session.Eventually(lambda: not Structures(host), timeout=10, message="the placement is not undone")
+    session.Expect(CountItem(host, "stone") == 10, "the undo lost materials")
+
 
 @scenario(timeout=420, tags=["voidworks", "build", "network", "save"], project=PROJECT, scene=PLANET)
 def StructuresAreSharedAndSaved(session):

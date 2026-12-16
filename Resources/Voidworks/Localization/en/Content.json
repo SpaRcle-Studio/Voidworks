@@ -35,6 +35,8 @@
         "flint_knife.short": "Knife",
         "stone_axe": "Stone axe",
         "stone_axe.short": "Axe",
+        "stone_pick": "Stone pick",
+        "stone_pick.short": "Pick",
         "digging_stick": "Digging stick",
         "cloth": "Parachute cloth",
         "cloth.short": "Cloth",
@@ -58,6 +60,7 @@
     "tool": {
         "axe": "axe",
         "knife": "knife",
+        "pick": "pick",
         "dig": "digging stick",
         "build": "mallet"
     },
@@ -91,7 +94,9 @@
         "bush": "Bush",
         "berry_bush": "Berry bush",
         "fern": "Fern",
-        "rock": "Rock"
+        "rock": "Boulder",
+        "loose_stone": "Pick up the stone",
+        "loose_flint": "Pick up the dark smooth stone"
     },
     "scenario": {
         "clean": "Clean start",

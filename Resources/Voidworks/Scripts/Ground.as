@@ -1,6 +1,7 @@
 /// Материалы грунта: описания из Voidworks/Items/Ground.json по id материала террейна (шейдер плотности тела,
 /// Terrain::SampleMaterial). Копание выносит грунт по объёму правки: каждые volume м³ материала дают одну штуку item.
-/// Материал твёрже digPower инструмента в руке (руки - 0) не копается.
+/// Материал твёрже digPower инструмента в руке не копается. Материал насыпанного решает шейдер плотности по месту, поэтому
+/// засыпка принимает только главный предмет (первый в drops) материалов под кистью.
 
 class GroundDrop
 {
@@ -20,6 +21,8 @@ namespace Ground
 {
     /// доля твёрдого грунта под кистью, с которой копание отказывает
     const float HARD_SHARE = 0.5f;
+    /// с какой доли материала под кистью его предметом можно засыпать
+    const float FILL_SHARE = 0.3f;
 
     /// Глобальные переменные сбрасываются при перезагрузке скриптов: описания загружаются заново при первом обращении
     Vector<GroundMaterial> materials;
@@ -86,6 +89,14 @@ namespace Ground
         if (material is null || material.name.empty())
             return "" + id;
         return material.name;
+    }
+
+    /// Чем засыпать материал; null - ничем
+    ItemDefinition@ GetFillItem(uint id)
+    {
+        GroundMaterial@ material = Find(id);
+        ItemDefinition@ definition = material is null || material.drops.size() == 0 ? null : Items::Get(material.drops[0].item);
+        return definition !is null && definition.fillVolume > 0.0f ? definition : null;
     }
 
     /// Сколько м³ грунта сдвигает правка-сфера на ровной поверхности: глубина в центре strength, к краю убывает

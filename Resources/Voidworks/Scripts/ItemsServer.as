@@ -544,9 +544,10 @@ class ItemsServer
             SendInventory(session, player, index);
     }
 
-    /// Добыча объекта слоя layer (Harvest.as) - в инвентарь игрока; что не поместилось, ложится в точки positions по кругу
+    /// Добыча объекта слоя layer с масштабом scale (Harvest.as) - в инвентарь игрока; что не поместилось, ложится в точки
+    /// positions по кругу
     void GiveHarvest(NetworkSession@ session, PlayersServer@ players, uint player, const String&in body, const String&in layer,
-        const String&in prototype, const Vector<FVector3>&in positions, const Vector<FVector3>&in ups)
+        const String&in prototype, float scale, const Vector<FVector3>&in positions, const Vector<FVector3>&in ups)
     {
         const int definition = Harvest::Find(layer, prototype);
         if (definition < 0)
@@ -561,8 +562,9 @@ class ItemsServer
             if (drops[i].isFresh)
                 data.SetInteger(ItemKeys::MOISTURE, Drying::FULL);
 
-            const uint left = m_players.records[index].inventory.Add(drops[i].item, drops[i].count, data);
-            SendReceived(session, player, drops[i].item, drops[i].count - left);
+            const uint count = Harvest::definitions[uint(definition)].GetDropCount(drops[i], scale);
+            const uint left = m_players.records[index].inventory.Add(drops[i].item, count, data);
+            SendReceived(session, player, drops[i].item, count - left);
             if (left == 0)
                 continue;
 

@@ -53,7 +53,7 @@ class ItemDefinition
     /// выбранный в панели предмет игрок держит в руке (HeldItem.as), и он греет на heldHeat градусов
     bool isHoldable = false;
     float heldHeat = 0.0f;
-    /// чем работает предмет в руке: build - строит (Builder.as), axe, knife - добыча (Harvest.json: tool),
+    /// чем работает предмет в руке: build - строит (Builder.as), axe, knife, pick - добыча (Harvest.json: tool),
     /// dig - копает (TerrainDigger.as); пусто - не инструмент
     String tool;
     /// во сколько раз меньше ударов нужно добыче с этим инструментом
@@ -61,10 +61,11 @@ class ItemDefinition
     /// сколько применений выдерживает инструмент (ItemKeys::WEAR), затем ломается; 0 - не ломается.
     /// Износ стопкой не делится: ломающимся предметам нужен maxStack 1
     uint durability = 0;
-    /// копающий инструмент: кисть за одно срабатывание, м
+    /// копающий инструмент: кисть за один взмах, м, и секунд между взмахами
     float digRadius = 0.0f;
     float digStrength = 0.0f;
-    /// копает грунт твёрдостью до digPower (Ground.json: hardness); руки - 0
+    float digInterval = 0.5f;
+    /// копает грунт твёрдостью до digPower (Ground.json: hardness)
     uint digPower = 0;
     /// грунт для засыпки (TerrainDigger.as): сколько м³ насыпает одна штука; 0 - не засыпается
     float fillVolume = 0.0f;
@@ -205,6 +206,7 @@ namespace Items
             definition.durability = durability < 0 ? 0 : uint(durability);
             definition.digRadius = GetFloat(entry, "digRadius", 0.0f);
             definition.digStrength = GetFloat(entry, "digStrength", 0.0f);
+            definition.digInterval = GetFloat(entry, "digInterval", definition.digInterval);
             const int64 digPower = entry.Has("digPower") ? entry.Get("digPower").GetInt() : 0;
             definition.digPower = digPower < 0 ? 0 : uint(digPower);
             definition.fillVolume = GetFloat(entry, "fillVolume", 0.0f);

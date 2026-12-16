@@ -12,7 +12,8 @@
 /// секунд возвращает объект на место. Объект под прицелом - флаг Automation "harvest.target".
 /// Консоль: objects [радиус [x y z]] - объекты вокруг игрока или точки террейна и контрольная сумма их id, не зависящая от порядка:
 /// у процессов, видящих один набор, она совпадает; objects_hide [радиус] - убрать ближайший объект;
-/// objects_harvest [радиус] - сразу добыть ближайший добываемый объект; objects_goto [радиус] - встать рядом с ним.
+/// objects_harvest [радиус [id]] - сразу добыть ближайший добываемый объект, id - только такой (Harvest.json); objects_goto
+/// [радиус [id]] - встать рядом с ним.
 
 namespace TerrainObjectsNetwork
 {
@@ -50,6 +51,11 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     /// дальность удара от камеры, м
     float reach = 3.5f;
     float hitInterval = 0.5f;
+    /// сколько недобитых объектов игрок помнит
+    uint maxDamaged = 16;
+    /// на сколько части расколотого объекта раздвинуты от его центра и утоплены в землю: доли его масштаба, м
+    float splitSpread = 0.75f;
+    float splitEmbed = 0.2f;
 
     private CelestialSystem@ m_system;
 
@@ -79,6 +85,9 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
     private uint m_hits = 0;
     private float m_hitTimer = 0.0f;
+    /// недобитые объекты, от давних к последнему
+    private Vector<uint64> m_damagedIds;
+    private Vector<uint> m_damagedHits;
     /// ЛКМ нажата по объекту и еще не отпущена: после добычи копание не начинается, пока кнопку не отпустят
     private bool m_isHolding = false;
     /// m_hasTarget, о котором знает Automation (флаг "harvest.target")
@@ -94,8 +103,8 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         ConsoleCommands::Register("objects", "objects [radius [x y z]]", "terrain objects around the player or a terrain point and the checksum of their ids", this);
         ConsoleCommands::Register("objects_hide", "objects_hide [radius]", "remove the nearest terrain object", this);
-        ConsoleCommands::Register("objects_harvest", "objects_harvest [radius]", "harvest the nearest harvestable terrain object at once", this);
-        ConsoleCommands::Register("objects_goto", "objects_goto [radius]", "move to the nearest harvestable terrain object", this);
+        ConsoleCommands::Register("objects_harvest", "objects_harvest [radius [id]]", "harvest the nearest harvestable terrain object at once", this);
+        ConsoleCommands::Register("objects_goto", "objects_goto [radius [id]]", "move to the nearest harvestable terrain object", this);
     }
 
     void OnDestroy()
@@ -141,7 +150,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         const uint index = uint(m_targetDefinition);
         const String object = "@harvest." + Harvest::definitions[index].id;
-        const uint total = Harvest::definitions[index].GetHits(GetHeldDefinition());
+        const uint total = Harvest::definitions[index].GetHits(GetHeldDefinition(), m_target.axisY.Length());
         if (total == 0)
             return Localization::Get("hud.harvest_tool", "object", object, "tool", Items::GetToolNameLink(Harvest::definitions[index].tool));
 
@@ -328,7 +337,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         }
 
         if (!m_hasTarget || m_target.id != target.id) {
-            m_hits = 0;
+            m_hits = GetDamage(target.id);
             m_hitTimer = 0.0f;
         }
 
@@ -344,7 +353,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         m_isHolding = true;
 
         const ItemDefinition@ held = GetHeldDefinition();
-        const uint total = Harvest::definitions[uint(definition)].GetHits(held);
+        const uint total = Harvest::definitions[uint(definition)].GetHits(held, target.axisY.Length());
         if (total == 0)
             return;
 
@@ -354,6 +363,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         m_hitTimer = hitInterval;
         ++m_hits;
+        SetDamage(target.id, m_hits >= total ? 0 : m_hits);
 
         if (Harvest::definitions[uint(definition)].IsTool(held))
             PlayerItems::local.UseHeldTool(1);
@@ -367,6 +377,37 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             HarvestObject(terrain, target, Harvest::definitions[uint(definition)]);
             ClearTarget();
         }
+    }
+
+    /// Удары по недобитому объекту: взгляд в сторону их не обнуляет
+    private uint GetDamage(uint64 id) const
+    {
+        for (uint i = 0; i < m_damagedIds.size(); ++i) {
+            if (m_damagedIds[i] == id)
+                return m_damagedHits[i];
+        }
+        return 0;
+    }
+
+    /// hits 0 - объект добыт
+    private void SetDamage(uint64 id, uint hits)
+    {
+        for (uint i = 0; i < m_damagedIds.size(); ++i) {
+            if (m_damagedIds[i] == id) {
+                m_damagedIds.erase(i);
+                m_damagedHits.erase(i);
+                break;
+            }
+        }
+        if (hits == 0)
+            return;
+
+        if (m_damagedIds.size() >= maxDamaged) {
+            m_damagedIds.erase(0);
+            m_damagedHits.erase(0);
+        }
+        m_damagedIds.pushBack(id);
+        m_damagedHits.pushBack(hits);
     }
 
     /// null - руки свободны
@@ -483,6 +524,8 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             instance.id = target.id ^ TerrainObjectsNetwork::REPLACEMENT_ID_SALT;
             added.pushBack(instance);
         }
+        if (definition.IsSplit(target.axisY.Length()))
+            SplitObject(terrain, target, definition, added);
 
         Vector<FVector3> dropPositions;
         Vector<FVector3> dropUps;
@@ -490,6 +533,52 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         const String prototype = terrain.scatter.GetPrototypeName(target.layer, target.prototype);
         ChangeArea(terrain, target, added, definition.layer, prototype, dropPositions, dropUps);
+    }
+
+    /// Части встают на землю по кругу вокруг центра объекта, каждая - другим прототипом слоя и повёрнута по-своему
+    private void SplitObject(Terrain@ terrain, const TerrainScatterInstance&in target, const HarvestDefinition&in definition,
+        Vector<TerrainScatterInstance>&inout pieces)
+    {
+        const FVector3 terrainOrigin = FVector3::Zero() - terrain.ToTerrainSpace(FVector3::Zero());
+        const float scale = target.axisY.Length();
+        const FVector3 up = target.axisY * (1.0f / scale);
+        const FVector3 side = target.axisX.Normalized();
+        const FVector3 across = side.Cross(up);
+
+        int prototypes = 0;
+        while (!terrain.scatter.GetPrototypeName(target.layer, prototypes).empty())
+            ++prototypes;
+
+        const float margin = 0.05f;
+        const FVector3 areaMin = GetAreaMin(GetAreaIndex(target.position.x), GetAreaIndex(target.position.y), GetAreaIndex(target.position.z));
+        const FVector3 areaMax = areaMin + GetAreaExtent();
+
+        for (uint i = 0; i < definition.splitPieces; ++i) {
+            const float angle = 6.2831853f * float(i) / float(definition.splitPieces);
+            const FVector3 offset = (side * Math::Cos(angle) + across * Math::Sin(angle)) * (splitSpread * scale);
+
+            FVector3 position = target.position + offset;
+            FVector3 ground;
+            FVector3 normal;
+            if (PlayerItems::local !is null
+                && PlayerItems::local.CastSurface(terrainOrigin + position + up * 3.0f, -up, 6.0f, ground, normal))
+                position = terrain.ToTerrainSpace(ground) - up * (splitEmbed * scale);
+
+            TerrainScatterInstance piece = terrain.scatter.ChangePrototype(target, (target.prototype + 1 + int(i)) % prototypes);
+            piece.id = (target.id ^ TerrainObjectsNetwork::REPLACEMENT_ID_SALT) * 0x100000001B3 + uint64(i) + 1;
+            piece.position = FVector3(
+                Math::Clamp(position.x, areaMin.x + margin, areaMax.x - margin),
+                Math::Clamp(position.y, areaMin.y + margin, areaMax.y - margin),
+                Math::Clamp(position.z, areaMin.z + margin, areaMax.z - margin));
+
+            const float turn = 1.3f + 2.1f * float(i);
+            const FVector3 axisX = target.axisX * Math::Cos(turn) + target.axisZ * Math::Sin(turn);
+            const FVector3 axisZ = target.axisZ * Math::Cos(turn) - target.axisX * Math::Sin(turn);
+            piece.axisX = axisX * definition.splitRatio;
+            piece.axisY = target.axisY * definition.splitRatio;
+            piece.axisZ = axisZ * definition.splitRatio;
+            pieces.pushBack(piece);
+        }
     }
 
     /// -1 - нет прототипа с таким именем
@@ -697,8 +786,8 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             + String::FromFloat((nearby[nearest].position - player).Length(), 1) + " m";
     }
 
-    /// Ближайший к игроку добываемый объект в кубе со стороной 2 * radius
-    private bool FindNearestHarvestable(Terrain@ terrain, float radius, TerrainScatterInstance&out target, int&out definition)
+    /// Ближайший к игроку добываемый объект id (пусто - любой) в кубе со стороной 2 * radius
+    private bool FindNearestHarvestable(Terrain@ terrain, float radius, const String&in id, TerrainScatterInstance&out target, int&out definition)
     {
         const FVector3 player = terrain.ToTerrainSpace(gameObject.GetTransform().GetGlobalTranslation());
         const FVector3 searchExtent = FVector3(radius, radius, radius);
@@ -709,7 +798,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         int nearest = -1;
         for (uint i = 0; i < nearby.size(); ++i) {
             const int index = FindDefinition(terrain.scatter, nearby[i]);
-            if (index < 0)
+            if (index < 0 || (!id.empty() && !(Harvest::definitions[uint(index)].id == id)))
                 continue;
 
             if (nearest < 0 || (nearby[i].position - player).Length() < (nearby[uint(nearest)].position - player).Length()) {
@@ -727,9 +816,11 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
     private String ExecuteHarvest(const String&in arguments)
     {
-        const float radius = ParseRadius(arguments);
+        Vector<String> words = arguments.SplitWords();
+        const float radius = ParseRadius(words.size() > 0 ? words[0] : "");
+        const String id = words.size() > 1 ? words[1] : "";
         if (radius < 0.0f)
-            return "usage: objects_harvest [radius]";
+            return "usage: objects_harvest [radius [id]]";
 
         if (!m_isInGame)
             return "not in a game";
@@ -740,7 +831,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         TerrainScatterInstance target;
         int definition = -1;
-        if (!FindNearestHarvestable(terrain, radius, target, definition))
+        if (!FindNearestHarvestable(terrain, radius, id, target, definition))
             return "nothing to harvest nearby";
 
         HarvestObject(terrain, target, Harvest::definitions[uint(definition)]);
@@ -753,9 +844,11 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     /// Игрок встает в нескольких метрах от ствола ближайшего добываемого объекта
     private String ExecuteGoto(const String&in arguments)
     {
-        const float radius = ParseRadius(arguments);
+        Vector<String> words = arguments.SplitWords();
+        const float radius = ParseRadius(words.size() > 0 ? words[0] : "");
+        const String id = words.size() > 1 ? words[1] : "";
         if (radius < 0.0f)
-            return "usage: objects_goto [radius]";
+            return "usage: objects_goto [radius [id]]";
 
         Terrain@ terrain = GetTerrain();
         if (terrain is null || terrain.scatter is null)
@@ -763,7 +856,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         TerrainScatterInstance target;
         int definition = -1;
-        if (!FindNearestHarvestable(terrain, radius, target, definition))
+        if (!FindNearestHarvestable(terrain, radius, id, target, definition))
             return "nothing to harvest nearby";
 
         const float scale = target.axisY.Length();

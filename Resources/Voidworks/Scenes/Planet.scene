@@ -1240,6 +1240,127 @@ use numeric depth: false
 																							-f:0.5
 																						-v:castShadows
 																							-b:false
+												-k:i
+													-o:d
+														-v:type
+															-s:TerrainScatterLayer
+														-o:ptr
+															-v:name
+																-s:Loose stones
+															-v:interactive
+																-b:true
+															-v:spacing
+																-f:3.5
+															-v:density
+																-f:0.2
+															-v:seed
+																-i:67
+															-v:maxTerrainLod
+																-i:1
+															-v:clearance
+																-f:0.4
+															-a:rules
+																-k:i
+																	-o:d
+																		-v:type
+																			-s:TerrainScatterRuleSlope
+																		-o:ptr
+																			-v:min
+																				-f:0.6
+																			-v:fade
+																				-f:0.1
+															-v:alignToNormal
+																-f:1
+															-v:scaleMin
+																-f:0.1
+															-v:scaleMax
+																-f:0.16
+															-v:embed
+																-f:0.03
+															-a:prototypes
+																-k:i
+																	-o:d
+																		-v:type
+																			-s:TerrainScatterPrototype
+																		-o:ptr
+																			-v:name
+																				-s:Loose stone 1
+																			-v:mesh
+																				-s:Voidworks/Models/Nature/Rock_Medium_1.glb
+																			-a:parts
+																				-k:i
+																					-o:d
+																						-v:material
+																							-s:Voidworks/Materials/Nature/Rocks.mat
+																			-a:lods
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:25
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:60
+																						-v:simplifyRatio
+																							-f:0.4
+																						-v:castShadows
+																							-b:false
+																-k:i
+																	-o:d
+																		-v:type
+																			-s:TerrainScatterPrototype
+																		-o:ptr
+																			-v:name
+																				-s:Loose stone 2
+																			-v:mesh
+																				-s:Voidworks/Models/Nature/Rock_Medium_3.glb
+																			-a:parts
+																				-k:i
+																					-o:d
+																						-v:material
+																							-s:Voidworks/Materials/Nature/Rocks.mat
+																			-a:lods
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:25
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:60
+																						-v:simplifyRatio
+																							-f:0.4
+																						-v:castShadows
+																							-b:false
+																-k:i
+																	-o:d
+																		-v:type
+																			-s:TerrainScatterPrototype
+																		-o:ptr
+																			-v:name
+																				-s:Loose flint
+																			-v:weight
+																				-f:0.7
+																			-v:mesh
+																				-s:Voidworks/Models/Nature/Rock_Medium_2.glb
+																			-a:parts
+																				-k:i
+																					-o:d
+																						-v:material
+																							-s:Voidworks/Materials/Nature/Flint.mat
+																			-a:lods
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:25
+																				-k:i
+																					-o:d
+																						-v:maxDistance
+																							-f:60
+																						-v:simplifyRatio
+																							-f:0.4
+																						-v:castShadows
+																							-b:false
 						-k:i
 							-o:d
 								-v:type
@@ -1883,6 +2004,11 @@ use numeric depth: false
 												-s:TerrainMaterialSample
 											-v:scriptType
 												-s:TerrainMaterialSample
+										-o:m_anyLayers
+											-v:type
+												-s:LayerMask
+											-v:scriptType
+												-s:LayerMask
 						-k:i
 							-o:d
 								-v:type

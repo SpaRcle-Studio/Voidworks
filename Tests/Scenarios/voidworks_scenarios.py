@@ -69,14 +69,21 @@ def LookAtGround(session, engine):
     return [(int(id), float(share)) for id, share in MATERIAL_PATTERN.findall(output)]
 
 
-def DigByHand(session, engine):
+def TakeStick(session, engine):
+    engine.Console("give digging_stick")
+    session.Eventually(lambda: engine.Console("inventory").startswith("digging_stick"), timeout=10, message="no digging stick")
+    engine.Key("_1")
+
+
+def DigWithStick(session, engine):
     """Holds the left button over soft ground: the item of the main material comes into the backpack"""
+    TakeStick(session, engine)
     materials = LookAtGround(session, engine)
     session.Expect(len(materials) > 0 and materials[0][0] != 1, f"no soft ground under the crosshair: {materials}")
     expected = GROUND_ITEMS[materials[0][0]]
 
     edits = CountEdits(engine)
-    engine.Mouse("left", seconds=3.0)
+    engine.Mouse("left", seconds=5.0)
     session.Eventually(lambda: CountItems(engine, [expected]) > 0, timeout=10, message=f"digging gave no {expected}: {materials}")
     session.Expect(CountEdits(engine) > edits, "the ground was not dug")
     return expected
@@ -84,7 +91,7 @@ def DigByHand(session, engine):
 
 @scenario(timeout=300, tags=["voidworks", "terrain"], project=PROJECT, scene=PLANET)
 def DigYieldsGround(session):
-    """Digging by hand gives the material under the brush, filling spends it"""
+    """Digging needs a tool and gives the material under the brush, filling spends the same material"""
     host = LaunchHost(session, Port())
     WaitLoaded(session, host)
 
@@ -95,8 +102,23 @@ def DigYieldsGround(session):
     host.WaitSeconds(0.5)
     session.Expect(CountEdits(host) == edits, "the ground was filled from an empty backpack")
 
-    session.Step("dig by hand")
-    DigByHand(session, host)
+    session.Step("bare hands do not dig")
+    host.Mouse("left", seconds=1.5)
+    host.WaitSeconds(0.5)
+    session.Expect(CountEdits(host) == edits, "the ground was dug by hand")
+
+    session.Step("another material does not fill this ground")
+    TakeStick(session, host)
+    shares = dict(LookAtGround(session, host))
+    other = next(item for id, item in GROUND_ITEMS.items() if item != "stone" and shares.get(id, 0.0) < 0.1)
+    host.Console(f"give {other} 8")
+    session.Eventually(lambda: CountItems(host, [other]) == 8, timeout=10, message="no other ground")
+    host.Mouse("right", seconds=1.0)
+    host.WaitSeconds(0.5)
+    session.Expect(CountEdits(host) == edits and CountItems(host, [other]) == 8, f"{other} filled the ground of {shares}")
+
+    session.Step("dig with the stick")
+    DigWithStick(session, host)
     session.Screenshot("host", "dug")
 
     session.Step("fill the hole back")
@@ -110,9 +132,10 @@ def DigYieldsGround(session):
 
 @scenario(timeout=300, tags=["voidworks", "terrain"], project=PROJECT, scene=PLANET)
 def DigStopsAtBedrock(session):
-    """Bedrock under the soil is not dug by hand: no edit, nothing in the backpack"""
+    """Bedrock under the soil is not dug with the stick: no edit, nothing in the backpack"""
     host = LaunchHost(session, Port())
     WaitLoaded(session, host)
+    TakeStick(session, host)
 
     session.Step("dig a pit down to the rock with the console")
     # A brush centred at one point digs no deeper than its radius: every pass starts under the fallen player
@@ -127,11 +150,11 @@ def DigStopsAtBedrock(session):
     session.Expect(dict(materials).get(1, 0.0) > 0.6, f"no rock at the bottom of the pit: {materials}")
     session.Screenshot("host", "pit")
 
-    session.Step("try to dig the rock by hand")
+    session.Step("try to dig the rock")
     edits = CountEdits(host)
     host.Mouse("left", seconds=1.5)
     host.WaitSeconds(1.0)
-    session.Expect(CountEdits(host) == edits, "the rock was dug by hand")
+    session.Expect(CountEdits(host) == edits, "the rock was dug with the stick")
     session.Expect(CountItems(host, list(GROUND_ITEMS.values())) == 0, f"digging the rock gave items: {host.Console('inventory')}")
 
 
@@ -146,7 +169,7 @@ def DigYieldGoesToDigger(session):
 
     session.Step("the client digs")
     edits = CountEdits(host)
-    DigByHand(session, client)
+    DigWithStick(session, client)
 
     session.Step("the host gets the edit, the ground is only the client's")
     session.Eventually(lambda: CountEdits(host) > edits, timeout=10, message="the host did not get the edit")
@@ -193,13 +216,13 @@ def HarvestGoesToBackpack(session):
     """The harvest is put into the inventory, what does not fit falls on the ground"""
     host = LaunchHost(session, Port())
 
-    session.Step("go to the nearest harvestable object")
-    GotoHarvestable(session, host)
+    session.Step("go to the nearest bush")
+    GotoHarvestable(session, host, "bush")
     near, _, itemsBefore = Objects(host, "5")
     session.Expect(near >= 1, "no object near the player after objects_goto")
 
     session.Step("harvest it")
-    output = host.Console("objects_harvest 10")
+    output = host.Console("objects_harvest 10 bush")
     session.Expect(output.startswith("harvested"), f"objects_harvest: {output}")
 
     session.Eventually(lambda: host.Console("inventory") != "empty", timeout=10, message="the harvest is lost")
@@ -211,14 +234,38 @@ def HarvestGoesToBackpack(session):
     host.Console("give mallet 40")
     host.WaitSeconds(0.5)
     full = host.Console("inventory")
-    GotoHarvestable(session, host)
-    itemsBefore = Objects(host, "5")[2]
-    host.Console("objects_harvest 10")
-    session.Eventually(lambda: Objects(host, "5")[2] > itemsBefore or host.Console("inventory") != full, timeout=10, message="the harvest is lost")
-    host.Console("objects_harvest 10")
-    session.Eventually(lambda: Objects(host, "5")[2] > itemsBefore, timeout=10, message="nothing fell on the ground")
+    GotoHarvestable(session, host, "tree")
+    itemsBefore = Objects(host, "8")[2]
+    host.Console("objects_harvest 10 tree")
+    session.Eventually(lambda: Objects(host, "8")[2] > itemsBefore, timeout=10, message=f"nothing fell on the ground: {full}")
     host.WaitSeconds(1.5)
     session.Screenshot("host", "dropped")
+
+
+@scenario(timeout=300, tags=["voidworks", "harvest"], project=PROJECT, scene=PLANET)
+def BoulderSplits(session):
+    """A boulder breaks into smaller ones, every step gives stone and flint; it regrows whole"""
+    host = LaunchHost(session, Port())
+    GotoHarvestable(session, host, "rock")
+    area = "12 " + " ".join(re.search(r"player at (\S+) (\S+) (\S+);", host.Console("objects 12")).groups())
+    initial = Objects(host, area)[:2]
+
+    session.Step("break it to the end")
+    stones = 0
+    counts = [initial[0]]
+    for _ in range(20):
+        if not host.Console("objects_harvest 5 rock").startswith("harvested"):
+            break
+        session.Eventually(lambda: CountItems(host, ["stone"]) > stones, timeout=10, message="a step gave no stone")
+        stones = CountItems(host, ["stone"])
+        counts.append(Objects(host, area)[0])
+        session.Screenshot("host", f"step{len(counts) - 1}")
+    session.Expect(CountItems(host, ["flint"]) > 0, "the boulder gave no flint")
+    session.Expect(max(counts) >= initial[0], f"wrong number of pieces: {counts}")
+
+    session.Step("it regrows whole")
+    host.Console("objects_regrow")
+    session.Eventually(lambda: Objects(host, area)[:2] == initial, timeout=10, message=f"not the same objects: {Objects(host, area)}, {initial}")
 
 
 @scenario(timeout=360, tags=["voidworks", "harvest", "input"], project=PROJECT, scene=PLANET)
@@ -229,7 +276,7 @@ def ChopWithMouse(session):
     host.Console("give stone_axe")
     session.Eventually(lambda: host.Console("inventory").startswith("stone_axe"), timeout=10, message="no axe")
     host.Key("_1")
-    GotoHarvestable(session, host)
+    GotoHarvestable(session, host, "tree")
 
     def HasTarget():
         return "harvest.target" in host.Flags()

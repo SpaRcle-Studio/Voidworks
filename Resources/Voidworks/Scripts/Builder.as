@@ -1,8 +1,9 @@
 /// Строительство своим игроком: работает, пока в руке инструмент строителя (Items.json: tool "build").
 /// ПКМ - поставить каркас выбранной детали туда, где виден силуэт; ЛКМ (держать) - вкладывать материалы в деталь под
-/// прицелом; X (держать) - снимать их обратно; R - повернуть, T - наклонить, B - список деталей (BuildMenu.as),
-/// Ctrl - начать новую постройку, а не продолжать соседнюю. Без инструмента E открывает двери и работающие блоки
-/// (Blocks.as), R с топливом в выбранной ячейке - подбрасывает в печь.
+/// прицелом; X (держать) - снимать их обратно; U - отменить свою последнюю поставленную деталь; R - повернуть, T - наклонить,
+/// B - список деталей (BuildMenu.as), Ctrl - начать новую постройку, а не продолжать соседнюю. Без инструмента E открывает
+/// двери и работающие блоки (Blocks.as), R с топливом в выбранной ячейке - подбрасывает в печь.
+/// Недостроенные детали рядом видны сквозь землю (PartGhost.as), и ту, что закопана, можно выбрать прицелом через грунт.
 ///
 /// Место детали. Прицел на постройке: ячейка или грань у точки попадания, а если она занята - соседняя в ту сторону, куда
 /// прицел сдвинут от центра. Прицел мимо: самая дальняя вдоль взгляда ячейка, которая касается постройки рядом. Иначе
@@ -23,6 +24,11 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
     /// при неподвижном взгляде место и деталь под прицелом перепроверяются раз в столько секунд
     float viewInterval = 0.2f;
     float groundInterval = 0.5f;
+    /// насколько глубже точки попадания в грунт ищется закопанная деталь, м
+    float buriedDepth = 1.2f;
+    /// сколько ближайших недостроенных деталей видно сквозь землю и до какого расстояния, м
+    uint unfinishedCount = 8;
+    float unfinishedDistance = 9.0f;
 
     private uint m_selected = 0;
     private int m_tilt = 0;
@@ -73,10 +79,16 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
 
     private float m_workTimer = 0.0f;
 
-    private GameObject@ m_ghost;
-    private Vector<GameObject@> m_ghostParts;
-    private String m_ghostType;
-    private int m_ghostState = -1;
+    private PartGhost@ m_ghost;
+    private Vector<PartGhost@> m_unfinished;
+    /// все недостроенные: постройка и номер детали; верно для StructuresView::GetRevision m_frameRevision
+    private Vector<Structure@> m_frameStructures;
+    private Vector<uint> m_frameParts;
+    private uint m_frameRevision = 0xffffffff;
+    /// из них ближайшие, с расстоянием
+    private Vector<Structure@> m_nearStructures;
+    private Vector<uint> m_nearParts;
+    private Vector<float> m_nearDistances;
 
     /// console build_site: постройка ещё не создана
     private bool m_isSitePending = false;
@@ -87,6 +99,16 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
     void Awake()
     {
         @Building::local = this;
+        @m_ghost = PartGhost();
+        m_ghost.name = "Build Ghost";
+        m_ghost.hasSolid = true;
+        m_unfinished.clear();
+        for (uint i = 0; i < unfinishedCount; ++i) {
+            PartGhost@ ghost = PartGhost();
+            ghost.name = "Unfinished Part " + i;
+            m_unfinished.pushBack(ghost);
+        }
+
         ConsoleCommands::Register("build", "build <part> <x> <y> <z> [rotation]", "place a finished part for free in the nearest structure", this);
         ConsoleCommands::Register("build_site", "build_site [forward]", "the next 'build' starts a new structure ahead of the player", this);
         ConsoleCommands::Register("door", "door [open|close]", "open, close or toggle the nearest door", this);
@@ -191,14 +213,29 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         if (!isActive || definition is null)
             return "";
 
+        const String dismantle = DescribeDismantling();
         if (!m_hasSite)
-            return Localization::Get(definition.GetNameId());
+            return dismantle.empty() ? Localization::Get(definition.GetNameId()) : dismantle;
         if (!m_isValid) {
+            if (!dismantle.empty())
+                return dismantle;
             const String problem = Localization::Get(m_problem, "item", Items::GetNameLink(definition.GetNextItem(0)));
             return Localization::Get("build.problem", "part", definition.GetNameLink(), "problem", problem);
         }
-        return Localization::Get("build.place", "part", definition.GetNameLink(), "materials", definition.DescribeMaterials(),
+
+        const String place = Localization::Get("build.place", "part", definition.GetNameLink(), "materials", definition.DescribeMaterials(),
             "support", "" + int(m_support + 0.5f));
+        return dismantle.empty() ? place : place + "   " + dismantle;
+    }
+
+    /// Пусто - под прицелом нет готовой детали
+    private String DescribeDismantling() const
+    {
+        Structure@ structure = m_hasTarget && Structures::local !is null ? Structures::local.Find(m_targetGrid) : null;
+        const int index = structure is null ? -1 : structure.grid.FindPart(m_targetPart);
+        if (index < 0)
+            return "";
+        return Localization::Get("build.dismantle", "part", structure.grid.shapes[uint(index)].definition.GetNameLink());
     }
 
     private String DescribeTarget() const
@@ -214,7 +251,8 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
 
         if (!IsActive()) {
             if (!isFinished)
-                return "";
+                return Localization::Get("build.unfinished", "part", definition.GetNameLink(), "installed", "" + part.installed,
+                    "total", "" + definition.total, "tool", Items::GetToolNameLink("build"));
             if (definition.IsBlock())
                 return DescribeBlock(definition);
             return definition.IsDoor() ? Localization::Get(part.isOpen ? "build.close" : "build.open") : "";
@@ -290,7 +328,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
             m_hasTarget = false;
             m_hasSite = false;
             m_lastChoice = -1;
-            HideGhost();
+            HideGhosts();
             ClearPrompt();
             return;
         }
@@ -304,6 +342,12 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
             }
             if (input.GetKeyDown(KeyCode::T))
                 ++m_tilt;
+            if (input.GetKeyDown(KeyCode::U)) {
+                BuildUndoCommand command;
+                SerializedValue data;
+                if (data.Store(command))
+                    Session::client.Send(data);
+            }
         }
 
         /// без инструмента нужны только двери: нет построек - нечего искать
@@ -312,7 +356,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
             m_hasTarget = false;
             m_hasSite = false;
             m_lastChoice = -1;
-            HideGhost();
+            HideGhosts();
             UpdatePrompt(isActive);
             return;
         }
@@ -373,9 +417,17 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         UpdateTarget(hitStructure, hitPosition, hitNormal);
 
         m_hasSite = false;
-        if (isActive)
+        if (isActive) {
+            FindUnfinished(origin);
+            if (!m_hasTarget && isHit && hitStructure is null)
+                FindBuriedTarget(origin, direction, Math::Min((hitPosition - origin).Length() + buriedDepth, reach));
             UpdateSite(origin, direction, hitPosition, hitNormal, hitStructure, isHit);
-        UpdateGhost();
+        }
+        else {
+            m_nearStructures.resize(0);
+            m_nearParts.resize(0);
+        }
+        UpdateGhosts();
     }
 
     /// false - прицел ни во что не упёрся
@@ -420,6 +472,113 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         m_hasTarget = true;
         m_targetGrid = structure.grid.record.id;
         m_targetPart = structure.grid.record.parts[shape.index].id;
+    }
+
+    private void CollectFrames()
+    {
+        if (m_frameRevision == Structures::local.GetRevision())
+            return;
+
+        m_frameRevision = Structures::local.GetRevision();
+        m_frameStructures.resize(0);
+        m_frameParts.resize(0);
+        for (uint i = 0; i < Structures::local.GetCount(); ++i) {
+            Structure@ structure = Structures::local.Get(i);
+            for (uint j = 0; j < structure.grid.shapes.size(); ++j) {
+                if (structure.grid.record.parts[j].installed >= structure.grid.shapes[j].definition.total)
+                    continue;
+                m_frameStructures.pushBack(structure);
+                m_frameParts.pushBack(j);
+            }
+        }
+    }
+
+    /// Недостроенные детали рядом, от ближней к дальней
+    private void FindUnfinished(const FVector3&in origin)
+    {
+        CollectFrames();
+        m_nearStructures.resize(0);
+        m_nearParts.resize(0);
+        m_nearDistances.resize(0);
+
+        for (uint i = 0; i < m_frameParts.size(); ++i) {
+            Structure@ structure = m_frameStructures[i];
+            /// постройку убрали вместе с телом
+            if (m_frameParts[i] >= structure.grid.shapes.size())
+                continue;
+
+            const FVector3 position = structure.ToWorld(Structures::local.GetBodyOrigin(), structure.grid.shapes[m_frameParts[i]].position);
+            const float distance = (position - origin).Length();
+            uint place = m_nearDistances.size();
+            while (place > 0 && m_nearDistances[place - 1] > distance)
+                --place;
+            if (distance > unfinishedDistance || place >= unfinishedCount)
+                continue;
+
+            m_nearStructures.pushBack(structure);
+            m_nearParts.pushBack(0);
+            m_nearDistances.pushBack(0.0f);
+            for (uint j = m_nearParts.size() - 1; j > place; --j) {
+                @m_nearStructures[j] = m_nearStructures[j - 1];
+                m_nearParts[j] = m_nearParts[j - 1];
+                m_nearDistances[j] = m_nearDistances[j - 1];
+            }
+            @m_nearStructures[place] = structure;
+            m_nearParts[place] = m_frameParts[i];
+            m_nearDistances[place] = distance;
+
+            if (m_nearParts.size() > unfinishedCount) {
+                m_nearStructures.resize(unfinishedCount);
+                m_nearParts.resize(unfinishedCount);
+                m_nearDistances.resize(unfinishedCount);
+            }
+        }
+    }
+
+    /// Прицел упёрся в грунт: недостроенная деталь, в которую взгляд входит не дальше length
+    private void FindBuriedTarget(const FVector3&in origin, const FVector3&in direction, float length)
+    {
+        float nearest = length;
+        for (uint i = 0; i < m_nearParts.size(); ++i) {
+            Structure@ structure = m_nearStructures[i];
+            const FVector3 start = structure.ToGrid(Structures::local.GetBodyOrigin(), origin);
+            const FVector3 along = structure.grid.record.rotation.Inverse() * direction;
+            const BuildShape@ shape = structure.grid.shapes[m_nearParts[i]];
+            for (uint j = 0; j < shape.boxes.size(); ++j) {
+                const float distance = CastBox(shape.boxes[j].min, shape.boxes[j].max, start, along);
+                if (distance < 0.0f || distance >= nearest)
+                    continue;
+
+                nearest = distance;
+                m_hasTarget = true;
+                m_targetGrid = structure.grid.record.id;
+                m_targetPart = structure.grid.record.parts[shape.index].id;
+            }
+        }
+    }
+
+    /// Расстояние по лучу до коробки, -1 - мимо
+    private float CastBox(const FVector3&in low, const FVector3&in high, const FVector3&in start, const FVector3&in along) const
+    {
+        float enter = 0.0f;
+        float leave = 1000.0f;
+        for (int i = 0; i < 3; ++i) {
+            const float from = i == 0 ? start.x : (i == 1 ? start.y : start.z);
+            const float step = i == 0 ? along.x : (i == 1 ? along.y : along.z);
+            const float near = i == 0 ? low.x : (i == 1 ? low.y : low.z);
+            const float far = i == 0 ? high.x : (i == 1 ? high.y : high.z);
+            if (Math::Abs(step) < 0.0001f) {
+                if (from < near || from > far)
+                    return -1.0f;
+                continue;
+            }
+
+            const float a = (near - from) / step;
+            const float b = (far - from) / step;
+            enter = Math::Max(enter, Math::Min(a, b));
+            leave = Math::Min(leave, Math::Max(a, b));
+        }
+        return enter <= leave ? enter : -1.0f;
     }
 
     private void ToggleDoor()
@@ -707,77 +866,73 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
 
     /// ------------------------------------------ силуэт ------------------------------------------
 
-    private void HideGhost()
+    private void HideGhosts()
     {
-        if (m_ghost !is null && m_ghostState != 0)
-            m_ghost.SetEnabled(false);
-        m_ghostState = 0;
+        m_nearStructures.resize(0);
+        m_nearParts.resize(0);
+        m_ghost.Hide();
+        for (uint i = 0; i < m_unfinished.size(); ++i)
+            m_unfinished[i].Hide();
     }
 
-    private void DestroyGhost()
+    private void UpdateGhosts()
     {
-        if (m_ghost !is null)
-            m_ghost.Destroy();
-        @m_ghost = null;
-        m_ghostParts.clear();
-        m_ghostType = "";
-    }
+        UpdateUnfinished();
 
-    private void UpdateGhost()
-    {
-        if (!m_hasSite) {
-            HideGhost();
+        BuildPartDefinition@ definition = m_hasSite ? BuildParts::Find(m_part.type) : null;
+        if (definition is null) {
+            m_ghost.Hide();
             return;
-        }
-
-        if (m_ghost is null || !(m_ghostType == m_part.type)) {
-            DestroyGhost();
-            CreateGhost();
-        }
-        if (m_ghost is null)
-            return;
-
-        const int state = m_isValid ? 1 : 2;
-        if (state != m_ghostState) {
-            m_ghostState = state;
-            m_ghost.SetEnabled(true);
-            for (uint i = 0; i < m_ghostParts.size(); ++i) {
-                Mesh3D@ mesh = cast<Mesh3D@>(m_ghostParts[i].GetComponent("Mesh3D"));
-                if (mesh !is null)
-                    mesh.SetMaterial(Path(m_isValid ? "Voidworks/Materials/Building/GhostValid.mat" : "Voidworks/Materials/Building/GhostInvalid.mat"));
-            }
         }
 
         const FVector3 center = FVector3(float(m_part.x), float(m_part.y), float(m_part.z)) * BuildMath::UNIT;
-        Transform@ transform = m_ghost.GetTransform();
-        transform.SetGlobalTranslation(Structures::local.GetBodyOrigin() + m_sitePosition + m_siteRotation * center);
-        transform.SetQuaternion(m_siteRotation * BuildMath::GetQuaternion(m_part.rotation));
+        m_ghost.Show(gameObject.GetScene(), definition, m_isValid ? "Valid" : "Invalid",
+            Structures::local.GetBodyOrigin() + m_sitePosition + m_siteRotation * center, m_siteRotation * BuildMath::GetQuaternion(m_part.rotation));
     }
 
-    private void CreateGhost()
+    /// Деталь держится за свой силуэт, пока она среди ближайших: порядок по расстоянию меняется на каждом шаге
+    private void UpdateUnfinished()
     {
-        BuildPartDefinition@ definition = BuildParts::Find(m_part.type);
-        if (definition is null)
-            return;
+        for (uint i = 0; i < m_unfinished.size(); ++i)
+            m_unfinished[i].isUsed = false;
 
-        GameObject@ stale = gameObject.GetScene().FindOrInstanceGameObject("Build Ghost");
-        if (stale !is null)
-            stale.Destroy();
+        for (int pass = 0; pass < 2; ++pass) {
+            for (uint i = 0; i < m_nearParts.size(); ++i) {
+                const uint grid = m_nearStructures[i].grid.record.id;
+                const uint part = m_nearStructures[i].grid.record.parts[m_nearParts[i]].id;
+                PartGhost@ free;
+                PartGhost@ own;
+                for (uint j = 0; j < m_unfinished.size(); ++j) {
+                    if (m_unfinished[j].grid == grid && m_unfinished[j].part == part)
+                        @own = m_unfinished[j];
+                    else if (!m_unfinished[j].isUsed)
+                        @free = m_unfinished[j];
+                }
 
-        @m_ghost = gameObject.GetScene().InstanceGameObject("Build Ghost");
-        if (m_ghost is null)
-            return;
+                if (own is null && pass == 1 && free !is null) {
+                    @own = free;
+                    own.grid = grid;
+                    own.part = part;
+                }
+                if (own is null || own.isUsed)
+                    continue;
 
-        for (uint i = 0; i < definition.visuals.size(); ++i) {
-            GameObject@ object = m_ghost.CreateChild("Visual");
-            Mesh3D@ mesh = cast<Mesh3D@>(object.GetOrCreateComponent("Mesh3D"));
-            mesh.meshPath = Path(definition.visuals[i].model);
-            mesh.castShadows = false;
-            m_ghostParts.pushBack(object);
+                own.isUsed = true;
+                ShowUnfinished(own, m_nearStructures[i], m_nearStructures[i].grid.shapes[m_nearParts[i]]);
+            }
         }
 
-        m_ghostType = m_part.type;
-        m_ghostState = -1;
+        for (uint i = 0; i < m_unfinished.size(); ++i) {
+            if (!m_unfinished[i].isUsed)
+                m_unfinished[i].Hide();
+        }
+    }
+
+    private void ShowUnfinished(PartGhost@ ghost, Structure@ structure, const BuildShape@ shape)
+    {
+        const bool isTarget = m_hasTarget && m_targetGrid == ghost.grid && m_targetPart == ghost.part;
+        ghost.Show(gameObject.GetScene(), shape.definition, isTarget ? "Target" : "Unfinished",
+            structure.ToWorld(Structures::local.GetBodyOrigin(), shape.position), structure.grid.record.rotation * shape.orientation);
     }
 
     /// ------------------------------------------ консоль ------------------------------------------

@@ -1,0 +1,45 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-o:asset
+		-v:type
+			-s:FileMaterialResource
+		-o:ptr
+			-o:data
+				-v:type
+					-s:MaterialData
+				-o:ptr
+					-o:defaultShader
+						-v:shaderPath
+							-s:Voidworks/Shaders/BuildXray.srsl
+						-a:uniforms
+							-k:i
+								-o:d
+									-v:id
+										-s:hiddenAlpha
+									-v:type
+										-s:Float
+									-v:value
+										-f:0.45
+							-k:i
+								-o:d
+									-v:id
+										-s:visibleAlpha
+									-v:type
+										-s:Float
+									-v:value
+										-f:0
+							-k:i
+								-o:d
+									-v:id
+										-s:xrayColor
+									-v:type
+										-s:Vec3
+									-o:value
+										-v:x
+											-f:0.2
+										-v:y
+											-f:0.9
+										-v:z
+											-f:0.35

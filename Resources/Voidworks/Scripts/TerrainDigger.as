@@ -1,8 +1,8 @@
 /// Копание ландшафта: ЛКМ - вырезать грунт, ПКМ - насыпать, в точке, куда смотрит камера (до reach метров).
-/// Кисть мыши - копающего инструмента в руке (Items.json: tool dig, digRadius, digStrength; каждое срабатывание
-/// изнашивает его), без него - handRadius и handStrength.
+/// Копает только инструмент в руке (Items.json: tool dig, digRadius, digStrength, digInterval), каждый взмах изнашивает его.
+/// Насыпать можно и руками: кисть fillRadius и fillStrength.
 /// Выкопанный мышью грунт - предметы по материалу под кистью (Ground.as) в рюкзак, засыпка тратит грунт из инвентаря
-/// (Items.json: fillVolume). Материал насыпанного решает шейдер плотности тела, а не потраченный предмет.
+/// (Items.json: fillVolume) - тот, что подходит материалу под кистью (Ground::GetFillItem).
 /// Своя правка применяется сразу и уходит серверу командой TerrainEditCommand; сервер (NetworkConsole) запоминает ее
 /// и рассылает игрокам, подписанным на то же тело.
 /// Игрок подписан на правки своего опорного тела: при входе в игру и смене опорного тела он просит сервер
@@ -44,6 +44,12 @@ namespace TerrainEdits
     {
         return digger is null ? null : digger.GetTerrain();
     }
+
+    /// Что сделают кнопки мыши с грунтом под прицелом, пусто - ничего
+    String GetPrompt()
+    {
+        return digger is null ? "" : digger.GetPrompt();
+    }
 }
 
 class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
@@ -51,18 +57,17 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     EntityRef<GameObject> camera;
     EntityRef<GameObject> solarSystem;
 
-    float reach = 10.0f;
+    float reach = 5.0f;
     /// кисть консольной команды dig
     float radius = 2.0f;
     /// на сколько метров сдвигается поверхность в центре кисти за одно срабатывание
     float strength = 0.5f;
-    /// кисть мыши без копающего инструмента
-    float handRadius = 1.0f;
-    float handStrength = 0.1f;
-    /// пока кнопка зажата, кисть срабатывает раз в interval секунд
-    float interval = 0.15f;
-    /// кисть срабатывает чаще, чем звучит
-    float soundInterval = 0.45f;
+    /// Засыпка: кисть и секунд между срабатываниями, пока кнопка зажата. Кисть меньше метра (шаг сетки плотности) может не
+    /// задеть ни одной её точки
+    float fillRadius = 1.2f;
+    float fillStrength = 0.15f;
+    float fillInterval = 0.5f;
+    float promptInterval = 0.25f;
     float waterReach = 50.0f;
 
     /// тело, на правки которого подписан игрок; пусто - не подписан
@@ -70,7 +75,11 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     private CelestialBody@ m_subscribedBodyHandle;
     private bool m_isSynced = false;
     private float m_cooldown = 0.0f;
-    private float m_soundTimer = 0.0f;
+    private String m_prompt;
+    private float m_promptTimer = 0.0f;
+    /// в панели выбран грунт для засыпки; верно для PlayerInventory::GetRevision m_selectionRevision
+    private bool m_isFillSelected = false;
+    private uint m_selectionRevision = 0xffffffff;
     /// команда water: м³ в секунду и сколько секунд ещё лить
     private float m_waterRate = 0.0f;
     private float m_waterTime = 0.0f;
@@ -82,8 +91,9 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     /// выкопанное, ещё не отправленное серверу: доли штук предметов m_yieldItems
     private Vector<String> m_yieldItems;
     private Vector<float> m_yieldAmounts;
-    /// м³ засыпки, уже оплаченные грунтом
+    /// м³ засыпки, уже оплаченные предметом m_fillItem
     private float m_fillCredit = 0.0f;
+    private String m_fillItem;
     /// последняя непустая проба грунта под кистью мыши, в координатах террейна
     private TerrainMaterialSample m_lastSample;
     private FVector3 m_lastSamplePosition;
@@ -93,6 +103,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
     private uint m_waterResetUpdates = 0;
 
     private CelestialSystem@ m_system;
+    private LayerMask m_anyLayers;
 
     void Awake()
     {
@@ -197,12 +208,17 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         UpdatePour(dt);
 
         m_cooldown -= dt;
-        if (!m_isSynced || m_cooldown > 0.0f)
-            return;
 
         Input@ input = Input::Instance();
-        if (input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || TerrainObjectsNetwork::IsHarvesting() || PlayerControl::IsBlocked()
-            || Building::IsActive())
+        if (!m_isSynced || input.IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || TerrainObjectsNetwork::IsHarvesting()
+            || PlayerControl::IsBlocked() || Building::IsActive()) {
+            ClearPrompt();
+            return;
+        }
+
+        ItemDefinition@ tool = GetDigTool();
+        UpdatePrompt(tool, dt);
+        if (m_cooldown > 0.0f)
             return;
 
         const bool isDigging = input.GetMouse(MouseCode::MouseLeft);
@@ -210,8 +226,96 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         if (isDigging == isFilling)
             return;
 
-        if (Edit(isFilling))
-            m_cooldown = interval;
+        if (isDigging && tool is null) {
+            FVector3 ground;
+            if (input.GetMouseDown(MouseCode::MouseLeft) && FindGround(ground))
+                Notify("notice.need_dig_tool");
+            return;
+        }
+
+        if (Edit(tool, isFilling))
+            m_cooldown = isFilling ? fillInterval : tool.digInterval;
+    }
+
+    String GetPrompt() const
+    {
+        return m_prompt;
+    }
+
+    /// null - в руке нет копающего инструмента
+    private ItemDefinition@ GetDigTool() const
+    {
+        ItemDefinition@ held = PlayerItems::local !is null ? PlayerItems::local.GetHeldDefinition() : null;
+        return held !is null && held.tool == "dig" ? held : null;
+    }
+
+    private void ClearPrompt()
+    {
+        m_promptTimer = 0.0f;
+        if (!m_prompt.empty())
+            m_prompt = "";
+    }
+
+    private void UpdatePrompt(const ItemDefinition@ tool, float dt)
+    {
+        PlayerInventory@ inventory = PlayerItems::local;
+        if (inventory !is null && inventory.GetRevision() != m_selectionRevision) {
+            m_selectionRevision = inventory.GetRevision();
+            const ItemDefinition@ selected = Items::Get(inventory.GetSlotItem(inventory.GetSelected()));
+            m_isFillSelected = selected !is null && selected.fillVolume > 0.0f;
+            m_promptTimer = 0.0f;
+        }
+
+        if (inventory is null || (tool is null && !m_isFillSelected)) {
+            ClearPrompt();
+            return;
+        }
+
+        m_promptTimer -= dt;
+        if (m_promptTimer > 0.0f)
+            return;
+        m_promptTimer = promptInterval;
+
+        FVector3 ground;
+        Terrain@ terrain = GetTerrain();
+        if (terrain is null || !FindGround(ground)) {
+            ClearPrompt();
+            return;
+        }
+
+        /// проба пуста, пока чанк перестраивается: подсказка остаётся прежней
+        TerrainMaterialSample sample = terrain.SampleMaterial(terrain.ToTerrainSpace(ground), fillRadius);
+        if (sample.GetCount() == 0)
+            return;
+
+        String text;
+        if (tool !is null && Ground::GetHardShare(sample, tool.digPower) <= Ground::HARD_SHARE)
+            text = Localization::Get("hud.dig");
+
+        ItemDefinition@ needed;
+        const ItemDefinition@ fill = FindFillItem(inventory, sample, needed);
+        if (fill !is null)
+            text += (text.empty() ? "" : "   ") + Localization::Get("hud.fill", "item", Items::GetNameLink(fill.id));
+        m_prompt = text;
+    }
+
+    /// Грунт под прицелом. false - его нет или его заслоняет постройка
+    private bool FindGround(FVector3&out position) const
+    {
+        GameObject@ cameraObject = camera.get();
+        if (cameraObject is null)
+            return false;
+
+        Transform@ cameraTransform = cameraObject.GetTransform();
+        const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
+        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(cameraTransform.GetGlobalTranslation(), direction, reach, m_anyLayers);
+        if (hit is null || !hit.hasValue())
+            return false;
+        if (Structures::local !is null && Structures::local.FindByObject(hit.get().GetSceneObject()) !is null)
+            return false;
+
+        position = hit.get().position;
+        return true;
     }
 
     bool IsSynced() const
@@ -426,40 +530,20 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         return true;
     }
 
-    private bool Edit(bool isAdditive)
+    /// tool нужен только для копания
+    private bool Edit(const ItemDefinition@ tool, bool isAdditive)
     {
-        GameObject@ cameraObject = camera.get();
-        if (cameraObject is null || m_system is null)
+        CelestialBody@ body = m_system is null ? null : m_system.referenceBody.get();
+        Terrain@ terrain = body is null ? null : FindTerrain(body);
+        FVector3 ground;
+        if (terrain is null || PlayerItems::local is null || !FindGround(ground))
             return false;
-
-        CelestialBody@ body = m_system.referenceBody.get();
-        if (body is null)
-            return false;
-
-        Terrain@ terrain = FindTerrain(body);
-        if (terrain is null)
-            return false;
-
-        Transform@ cameraTransform = cameraObject.GetTransform();
-        const FVector3 origin = cameraTransform.GetGlobalTranslation();
-        const FVector3 direction = cameraTransform.TransformDirection(FVector3(0.0f, 0.0f, 1.0f));
-
-        Optional<RayCastHit>@ hit = RayCast3D::Instance().CastSingle(origin, direction, reach, LayerMask());
-        if (hit is null || !hit.hasValue())
-            return false;
-
-        /// пол и стены заслоняют грунт
-        if (Structures::local !is null && Structures::local.FindByObject(hit.get().GetSceneObject()) !is null)
-            return false;
-
-        ItemDefinition@ held = PlayerItems::local !is null ? PlayerItems::local.GetHeldDefinition() : null;
-        const bool hasTool = held !is null && held.tool == "dig";
 
         TerrainEditCommand command;
         command.body = body.GetGameObject().GetName();
-        command.position = terrain.ToTerrainSpace(hit.get().position);
-        command.radius = hasTool ? held.digRadius : handRadius;
-        command.strength = hasTool ? held.digStrength : handStrength;
+        command.position = terrain.ToTerrainSpace(ground);
+        command.radius = isAdditive ? fillRadius : tool.digRadius;
+        command.strength = isAdditive ? fillStrength : tool.digStrength;
         command.isAdditive = isAdditive;
 
         const float volume = Ground::GetEditVolume(command.radius, command.strength);
@@ -468,7 +552,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
             m_lastSample = sample;
             m_lastSamplePosition = command.position;
         }
-        else if (!isAdditive) {
+        else {
             /// Чанк под кистью ещё перестраивается после прошлой правки, и проба пуста
             if (m_lastSample.GetCount() == 0 || (m_lastSamplePosition - command.position).Length() > command.radius)
                 return false;
@@ -476,12 +560,15 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         }
 
         if (isAdditive) {
-            if (!PayFill(volume)) {
-                Notify("notice.no_fill");
+            ItemDefinition@ needed;
+            const ItemDefinition@ fill = FindFillItem(PlayerItems::local, sample, needed);
+            if (fill is null || !PayFill(fill, volume)) {
+                if (needed !is null && Vitals::local !is null)
+                    Vitals::local.Notify(Localization::Get("notice.no_fill", "item", Items::GetNameLink(needed.id)));
                 return true;
             }
         }
-        else if (Ground::GetHardShare(sample, hasTool ? held.digPower : 0) > Ground::HARD_SHARE) {
+        else if (Ground::GetHardShare(sample, tool.digPower) > Ground::HARD_SHARE) {
             Notify("notice.ground_too_hard");
             return true;
         }
@@ -493,18 +580,12 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         if (data.Store(command))
             Session::client.Send(data);
 
-        m_soundTimer -= interval;
-        if (m_soundTimer <= 0.0f) {
-            m_soundTimer = soundInterval;
-            Sounds::PlayNext("dig", 0.6f);
-        }
+        Sounds::PlayNext("dig", 0.6f);
+        if (isAdditive)
+            return true;
 
-        if (hasTool)
-            PlayerItems::local.UseHeldTool(1);
-
-        if (!isAdditive)
-            AddYield(sample, volume, hit.get().position, terrain.GetUpDirection(hit.get().position));
-
+        PlayerItems::local.UseHeldTool(1);
+        AddYield(sample, volume, ground, terrain.GetUpDirection(ground));
         return true;
     }
 
@@ -551,20 +632,20 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         return int(m_yieldItems.size()) - 1;
     }
 
-    /// Засыпка платит грунтом (Items.json: fillVolume) - выбранным в панели, иначе первым из инвентаря; лишнее
-    /// за последнюю штуку идёт в следующие засыпки. Хватает только на часть - насыпается всё равно
-    private bool PayFill(float volume)
+    /// Засыпка платит предметом definition; лишнее за последнюю штуку идёт в следующие засыпки им же. Хватает только на
+    /// часть - насыпается всё равно
+    private bool PayFill(const ItemDefinition@ definition, float volume)
     {
+        if (!(m_fillItem == definition.id)) {
+            m_fillItem = definition.id;
+            m_fillCredit = 0.0f;
+        }
         if (m_fillCredit >= volume) {
             m_fillCredit -= volume;
             return true;
         }
 
         PlayerInventory@ inventory = PlayerItems::local;
-        ItemDefinition@ definition = inventory !is null ? FindFillItem(inventory) : null;
-        if (definition is null)
-            return false;
-
         const uint needed = uint(Math::Ceiling((volume - m_fillCredit) / definition.fillVolume));
         const uint available = inventory.CountItem(definition.id);
         const uint count = needed < available ? needed : available;
@@ -575,18 +656,34 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         return true;
     }
 
-    private ItemDefinition@ FindFillItem(PlayerInventory@ inventory)
+    /// Грунт из инвентаря, подходящий пробе sample: выбранный в панели, иначе для материала, которого в ней больше.
+    /// null - такого при себе нет; needed - что нужно главному материалу
+    private ItemDefinition@ FindFillItem(PlayerInventory@ inventory, const TerrainMaterialSample&in sample, ItemDefinition@&out needed) const
     {
-        ItemDefinition@ selected = Items::Get(inventory.GetSlotItem(inventory.GetSelected()));
-        if (selected !is null && selected.fillVolume > 0.0f)
-            return selected;
+        const String selected = inventory.GetSlotItem(inventory.GetSelected());
+        ItemDefinition@ found;
+        float foundWeight = 0.0f;
+        float neededWeight = 0.0f;
+        for (uint i = 0; i < sample.GetCount(); ++i) {
+            ItemDefinition@ definition = Ground::GetFillItem(sample.GetId(i));
+            if (definition is null)
+                continue;
 
-        for (uint i = 0; i < inventory.GetSlotsCount(); ++i) {
-            ItemDefinition@ definition = Items::Get(inventory.GetSlotItem(i));
-            if (definition !is null && definition.fillVolume > 0.0f)
+            const float weight = sample.GetWeightAt(i);
+            if (weight > neededWeight) {
+                neededWeight = weight;
+                @needed = definition;
+            }
+            if (weight < Ground::FILL_SHARE || inventory.CountItem(definition.id) == 0)
+                continue;
+            if (definition.id == selected)
                 return definition;
+            if (weight > foundWeight) {
+                foundWeight = weight;
+                @found = definition;
+            }
         }
-        return null;
+        return found;
     }
 
     private void Notify(const String&in textId)

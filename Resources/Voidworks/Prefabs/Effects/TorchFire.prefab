@@ -252,6 +252,11 @@ use numeric depth: false
 																				-f:1
 																			-v:value
 																				-f:1
+													-o:externalForces
+														-v:enabled
+															-b:true
+														-v:windInfluence
+															-f:0.3
 													-o:noise
 														-o:strength
 															-v:constantMin
@@ -491,6 +496,11 @@ use numeric depth: false
 																				-f:1
 																			-v:value
 																				-f:1
+													-o:externalForces
+														-v:enabled
+															-b:true
+														-v:windInfluence
+															-f:1
 													-o:noise
 														-o:strength
 															-v:constantMin
@@ -775,6 +785,11 @@ use numeric depth: false
 																				-f:1
 																			-v:value
 																				-f:1
+													-o:externalForces
+														-v:enabled
+															-b:true
+														-v:windInfluence
+															-f:1.2
 													-o:noise
 														-v:enabled
 															-b:true

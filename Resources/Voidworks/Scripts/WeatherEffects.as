@@ -14,6 +14,9 @@ class PrecipitationEmitter
 {
     /// время, за которое частицы долетают от эмиттера до уровня наблюдателя, с
     float leadTime = 0.0f;
+    /// как быстро ветер увлекает частицы, 1/с: externalForces.windInfluence в префабе
+    float windInfluence = 0.0f;
+    float maxWindDrift = 45.0f;
 
     private ParticleSystem@ m_particles;
     private Transform@ m_transform;
@@ -36,6 +39,17 @@ class PrecipitationEmitter
     bool IsActive() const
     {
         return m_scale > 0.0f;
+    }
+
+    /// На сколько ветер сносит частицу, пока она падает до уровня наблюдателя: скорость растет до ветра по экспоненте
+    FVector3 GetWindDrift(const FVector3&in wind) const
+    {
+        if (windInfluence <= 0.0f)
+            return FVector3::Zero();
+
+        const FVector3 drift = wind * (leadTime - (1.0f - Math::Pow(2.7182818f, -windInfluence * leadTime)) / windInfluence);
+        const float distance = drift.Length();
+        return distance > maxWindDrift ? drift * (maxWindDrift / distance) : drift;
     }
 
     void SetIntensity(float scale)
@@ -96,6 +110,8 @@ class WeatherEffects
     private float m_lastOffsetZ = 0.0f;
     private bool m_hasLastOffset = false;
     private float m_maxLeadDistance = 40.0f;
+    /// средний ветер у наблюдателя, м/с
+    private FVector3 m_wind;
 
     private TerrainGrass@ m_grass;
     private float m_grassDensity = -1.0f;
@@ -109,6 +125,8 @@ class WeatherEffects
         m_snow.Initialize(snowObject);
         m_rain.leadTime = rainLeadTime;
         m_snow.leadTime = snowLeadTime;
+        m_rain.windInfluence = 1.0f;
+        m_snow.windInfluence = 2.0f;
         m_maxLeadDistance = maxLeadDistance;
         m_hasLastOffset = false;
     }
@@ -147,16 +165,21 @@ class WeatherEffects
     }
 
     /// Каждый кадр: эмиттеры идут за наблюдателем с упреждением по его скорости - частицы, рожденные над точкой,
-    /// куда он придет за время их падения, встречают его, а не остаются позади.
+    /// куда он придет за время их падения, встречают его, а не остаются позади - и стоят против ветра.
     /// offset - наблюдатель относительно центра тела: сдвиг начала координат (FloatingOrigin) не дает скачка скорости
     void Follow(const FVector3&in position, float offsetX, float offsetY, float offsetZ, float dt)
     {
         UpdateVelocity(offsetX, offsetY, offsetZ, dt);
 
         if (m_rain.IsActive())
-            m_rain.Follow(LeadPosition(position, m_rain.leadTime));
+            m_rain.Follow(LeadPosition(position, m_rain.leadTime) - m_rain.GetWindDrift(m_wind));
         if (m_snow.IsActive())
-            m_snow.Follow(LeadPosition(position, m_snow.leadTime));
+            m_snow.Follow(LeadPosition(position, m_snow.leadTime) - m_snow.GetWindDrift(m_wind));
+    }
+
+    void SetWind(const FVector3&in wind)
+    {
+        m_wind = wind;
     }
 
     private void UpdateVelocity(float offsetX, float offsetY, float offsetZ, float dt)

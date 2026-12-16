@@ -35,6 +35,8 @@ class PlayerState
     /// по номерам Vitals
     Vector<float> vitals;
     float sickness = 0.0f;
+    /// болен от еды, а не от воды
+    bool isPoisoned = false;
     /// от чего умер (Prologue.json: causes)
     String deathCause;
 }
@@ -254,10 +256,15 @@ class ItemReceived : NetworkMessage
     uint count = 0;
 }
 
-/// Сервер -> игрок: предмет съеден, потребности меняет сам игрок (PlayerVitals)
+/// Сервер -> игрок: предмет или порция блюда съедены (Cooking::GetServing), потребности меняет сам игрок (PlayerVitals)
 class ItemConsumed : NetworkMessage
 {
     String item;
+    float food = 0.0f;
+    float water = 0.0f;
+    float warmth = 0.0f;
+    float sicknessChance = 0.0f;
+    float sicknessTime = 0.0f;
 }
 
 /// Наполнить у воды один предмет ячейки slot (Items.json: filledItem). Воду под прицелом проверяет игрок:

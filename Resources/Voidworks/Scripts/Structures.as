@@ -34,16 +34,18 @@ namespace Structures
     }
 }
 
-/// Площадки без травы, от ближней к дальней: в шейдере их не больше MAX_FOOTPRINTS
+/// Площадки, на которых трава не растёт или ниже, от ближней к дальней: в шейдере их не больше MAX_FOOTPRINTS
 class StructureFootprints
 {
     private Vector<FVector3> m_centers;
     private Vector<FVector3> m_axesX;
     private Vector<FVector3> m_axesZ;
     private Vector<float> m_distances;
+    private Vector<float> m_heights;
 
-    /// center - относительно центра тела, halfX и halfZ - половины сторон, distance - до игрока
-    void Add(const FVector3&in center, const Quaternion&in rotation, float halfX, float halfZ, float distance)
+    /// center - относительно центра тела, halfX и halfZ - половины сторон, distance - до игрока, height - доля высоты травы
+    /// в центре круга, 0 - прямоугольник без травы
+    void Add(const FVector3&in center, const Quaternion&in rotation, float halfX, float halfZ, float distance, float height = 0.0f)
     {
         uint place = m_distances.size();
         while (place > 0 && m_distances[place - 1] > distance)
@@ -55,6 +57,7 @@ class StructureFootprints
         m_axesX.pushBack(rotation * FVector3(1.0f / halfX, 0.0f, 0.0f));
         m_axesZ.pushBack(rotation * FVector3(0.0f, 0.0f, 1.0f / halfZ));
         m_distances.pushBack(distance);
+        m_heights.pushBack(height);
         for (uint i = m_distances.size() - 1; i > place; --i)
             Swap(i, i - 1);
 
@@ -63,6 +66,7 @@ class StructureFootprints
             m_axesX.resize(Structures::MAX_FOOTPRINTS);
             m_axesZ.resize(Structures::MAX_FOOTPRINTS);
             m_distances.resize(Structures::MAX_FOOTPRINTS);
+            m_heights.resize(Structures::MAX_FOOTPRINTS);
         }
     }
 
@@ -70,7 +74,7 @@ class StructureFootprints
     {
         ShaderGlobals@ globals = ShaderGlobals::Instance();
         for (uint i = 0; i < m_centers.size(); ++i) {
-            globals.SetArrayElement("footprintCenters", i, m_centers[i].x, m_centers[i].y, m_centers[i].z, 0.0f);
+            globals.SetArrayElement("footprintCenters", i, m_centers[i].x, m_centers[i].y, m_centers[i].z, m_heights[i]);
             globals.SetArrayElement("footprintAxesX", i, m_axesX[i].x, m_axesX[i].y, m_axesX[i].z, 0.0f);
             globals.SetArrayElement("footprintAxesZ", i, m_axesZ[i].x, m_axesZ[i].y, m_axesZ[i].z, 0.0f);
         }
@@ -83,6 +87,9 @@ class StructureFootprints
         const FVector3 axisX = m_axesX[a];
         const FVector3 axisZ = m_axesZ[a];
         const float distance = m_distances[a];
+        const float height = m_heights[a];
+        m_heights[a] = m_heights[b];
+        m_heights[b] = height;
         m_centers[a] = m_centers[b];
         m_axesX[a] = m_axesX[b];
         m_axesZ[a] = m_axesZ[b];
@@ -211,6 +218,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     private FVector3 m_footprintsPlayer;
     /// сколько предметов лежало в мире: площадка есть и у них (ItemDefinition::footprint)
     private uint m_footprintsItems = 0;
+    private uint64 m_footprintsPlants = 0;
 
     /// всё, кроме построек: луч, начатый внутри коробки детали, из неё не вышел бы
     private LayerMask m_groundLayers;
@@ -1008,8 +1016,14 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             m_areFootprintsDirty = true;
         }
 
+        const uint64 plants = TerrainObjectsNetwork::local !is null ? TerrainObjectsNetwork::local.GetInstancesRevision() : 0;
+        if (plants != m_footprintsPlants) {
+            m_footprintsPlants = plants;
+            m_areFootprintsDirty = true;
+        }
+
         const FVector3 player = gameObject.GetTransform().GetGlobalTranslation() - GetBodyOrigin();
-        if (!m_areFootprintsDirty && (player - m_footprintsPlayer).Length() < 10.0f)
+        if (!m_areFootprintsDirty && (player - m_footprintsPlayer).Length() < 5.0f)
             return;
 
         m_areFootprintsDirty = false;
@@ -1018,6 +1032,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         StructureFootprints footprints;
         if (PlayerItems::local !is null)
             PlayerItems::local.CollectFootprints(footprints, player);
+        if (TerrainObjectsNetwork::local !is null)
+            TerrainObjectsNetwork::local.CollectFootprints(footprints, player);
 
         for (uint i = 0; i < m_structures.size(); ++i) {
             const BuildGridRecord@ record = m_structures[i].grid.record;

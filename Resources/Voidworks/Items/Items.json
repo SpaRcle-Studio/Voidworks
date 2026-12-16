@@ -44,7 +44,47 @@
         {
             "id": "berries", "category": "food", "icon": "Voidworks/Textures/Items/berries.png",
             "droppedScale": 3.5, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Berries.prefab", "food": 0.08, "water": 0.08,
-            "unidentified": true
+            "foodKind": "berry", "cooked": 0.1, "unidentified": true
+        },
+        {
+            "id": "wild_carrot", "category": "food", "icon": "Voidworks/Textures/Items/wild_carrot.png",
+            "droppedScale": 2, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/WildCarrot.prefab",
+            "food": 0.05, "water": 0.02, "sicknessChance": 0.1, "foodKind": "root", "cooked": 0.12, "unidentified": true
+        },
+        {
+            "id": "cattail_root", "category": "food", "icon": "Voidworks/Textures/Items/cattail_root.png",
+            "droppedScale": 1.8, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/CattailRoot.prefab",
+            "food": 0.04, "sicknessChance": 0.35, "foodKind": "root", "cooked": 0.14, "unidentified": true
+        },
+        {
+            "id": "rye_grain", "category": "food", "icon": "Voidworks/Textures/Items/rye_grain.png",
+            "droppedScale": 2.2, "maxStack": 32, "prefab": "Voidworks/Prefabs/Items/RyeGrain.prefab",
+            "foodKind": "grain", "cooked": 0.12
+        },
+        {
+            "id": "bolete", "category": "food", "icon": "Voidworks/Textures/Items/bolete.png",
+            "droppedScale": 2, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Bolete.prefab",
+            "food": 0.05, "sicknessChance": 0.1, "foodKind": "mushroom", "cooked": 0.11, "unidentified": true
+        },
+        {
+            "id": "chanterelle", "category": "food", "icon": "Voidworks/Textures/Items/chanterelle.png",
+            "droppedScale": 2.2, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Chanterelle.prefab",
+            "food": 0.04, "sicknessChance": 0.1, "foodKind": "mushroom", "cooked": 0.1, "unidentified": true
+        },
+        {
+            "id": "field_mushroom", "category": "food", "icon": "Voidworks/Textures/Items/field_mushroom.png",
+            "droppedScale": 2.2, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/FieldMushroom.prefab",
+            "food": 0.05, "sicknessChance": 0.1, "foodKind": "mushroom", "cooked": 0.1, "unidentified": true
+        },
+        {
+            "id": "fly_agaric", "category": "food", "icon": "Voidworks/Textures/Items/fly_agaric.png",
+            "droppedScale": 2, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/FlyAgaric.prefab",
+            "food": 0.03, "sicknessChance": 0.9, "sicknessTime": 1200, "foodKind": "mushroom", "cooked": 0.06, "cookedSicknessChance": 0.6, "unidentified": true
+        },
+        {
+            "id": "death_cap", "category": "food", "icon": "Voidworks/Textures/Items/death_cap.png",
+            "droppedScale": 2, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/DeathCap.prefab",
+            "food": 0.05, "sicknessChance": 1, "sicknessTime": 2700, "foodKind": "mushroom", "cooked": 0.1, "cookedSicknessChance": 1, "unidentified": true
         },
         {
             "id": "flask", "category": "camp", "icon": "Voidworks/Textures/Items/flask.png",
@@ -71,12 +111,36 @@
         {
             "id": "pot_water", "category": "food", "icon": "Voidworks/Textures/Items/pot_water.png",
             "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotWater.prefab",
-            "water": 0.9, "emptyItem": "pot", "sicknessChance": 0.6, "boiledItem": "pot_boiled"
+            "water": 0.9, "emptyItem": "pot", "sicknessChance": 0.6, "boiledItem": "pot_boiled", "cookware": 6
         },
         {
             "id": "pot_boiled", "category": "food", "icon": "Voidworks/Textures/Items/pot_boiled.png",
             "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotWater.prefab",
-            "water": 0.9, "emptyItem": "pot"
+            "water": 0.9, "emptyItem": "pot", "cookware": 6
+        },
+        {
+            "id": "pot_cooking", "category": "food", "icon": "Voidworks/Textures/Items/pot_cooking.png",
+            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotCooking.prefab", "cookware": 6
+        },
+        {
+            "id": "pot_porridge", "category": "food", "icon": "Voidworks/Textures/Items/pot_porridge.png",
+            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotPorridge.prefab",
+            "food": 0.2, "water": 0.15, "warmth": 0.1, "servings": 3, "emptyItem": "pot"
+        },
+        {
+            "id": "pot_mushroom_soup", "category": "food", "icon": "Voidworks/Textures/Items/pot_mushroom_soup.png",
+            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotMushroomSoup.prefab",
+            "food": 0.2, "water": 0.3, "warmth": 0.15, "servings": 3, "emptyItem": "pot"
+        },
+        {
+            "id": "pot_stew", "category": "food", "icon": "Voidworks/Textures/Items/pot_stew.png",
+            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotStew.prefab",
+            "food": 0.2, "water": 0.3, "warmth": 0.15, "servings": 3, "emptyItem": "pot"
+        },
+        {
+            "id": "pot_compote", "category": "food", "icon": "Voidworks/Textures/Items/pot_compote.png",
+            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotCompote.prefab",
+            "food": 0.2, "water": 0.3, "warmth": 0.1, "servings": 3, "emptyItem": "pot"
         },
         {
             "id": "campfire", "category": "camp", "icon": "Voidworks/Textures/Items/campfire.png",
@@ -124,7 +188,7 @@
         },
         {
             "id": "digging_stick", "category": "tools", "icon": "Voidworks/Textures/Items/digging_stick.png",
-            "maxStack": 1, "holdable": true, "droppedScale": 1.3, "tool": "dig", "durability": 300,
+            "maxStack": 1, "holdable": true, "droppedScale": 1.3, "tool": "dig", "toolSpeed": 3, "durability": 300,
             "digRadius": 1.2, "digStrength": 0.15, "digInterval": 0.7, "prefab": "Voidworks/Prefabs/Items/DiggingStick.prefab"
         },
         {

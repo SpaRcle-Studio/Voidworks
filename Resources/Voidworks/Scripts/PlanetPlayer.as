@@ -285,6 +285,18 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         ApplyFlyMode();
     }
 
+    void LookAt(const FVector3&in target)
+    {
+        const FVector3 view = Norm(target - camera.get().GetTransform().GetGlobalTranslation(), m_forward);
+        const float height = Math::Clamp(view.Dot(m_up), -1.0f, 1.0f);
+        m_forward = Norm(view - m_up * height, m_forward);
+        const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
+        gameObject.GetTransform().SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
+        m_pitch = -Math::Asin(height) * 57.2957795f;
+        /// в полёте тангаж берётся из поворота камеры (UpdateUp)
+        camera.get().GetTransform().SetRotationXYZ(m_pitch, 0.0f, 0.0f);
+    }
+
     /// Взгляд - по касательной в сторону полюса
     private void PlaceAt(const FVector3&in position, const FVector3&in up)
     {

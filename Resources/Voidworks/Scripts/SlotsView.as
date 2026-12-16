@@ -189,7 +189,8 @@ class SlotsView
         const bool isOwn = stack !is null && count > 0 && stack.item == item;
         const float moisture = isOwn ? Drying::GetMoisture(stack.data) : 0.0f;
         const bool isMoist = moisture > 0.0f;
-        m_slots[index].Show(item, Slots::DescribeCount(count),
+        const String fill = isOwn ? Cooking::DescribeFill(item, stack.data) : "";
+        m_slots[index].Show(item, fill.empty() ? Slots::DescribeCount(count) : fill,
             isMoist ? Math::Min(moisture, 0.999f) : (isOwn ? Slots::GetWear(item, stack.data) : 1.0f),
             isHighlighted || (hand !is null && hand.IsDraggedOver(slot)), isMoist);
     }

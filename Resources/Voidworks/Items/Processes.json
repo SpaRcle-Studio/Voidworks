@@ -6,6 +6,7 @@
             "input": "pot_raw", "output": "pot", "minTemperature": 600, "maxTemperature": 1000, "time": 300, "endurance": 40,
             "wetOutput": "shards", "burntOutput": "shards"
         },
-        { "input": "pot_water", "output": "pot_boiled", "minTemperature": 100, "time": 90 }
+        { "input": "pot_water", "output": "pot_boiled", "minTemperature": 100, "time": 90 },
+        { "input": "pot_cooking", "output": "pot_stew", "minTemperature": 100, "time": 150 }
     ]
 }

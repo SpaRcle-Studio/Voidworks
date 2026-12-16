@@ -196,11 +196,22 @@ class ItemsServer
             return;
 
         const String item = m_players.records[index].inventory.slots[slot].item;
+        if (Cooking::IsRaw(item)) {
+            EmptyPot(session, player, index, slot);
+            return;
+        }
+
         ItemDefinition@ definition = Items::Get(item);
         if (definition is null || !definition.IsEdible())
             return;
 
-        if (!definition.emptyItem.empty()) {
+        const ItemConsumed consumed = Cooking::GetServing(item, m_players.records[index].inventory.slots[slot].data);
+        const Vector<String> pieces = Cooking::GetPieces(m_players.records[index].inventory.slots[slot].data);
+
+        if (definition.servings > 0) {
+            Cooking::TakeServing(m_players.records[index].inventory.slots[slot]);
+        }
+        else if (!definition.emptyItem.empty()) {
             if (!m_players.records[index].inventory.ReplaceOne(slot, definition.emptyItem))
                 return;
         }
@@ -211,13 +222,33 @@ class ItemsServer
         SendInventory(session, player, index);
         if (definition.isUnidentified)
             m_players.Learn(session, player, Knowledge::USE, item);
-
-        ItemConsumed consumed;
-        consumed.item = item;
+        for (uint i = 0; i < pieces.size(); ++i) {
+            const ItemDefinition@ piece = Items::Get(pieces[i]);
+            if (piece !is null && piece.isUnidentified)
+                m_players.Learn(session, player, Knowledge::USE, pieces[i]);
+        }
 
         SerializedValue data;
         if (data.Store(consumed))
             session.SendTo(player, data);
+    }
+
+    /// Несваренная еда возвращается в рюкзак, вода остаётся в горшке. Все или ничего: без места горшок не меняется
+    private void EmptyPot(NetworkSession@ session, uint player, uint index, uint slot)
+    {
+        const Vector<ItemStack> before = m_players.records[index].inventory.slots;
+        const Vector<String> pieces = Cooking::GetPieces(before[slot].data);
+        for (uint i = 0; i < pieces.size(); ++i) {
+            if (m_players.records[index].inventory.Add(pieces[i], 1) > 0) {
+                m_players.records[index].inventory.slots = before;
+                SendNotice(session, player, "notice.no_room");
+                return;
+            }
+        }
+
+        m_players.records[index].inventory.slots[slot].item = Cooking::RAW_EMPTIED;
+        m_players.records[index].inventory.slots[slot].data.Clear();
+        SendInventory(session, player, index);
     }
 
     private void Fill(NetworkSession@ session, uint player, uint slot)
@@ -727,7 +758,12 @@ class ItemsServer
             return;
 
         ItemDefinition@ item = Items::Get(m_players.records[index].inventory.slots[request.slot].item);
-        if (item is null || item.boiledItem.empty() || !m_players.records[index].inventory.ReplaceOne(request.slot, item.boiledItem))
+        if (item is null)
+            return;
+
+        if (Cooking::IsRaw(item.id))
+            Cooking::Cook(m_players.records[index].inventory.slots[request.slot]);
+        else if (item.boiledItem.empty() || !m_players.records[index].inventory.ReplaceOne(request.slot, item.boiledItem))
             return;
 
         m_worldItems[worldIndex].burnUntil -= double(fire.boilFuel);

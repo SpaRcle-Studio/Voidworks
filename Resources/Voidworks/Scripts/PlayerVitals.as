@@ -3,7 +3,8 @@
 /// Большой скачок времени делится на шаги не длиннее maxStep, чтобы урон начинался с момента, когда потребность опустела.
 /// Сытость, вода и бодрость убывают со временем; опустевшая потребность отнимает здоровье,
 /// при сытости и воде не ниже wellFedLevel и тепле не ниже половины здоровье восстанавливается.
-/// Еда: съеденный предмет (ItemConsumed от сервера) прибавляет сытость и воду из Items.json.
+/// Еда: съеденный предмет или порция блюда (ItemConsumed от сервера, Cooking.as) прибавляет сытость, воду и тепло и может
+/// отравить.
 /// Вода: под осадками без укрытия сверху вода понемногу прибывает; E на водоёме под прицелом (WaterSystem) - глоток.
 /// Сырая вода (глоток из водоёма, Items.json: sicknessChance) может вызвать болезнь на sicknessDuration: сытость и вода
 /// убывают быстрее, здоровье понемногу уходит и не восстанавливается. Кипячёная вода (PlayerInventory: кипячение на огне)
@@ -73,7 +74,7 @@ namespace Vitals
             return false;
 
         if (local !is null)
-            local.Consume(consumed.item);
+            local.Consume(consumed);
         return true;
     }
 }
@@ -180,6 +181,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private float m_breath = 1.0f;
     /// секунд игрового времени до конца болезни; 0 - здоров
     private float m_sickness = 0.0f;
+    /// болезнь от съеденного, а не от воды
+    private bool m_isPoisoned = false;
     private float m_burnTimer = 0.0f;
     /// чит god: потребности полны, урона нет, перемотка времени не вредит
     private bool m_isImmortal = false;
@@ -259,7 +262,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         if (m_thirst <= 0.0f) return "thirst";
         if (m_hunger <= 0.0f) return "hunger";
         if (m_rest <= 0.0f) return "exhaustion";
-        if (m_sickness > 0.0f) return "sickness";
+        if (m_sickness > 0.0f) return m_isPoisoned ? "poison" : "sickness";
         return "unknown";
     }
 
@@ -283,7 +286,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
             return m_notice;
 
         if (m_sickness > 0.0f)
-            return Localization::Get("condition.sick");
+            return Localization::Get(m_isPoisoned ? "condition.poisoned" : "condition.sick");
 
         const bool isLosingWarmth = m_feltTemperature < comfortTemperature;
         if (isLosingWarmth && m_warmth < 0.25f)
@@ -307,16 +310,14 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         return "";
     }
 
-    void Consume(const String&in item)
+    void Consume(const ItemConsumed@ consumed)
     {
-        ItemDefinition@ definition = Items::Get(item);
-        if (definition is null)
-            return;
-
-        Sounds::Play(definition.food > 0.0f ? "eat" : "drink", 0.7f);
-        Add(Vitals::HUNGER, definition.food);
-        Add(Vitals::THIRST, definition.water);
-        TryGetSick(definition.sicknessChance);
+        const bool isFood = consumed.food > 0.0f;
+        Sounds::Play(isFood ? "eat" : "drink", 0.7f);
+        Add(Vitals::HUNGER, consumed.food);
+        Add(Vitals::THIRST, consumed.water);
+        Add(Vitals::WARMTH, consumed.warmth);
+        TryGetSick(consumed.sicknessChance, consumed.sicknessTime > 0.0f ? consumed.sicknessTime : sicknessDuration, isFood);
     }
 
     bool IsSick() const
@@ -324,14 +325,15 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         return m_sickness > 0.0f;
     }
 
-    private void TryGetSick(float chance)
+    private void TryGetSick(float chance, float duration, bool isFood)
     {
         if (chance <= 0.0f || Random::Instance().Float(0.0f, 1.0f) >= chance)
             return;
 
-        if (m_sickness <= 0.0f)
-            Notify(Localization::Get("notice.got_sick"));
-        m_sickness = sicknessDuration;
+        if (m_sickness <= 0.0f || isFood)
+            Notify(Localization::Get(isFood ? "notice.got_poisoned" : "notice.got_sick"));
+        m_isPoisoned = isFood || (m_isPoisoned && m_sickness > 0.0f);
+        m_sickness = Math::Max(m_sickness, duration);
     }
 
     /// ------------------------------------------ обновление ------------------------------------------
@@ -487,7 +489,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         Sounds::Play("drink", 0.7f);
         Add(Vitals::THIRST, drinkAmount);
         Notify(Localization::Get("notice.drinking"));
-        TryGetSick(drinkSicknessChance);
+        TryGetSick(drinkSicknessChance, sicknessDuration, false);
     }
 
     /// Подсказка под прицелом, пусто - нет
@@ -715,6 +717,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         state.isDead = m_isDead;
         state.deathCause = m_deathCause;
         state.sickness = m_sickness;
+        state.isPoisoned = m_isPoisoned;
         state.vitals.clear();
         for (uint i = 0; i < Vitals::COUNT; ++i)
             state.vitals.pushBack(Get(i));
@@ -734,8 +737,10 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
 
         if (state.isDead)
             Restore(respawnLevel);
-        else
+        else {
             m_sickness = state.sickness;
+            m_isPoisoned = state.isPoisoned;
+        }
     }
 
     /// ------------------------------------------ консоль ------------------------------------------

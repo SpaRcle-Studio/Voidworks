@@ -16,6 +16,9 @@
 /// Постоянное для дорожки и слота считается один раз, полный пересчет - только когда игровое время ушло на
 /// updateInterval или наблюдатель сдвинулся на updateDistance. В горячих циклах - только арифметика скрипта.
 ///
+/// Ветер - компонент WorldWind на solarSystem: погода задаёт ему скорость и направление, а траву, деревья, воду, облака,
+/// туман и частицы качает и сносит движок. Объект не на поверхности тела: ветра нет и там, где нет погоды (Луна).
+///
 /// Осадки (частицы у наблюдателя) и климат поверхности для шейдеров (снег, влага, сезоны растительности) -
 /// WeatherEffects.
 ///
@@ -134,6 +137,8 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     float driftSpeedMax = 2.0f;
     /// доля радиуса, на которой система растворяется к краю
     float systemSoftness = 0.6f;
+    /// за сколько секунд игрового времени направление ветра проходит полный круг отклонений
+    double windTurnPeriod = 9000.0;
 
     /// запаздывание сезонов за солнцем, градусы года
     float seasonLag = 20.0f;
@@ -181,6 +186,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     private CelestialSystem@ m_system;
     private VolumetricClouds@ m_clouds;
     private VolumetricFog@ m_fog;
+    private WorldWind@ m_wind;
     private Transform@ m_observerTransform;
     private GameClock@ m_clock;
 
@@ -189,8 +195,6 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
     /// исходные параметры сцены - ясная погода
     private float m_baseFogDensity = 0.02f;
-    private float m_baseCloudsWind = 12.0f;
-    private float m_baseFogWind = 1.5f;
     private FColor m_baseFogAlbedo;
 
     private float m_bodyRadius = 20000.0f;
@@ -300,6 +304,8 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         m_isActive = false;
         m_effects.Disable();
         LocalWeather::isValid = false;
+        if (m_wind !is null)
+            m_wind.SetSpeed(0.0f);
     }
 
     /// При перезагрузке скриптов поля-значения (и m_isInitialized) восстанавливаются, а хендлы - нет
@@ -326,18 +332,15 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         m_bodyRadius = float(m_body.GetRadius());
 
         GameObject@ cloudsObject = clouds.get();
-        if (cloudsObject !is null) {
+        if (cloudsObject !is null)
             @m_clouds = cast<VolumetricClouds@>(cloudsObject.GetComponent("VolumetricClouds"));
-            if (m_clouds !is null)
-                m_baseCloudsWind = m_clouds.windSpeed;
-        }
+        @m_wind = cast<WorldWind@>(systemObject.GetComponent("WorldWind"));
 
         GameObject@ fogObject = fog.get();
         if (fogObject !is null) {
             @m_fog = cast<VolumetricFog@>(fogObject.GetComponent("VolumetricFog"));
             if (m_fog !is null) {
                 m_baseFogDensity = m_fog.density;
-                m_baseFogWind = m_fog.windSpeed;
                 m_baseFogAlbedo = m_fog.albedo;
             }
         }
@@ -454,6 +457,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         LocalWeather::solarDay = m_solarDay;
         LocalWeather::hour = m_solarDay > 0.0 ? GetLocalHour(direction, time) : 12.0f;
 
+        ApplyWind(direction, time);
         ApplyClouds(direction, time);
         ApplyFog(temperature);
         ApplyPrecipitation(direction, temperature);
@@ -762,6 +766,32 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
     /// ------------------------------------------ применение ------------------------------------------
 
+    /// Направление ветра: куда дрейфуют системы этой широты (у экватора на запад, в умеренных широтах на восток) с медленными
+    /// отклонениями. up - единичный вектор вверх
+    private FVector3 GetWindDirection(const FVector3&in up, double gameTime)
+    {
+        FVector3 east = FVector3(up.z, 0.0f, -up.x);
+        const float ring = east.Length();
+        east = ring > 0.01f ? east * (1.0f / ring) : FVector3(1.0f, 0.0f, 0.0f);
+
+        const float temperate = SmoothStep(25.0f, 35.0f, AbsFloat(GetLatitude(up)));
+        const float turn = 0.9f * float(Math::Sin(float(gameTime % windTurnPeriod / windTurnPeriod * 6.283185307179586)))
+            + 0.6f * float(Math::Sin(float(gameTime % (windTurnPeriod * 0.37) / (windTurnPeriod * 0.37) * 6.283185307179586)));
+        const float angle = 3.1415927f * (1.0f - temperate) + turn;
+        return east * Math::Cos(angle) + up.Cross(east) * Math::Sin(angle);
+    }
+
+    private void ApplyWind(const FVector3&in direction, double gameTime)
+    {
+        const FVector3 windDirection = GetWindDirection(direction, gameTime);
+        m_effects.SetWind(windDirection * m_local.wind);
+        if (m_wind is null)
+            return;
+
+        m_wind.SetDirection(windDirection);
+        m_wind.SetSpeed(m_local.wind);
+    }
+
     /// После EvaluateWeather на тот же момент: системы уже посчитаны
     private void ApplyClouds(const FVector3&in direction, double gameTime)
     {
@@ -774,7 +804,6 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         m_clouds.coverage = background.coverage;
         m_clouds.cloudType = background.cloudType;
         m_clouds.overcast = GetOvercast(m_local);
-        m_clouds.windSpeed = m_baseCloudsWind * m_local.wind / 5.0f;
 
         /// ближайшие к наблюдателю системы, затем - в порядке дорожек, как при расчете местной погоды
         const uint capacity = m_clouds.GetZoneCapacity();
@@ -846,7 +875,6 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
 
         const float haze = m_local.fog > m_local.precipitation * 0.4f ? m_local.fog : m_local.precipitation * 0.4f;
         m_fog.density = Lerp(m_baseFogDensity, fogDensityMax, haze * haze);
-        m_fog.windSpeed = m_baseFogWind * m_local.wind / 3.0f;
 
         /// в дождь воздух серее, в снег и туман - белее
         const bool isSnow = temperature < snowTemperature;

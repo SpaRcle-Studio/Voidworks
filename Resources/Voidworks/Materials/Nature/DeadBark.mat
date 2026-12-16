@@ -11,6 +11,11 @@ sra format
 					5-a:shaderDefines
 						6-k:item
 							7-v:first
+								8-s:HAS_WIND
+							7-v:second
+								8-s:
+						6-k:item
+							7-v:first
 								8-s:HAS_NORMAL
 							7-v:second
 								8-s:
@@ -23,6 +28,30 @@ sra format
 						6-v:shaderPath
 							7-s:Voidworks/Shaders/Seasonal.srsl
 						6-a:uniforms
+							7-k:i
+								8-o:d
+									9-v:id
+										10-s:windBendAmount
+									9-v:type
+										10-s:Float
+									9-v:value
+										10-f:0.0007
+							7-k:i
+								8-o:d
+									9-v:id
+										10-s:windSway
+									9-v:type
+										10-s:Float
+									9-v:value
+										10-f:0.5
+							7-k:i
+								8-o:d
+									9-v:id
+										10-s:windSwayRate
+									9-v:type
+										10-s:Float
+									9-v:value
+										10-f:1.1
 							7-k:i
 								8-o:d
 									9-v:id

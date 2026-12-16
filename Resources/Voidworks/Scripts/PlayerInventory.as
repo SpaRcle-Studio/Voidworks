@@ -42,6 +42,7 @@ namespace PlayerItems
     const int PROMPT_IN_WATER = 6;
     const int PROMPT_PLACE_LIT = 7;
     const int PROMPT_PLACE = 8;
+    const int PROMPT_EMPTY_POT = 9;
 }
 
 /// Текст подсказки и состояние, из которого он собран: склейка строк аллоцирует, поэтому текст собирается заново,
@@ -482,7 +483,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         if (fuel !is null)
             m_prompt.text = Localization::Get("hud.fire_add", "fuel", Items::GetNameLink(fuel.id), "state", text);
         else if (canBoil)
-            m_prompt.text = Localization::Get("hud.fire_boil", "item", Items::GetNameLink(boiled.id), "state", text);
+            m_prompt.text = Localization::Get(Cooking::IsRaw(boiled.id) ? "hud.fire_cook" : "hud.fire_boil", "item", Items::GetNameLink(boiled.id),
+                "state", text);
         else if (boiled !is null)
             m_prompt.text = Localization::Get("hud.fire_weak", "state", text);
         else
@@ -519,7 +521,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     private ItemDefinition@ GetSelectedBoilable() const
     {
         ItemDefinition@ definition = GetSelectedDefinition();
-        return definition !is null && !definition.boiledItem.empty() ? definition : null;
+        return definition !is null && (!definition.boiledItem.empty() || Cooking::IsRaw(definition.id)) ? definition : null;
     }
 
     private String FormatPercent(float level) const
@@ -622,6 +624,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         int percent = 0;
         if (definition !is null && !definition.filledItem.empty())
             kind = GetWaterDistance() >= 0.0f ? PlayerItems::PROMPT_FILL : -1;
+        else if (definition !is null && Cooking::IsRaw(definition.id))
+            kind = PlayerItems::PROMPT_EMPTY_POT;
         else if (definition !is null && definition.IsEdible())
             kind = definition.food > 0.0f ? PlayerItems::PROMPT_EAT : PlayerItems::PROMPT_DRINK;
         else if (definition !is null && definition.isPlaceable) {
@@ -650,6 +654,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             m_usePrompt.text = Localization::Get("hud.use_eat", "item", name);
         else if (kind == PlayerItems::PROMPT_DRINK)
             m_usePrompt.text = Localization::Get("hud.use_drink", "item", name);
+        else if (kind == PlayerItems::PROMPT_EMPTY_POT)
+            m_usePrompt.text = Localization::Get("hud.use_empty_pot");
         else if (kind == PlayerItems::PROMPT_IN_WATER)
             m_usePrompt.text = Localization::Get("hud.use_in_water", "item", name);
         else if (kind == PlayerItems::PROMPT_PLACE_LIT)
@@ -679,7 +685,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     }
 
     /// Съедобный предмет съедается (результат приходит от сервера), ставящийся - ставится под прицел,
-    /// наполняемый (фляга) - наполняется, если под прицелом вода
+    /// наполняемый (фляга) - наполняется, если под прицелом вода, из горшка с несваренной едой она вынимается
     void Use(uint slot)
     {
         if (!m_inventory.IsValidSlot(slot) || m_inventory.slots[slot].IsEmpty())
@@ -707,7 +713,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        if (!definition.IsEdible())
+        if (!definition.IsEdible() && !Cooking::IsRaw(definition.id))
             return;
 
         ItemUseRequest request;

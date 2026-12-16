@@ -177,9 +177,13 @@ void compute() {
     /// Глина у воды: на поверхности - пятнами за полосой песка, под ней - пластом, который выше коренного камня
     float clayZone = planetWaterClayZone(up, height) * (1.0 - steep);
     float clayPatches = smoothstep(-0.05, 0.25, gradientNoise((up * seaRadius + planetSeed.zxy * 1000.0) / 14.0));
-    float claySurface = clayPatches * (1.0 - waterSand);
+    float claySurface = clayPatches * clamp(1.0 - waterSand * 3.0, 0.0, 1.0);
     float clayLayer = smoothstep(0.3 + 0.5 * lodMeters, 0.8 + lodMeters, depth) * (1.0 - smoothstep(3.0 + lodMeters, 4.5 + 2.0 * lodMeters, depth));
     float clay = clayZone * max(claySurface, clayLayer);
+
+    /// Ил - глина пополам с песком, пятнами вдоль берега
+    float mud = planetWaterMud(up) * smoothstep(0.0, 0.2, gradientNoise((up * seaRadius + planetSeed.yxz * 1000.0) / 24.0));
+    clay = max(clay, mud * 0.5);
 
     float rock = steep * (1.0 - waterSand);
     rock = max(rock, smoothstep(900.0, 1300.0, altitude));
@@ -190,7 +194,7 @@ void compute() {
     clay = clay * (1.0 - rock);
 
     float sand = (1.0 - smoothstep(-160.0, -90.0, altitude)) + smoothstep(0.25, 0.55, biome) * 0.8;
-    sand = max(clamp(sand, 0.0, 1.0), waterSand) * (1.0 - rock) * (1.0 - clayZone * clayLayer);
+    sand = max(clamp(sand, 0.0, 1.0), waterSand) * (1.0 - rock) * (1.0 - clayZone * clayLayer) * (1.0 - mud * 0.5);
 
     float grass = clamp(1.0 - rock - sand - clay, 0.0, 1.0);
 

@@ -18,7 +18,7 @@ vec4 terrainGrassSeason(vec3 root) {
     /// Под снегом он лишь слегка ниже, а реже его делает WeatherEffects через TerrainGrass::densityScale
     float height = (1.0 - 0.25 * smoothstep(0.3, 0.9, cover.x)) * (1.0 - 0.1 * vegetation.z);
     float dryness = max(vegetation.z * 0.9, vegetation.x * 0.55);
-    return vec4(height, dryness, cover.x, 0.0);
+    return vec4(height * scale, dryness, cover.x, 0.0);
 }
 
 vec3 terrainGrassColor(vec3 color, float t, vec4 season) {

@@ -1012,7 +1012,7 @@ class PrologueDirector : ScriptBehaviour, IConsoleCommandHandler
         return true;
     }
 
-    /// Деревья, камни и кусты (TerrainScatter)
+    /// Деревья, камни и кусты (TerrainScatter); травы и грибы (HarvestDefinition::isSoft) посадке не мешают
     private bool HasObjects(const FVector3&in position)
     {
         CelestialBody@ body = m_system.referenceBody.get();
@@ -1025,7 +1025,12 @@ class PrologueDirector : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 extent = FVector3(5.0f, 5.0f, 5.0f);
         terrain.scatter.FindInstances(m_nearby, origin - extent, origin + extent);
         for (uint i = 0; i < m_nearby.size(); ++i) {
-            if ((m_nearby[i].position - origin).Length() < 3.4f)
+            if ((m_nearby[i].position - origin).Length() >= 3.4f)
+                continue;
+
+            const int definition = Harvest::Find(terrain.scatter.GetLayerName(m_nearby[i].layer),
+                terrain.scatter.GetPrototypeName(m_nearby[i].layer, m_nearby[i].prototype));
+            if (definition < 0 || !Harvest::definitions[uint(definition)].isSoft)
                 return true;
         }
         return false;

@@ -56,6 +56,9 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     /// на сколько части расколотого объекта раздвинуты от его центра и утоплены в землю: доли его масштаба, м
     float splitSpread = 0.75f;
     float splitEmbed = 0.2f;
+    /// дальность, на которой трава вокруг мелких растений ниже (HarvestDefinition::clearing), м, и её высота у растения
+    float clearingDistance = 18.0f;
+    float clearingHeight = 0.45f;
 
     private CelestialSystem@ m_system;
 
@@ -73,6 +76,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     /// нативные объекты: локальные переменные создавались бы в куче каждый кадр
     private TerrainScatterInstance m_candidate;
     private Vector<TerrainScatterInstance> m_nearby;
+    private Vector<TerrainScatterInstance> m_plants;
     private LayerMask m_anyLayers;
 
     /// взгляд и набор объектов (TerrainScatter::GetInstancesRevision) последнего поиска цели: пока они те же,
@@ -149,7 +153,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             return "";
 
         const uint index = uint(m_targetDefinition);
-        const String object = "@harvest." + Harvest::definitions[index].id;
+        const String object = "@" + Harvest::definitions[index].GetNameId();
         const uint total = Harvest::definitions[index].GetHits(GetHeldDefinition(), m_target.axisY.Length());
         if (total == 0)
             return Localization::Get("hud.harvest_tool", "object", object, "tool", Items::GetToolNameLink(Harvest::definitions[index].tool));
@@ -158,6 +162,38 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             return Localization::Get("hud.harvest", "object", object);
 
         return Localization::Get("hud.harvest_hits", "object", object, "hits", "" + m_hits, "total", "" + total);
+    }
+
+    /// Растёт при каждом изменении набора объектов вокруг
+    uint64 GetInstancesRevision()
+    {
+        Terrain@ terrain = m_isInGame ? GetTerrain() : null;
+        return terrain is null || terrain.scatter is null ? 0 : terrain.scatter.GetInstancesRevision();
+    }
+
+    /// Круги низкой травы вокруг мелких растений; player - относительно центра тела. Площадок в шейдере мало, поэтому
+    /// растения - после построек и предметов
+    void CollectFootprints(StructureFootprints@ footprints, const FVector3&in player)
+    {
+        Terrain@ terrain = m_isInGame ? GetTerrain() : null;
+        if (terrain is null || terrain.scatter is null)
+            return;
+
+        const FVector3 toTerrain = terrain.ToTerrainSpace(m_system.GetReferenceCenter());
+        const FVector3 extent = FVector3(clearingDistance, clearingDistance, clearingDistance);
+        terrain.scatter.FindInstances(m_plants, toTerrain + player - extent, toTerrain + player + extent);
+
+        for (uint i = 0; i < m_plants.size(); ++i) {
+            const int index = FindDefinition(terrain.scatter, m_plants[i]);
+            if (index < 0 || Harvest::definitions[uint(index)].clearing <= 0.0f)
+                continue;
+
+            const FVector3 position = m_plants[i].position - toTerrain;
+            const float distance = (position - player).Length();
+            const float radius = Harvest::definitions[uint(index)].clearing;
+            if (distance < clearingDistance)
+                footprints.Add(position, Items::GetSurfaceRotation(m_plants[i].axisY, 0.0f), radius, radius, distance + 1000.0f, clearingHeight);
+        }
     }
 
     private void UpdateInGame()
@@ -841,7 +877,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             + String::FromFloat((target.position - player).Length(), 1) + " m";
     }
 
-    /// Игрок встает в нескольких метрах от ствола ближайшего добываемого объекта
+    /// Игрок встает в нескольких метрах от ствола ближайшего добываемого объекта и смотрит на него
     private String ExecuteGoto(const String&in arguments)
     {
         Vector<String> words = arguments.SplitWords();
@@ -870,6 +906,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             return "no PlanetPlayer on the player";
 
         player.PlaceInFlight(terrainOrigin + target.position + side * distance + up * 1.5f, up);
+        player.LookAt(terrainOrigin + target.position + up * (Harvest::definitions[uint(definition)].trunkHeight * scale * 0.5f));
 
         return "moved to '" + Harvest::definitions[uint(definition)].layer + "' " + String::ToHex(target.id, 16);
     }

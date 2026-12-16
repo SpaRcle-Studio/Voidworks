@@ -30,6 +30,7 @@
             "exhaustion": "no sleep",
             "drowning": "drowning",
             "sickness": "infection from raw water",
+            "poison": "food poisoning",
             "unknown": "unknown"
         },
         "lesson": {
@@ -39,6 +40,7 @@
             "exhaustion": "the body has to rest",
             "drowning": "air is needed",
             "sickness": "water has to be boiled",
+            "poison": "eat only what is familiar",
             "unknown": "none"
         },
         "speech": {

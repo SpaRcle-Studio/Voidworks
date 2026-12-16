@@ -196,7 +196,8 @@ class BlockHud : ScriptBehaviour
             if (state.isLit || state.fire >= process.minTemperature) {
                 const bool isRange = process.maxTemperature > 0.0f;
                 const String heat = "" + int(process.minTemperature) + (isRange ? "–" + int(process.maxTemperature) : "");
-                return Localization::Get(isRange ? "furnace.process" : "furnace.process_from", "item", item, "result", Items::GetNameLink(process.output),
+                const String output = Cooking::IsRaw(process.input) ? Cooking::GetMeal(record.content.slots[i].data) : process.output;
+                return Localization::Get(isRange ? "furnace.process" : "furnace.process_from", "item", item, "result", Items::GetNameLink(output),
                     "heat", heat, "left", Furnaces::FormatTime(process.time - record.progress[i]));
             }
         }

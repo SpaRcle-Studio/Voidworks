@@ -491,7 +491,15 @@ class BlockRecord
         }
 
         progress[slot] += dt;
-        if (progress[slot] >= process.time)
+        if (progress[slot] < process.time)
+            return;
+
+        if (Cooking::IsRaw(content.slots[slot].item)) {
+            Cooking::Cook(content.slots[slot]);
+            progress[slot] = 0.0f;
+            overheat[slot] = 0.0f;
+        }
+        else
             Turn(slot, process.output, process.count);
     }
 

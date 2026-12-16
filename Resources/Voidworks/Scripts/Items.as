@@ -28,6 +28,20 @@ class ItemDefinition
     String filledItem;
     /// вероятность заболеть, выпив предмет (сырая вода)
     float sicknessChance = 0.0f;
+    /// сколько секунд длится болезнь от него; 0 - как обычно (PlayerVitals::sicknessDuration)
+    float sicknessTime = 0.0f;
+    /// доля тепла, которую возвращает съеденное
+    float warmth = 0.0f;
+
+    /// Варка (Cooking.as). Кусок еды: вид, сытость сваренного и вероятность заболеть от сваренного; вид пуст - не варится
+    String foodKind;
+    float cooked = 0.0f;
+    float cookedSicknessChance = 0.0f;
+    /// посуда с водой: сколько кусков еды входит; 0 - в предмете не варят
+    uint cookware = 0;
+    /// блюдо: сколько порций; 0 - съедается целиком
+    uint servings = 0;
+
     /// чем становится, если вскипятить на огне (boilFuel); пусто - не кипятится
     String boiledItem;
     /// поставленный огонь кипятит: сколько секунд горения уходит на одно кипячение; 0 - не кипятит
@@ -184,6 +198,14 @@ namespace Items
             if (entry.Has("filledItem"))
                 definition.filledItem = String(entry.Get("filledItem").GetString());
             definition.sicknessChance = GetFloat(entry, "sicknessChance", 0.0f);
+            definition.sicknessTime = GetFloat(entry, "sicknessTime", 0.0f);
+            definition.warmth = GetFloat(entry, "warmth", 0.0f);
+            if (entry.Has("foodKind"))
+                definition.foodKind = String(entry.Get("foodKind").GetString());
+            definition.cooked = GetFloat(entry, "cooked", 0.0f);
+            definition.cookedSicknessChance = GetFloat(entry, "cookedSicknessChance", 0.0f);
+            definition.cookware = uint(GetFloat(entry, "cookware", 0.0f));
+            definition.servings = uint(GetFloat(entry, "servings", 0.0f));
             if (entry.Has("boiledItem"))
                 definition.boiledItem = String(entry.Get("boiledItem").GetString());
             definition.boilFuel = GetFloat(entry, "boilFuel", 0.0f);
@@ -326,12 +348,26 @@ namespace Items
             const int64 left = int64(definition.durability) - data.GetInteger(ItemKeys::WEAR);
             lines.pushBack(Localization::Get("item_info.durability", "left", "" + (left < 0 ? 0 : left), "total", "" + definition.durability));
         }
-        if (definition.food > 0.0f)
-            lines.pushBack(Localization::Get("item_info.food", "value", FormatPercent(definition.food)));
-        if (definition.water > 0.0f)
-            lines.pushBack(Localization::Get("item_info.water", "value", FormatPercent(definition.water)));
-        if (definition.sicknessChance > 0.0f)
-            lines.pushBack(Localization::Get("item_info.sickness"));
+        const String content = Cooking::DescribeContent(data);
+        if (!content.empty())
+            lines.pushBack(content);
+        const ItemConsumed serving = Cooking::GetServing(id, data);
+        if (serving.food > 0.0f)
+            lines.pushBack(Localization::Get("item_info.food", "value", FormatPercent(serving.food)));
+        if (serving.water > 0.0f && !Cooking::IsRaw(id))
+            lines.pushBack(Localization::Get("item_info.water", "value", FormatPercent(serving.water)));
+        if (serving.warmth > 0.0f)
+            lines.pushBack(Localization::Get("item_info.warmth", "value", FormatPercent(serving.warmth)));
+        if (definition.servings > 0)
+            lines.pushBack(Localization::Get("item_info.servings", "count", "" + data.GetInteger(ItemKeys::SERVINGS, int64(definition.servings))));
+        if (definition.cooked > 0.0f)
+            lines.pushBack(Localization::Get("item_info.cooked", "value", FormatPercent(definition.cooked)));
+        if (definition.cookware > 0)
+            lines.pushBack(Localization::Get(Cooking::IsRaw(id) ? "item_info.cook" : "item_info.cookware"));
+        if (definition.cookedSicknessChance > 0.0f)
+            lines.pushBack(Localization::Get("item_info.poisonous"));
+        else if (definition.sicknessChance > 0.0f)
+            lines.pushBack(Localization::Get(definition.foodKind.empty() ? "item_info.sickness" : "item_info.sickness_food"));
         if (!definition.filledItem.empty())
             lines.pushBack(Localization::Get("item_info.fillable"));
         if (definition.isPlaceable && definition.heat > 0.0f)
@@ -521,6 +557,9 @@ namespace ItemKeys
     const String MOISTURE = "moisture";
     /// когда остынет, игровое время в миллисекундах (Heat.as)
     const String HEAT = "heat";
+    /// куски еды в горшке через пробел и сколько порций осталось (Cooking.as)
+    const String CONTENT = "content";
+    const String SERVINGS = "servings";
 
     /// Не мешает складывать стопки: у общей - среднее по числу штук
     bool IsAveraged(const String&in key)
@@ -843,8 +882,8 @@ class Inventory
         return count;
     }
 
-    /// count предметов (0 - вся стопка) в пустую ячейку или в стопку того же предмета - сколько влезет;
-    /// вся стопка на чужой предмет - обмен ячейками
+    /// count предметов (0 - вся стопка) в пустую ячейку или в стопку того же предмета - сколько влезет; еда на горшок -
+    /// в горшок (Cooking.as); вся стопка на чужой предмет - обмен ячейками
     bool Move(uint from, uint to, uint count)
     {
         if (from == to || !IsValidSlot(from) || !IsValidSlot(to) || slots[from].IsEmpty())
@@ -852,6 +891,12 @@ class Inventory
 
         if (count == 0 || count > slots[from].count)
             count = slots[from].count;
+
+        const uint put = Cooking::Add(slots[to], slots[from].item, count);
+        if (put > 0) {
+            Take(from, put);
+            return true;
+        }
 
         if (slots[to].IsEmpty() || (slots[to].item == slots[from].item && slots[to].data.CanMerge(slots[from].data))) {
             const uint maxStack = Items::GetMaxStack(slots[from].item);

@@ -37,6 +37,17 @@ VIEWS = {
     "note_388": (0.0, 35.0, 0.0),
     "cloth": (30.0, 45.0, 0.0),
     "cord": (30.0, 50.0, 0.0),
+    "pot_cooking": (35.0, 42.0, 0.0),
+    "pot_porridge": (35.0, 42.0, 0.0),
+    "pot_mushroom_soup": (35.0, 42.0, 0.0),
+    "pot_stew": (35.0, 42.0, 0.0),
+    "pot_compote": (35.0, 42.0, 0.0),
+    # the gills and the skirt of mushrooms are seen from the side
+    "death_cap": (35.0, 8.0, 0.0),
+    "field_mushroom": (35.0, 5.0, 0.0),
+    "fly_agaric": (35.0, 14.0, 0.0),
+    "bolete": (35.0, 10.0, 0.0),
+    "chanterelle": (35.0, 20.0, 0.0),
 }
 
 # what is drawn over the corner of the icon to tell apart the items with the same prefab or to show what the item is for
@@ -45,6 +56,10 @@ BADGES = {
     "flask_boiled": ["drop", "steam"],
     "pot_water": ["drop"],
     "pot_boiled": ["drop", "steam"],
+    "pot_porridge": ["steam"],
+    "pot_mushroom_soup": ["steam"],
+    "pot_stew": ["steam"],
+    "pot_compote": ["steam"],
     "campfire": ["fire"],
     "torch": ["torch_fire"],
     "digging_stick": ["soil"],

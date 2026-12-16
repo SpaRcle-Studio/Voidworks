@@ -26,11 +26,17 @@ class HarvestDefinition
     float regrowth = 0.0f;
     float trunkRadius = 0.5f;
     float trunkHeight = 3.0f;
+    /// вокруг мелкого растения трава ниже: радиус круга, м; 0 - не ниже
+    float clearing = 0.0f;
+    /// трава или гриб: на них можно приземлиться (Prologue.as)
+    bool isSoft = false;
     Vector<HarvestDrop> drops;
     /// вид инструмента (Items.json: tool): в руке он сокращает число ударов в toolSpeed раз и изнашивается на каждом ударе;
     /// requiresTool - без него объект не добыть
     String tool;
     bool requiresTool = false;
+    /// звук удара; пусто - по инструменту
+    String sound;
 
     /// hits и drops - для объекта с масштабом 1: ударов нужно пропорционально масштабу, добычи - объёму
     bool isSized = false;
@@ -71,9 +77,21 @@ class HarvestDefinition
     /// Дерево рубят топором, кусты режут ножом, остальное - камень
     String GetHitSound() const
     {
+        if (!sound.empty())
+            return sound;
         if (tool == "axe")
             return "chop";
         return tool == "knife" ? "rustle" : "knock";
+    }
+
+    /// harvest.<id>, а когда игрок опознал первую добычу - harvest.<id>.known, если такой текст есть
+    String GetNameId() const
+    {
+        const String name = "harvest." + id;
+        const ItemDefinition@ first = drops.size() > 0 ? Items::Get(drops[0].item) : null;
+        if (first is null || !first.isUnidentified || !Knowledge::IsIdentified(first) || !Localization::Has(name + ".known"))
+            return name;
+        return name + ".known";
     }
 
     bool IsTool(const ItemDefinition@ held) const
@@ -119,8 +137,12 @@ namespace Harvest
                 definition.trunkRadius = float(entry.Get("trunkRadius").GetNumber());
             if (entry.Has("trunkHeight"))
                 definition.trunkHeight = float(entry.Get("trunkHeight").GetNumber());
+            definition.clearing = Items::GetFloat(entry, "clearing", 0.0f);
+            definition.isSoft = entry.Has("soft") && entry.Get("soft").GetBool();
             if (entry.Has("tool"))
                 definition.tool = String(entry.Get("tool").GetString());
+            if (entry.Has("sound"))
+                definition.sound = String(entry.Get("sound").GetString());
             definition.requiresTool = entry.Has("requiresTool") && entry.Get("requiresTool").GetBool();
             definition.isSized = entry.Has("sized") && entry.Get("sized").GetBool();
             if (entry.Has("split")) {

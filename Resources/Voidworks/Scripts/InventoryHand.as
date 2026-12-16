@@ -4,7 +4,7 @@
 /// с ПКМ - по одной в каждую. Двойной щелчок - собрать такие же предметы. Щелчок мимо окон - выбросить.
 /// Shift+ЛКМ - на другую сторону (рюкзак и панель, а у открытого блока - блок), с зажатой кнопкой - каждую ячейку под
 /// курсором, двойной - все такие же. Цифра - поменять с ячейкой панели, Q - выбросить (Ctrl+Q - стопку), средняя кнопка -
-/// сортировать рюкзак.
+/// сортировать рюкзак. Еда на горшок с водой - в горшок (Cooking.as).
 ///
 /// Взятое остаётся в своей ячейке инвентаря, рука помнит только откуда и сколько: закрытый рюкзак, смерть и обрыв связи
 /// ничего не теряют.
@@ -97,7 +97,7 @@ class InventoryHand
         if (slot == m_slot)
             count -= Items::Min(m_count, count);
 
-        if (IsSpreading() && IsDragged(slot)) {
+        if (IsSpreading() && IsDragged(slot) && !CanCookIn(slot)) {
             const uint maxStack = Items::GetMaxStack(m_item);
             count += Items::Min(GetShare(), maxStack > count ? maxStack - count : 0);
             item = m_item;
@@ -418,7 +418,7 @@ class InventoryHand
             for (uint i = 0; i < m_inventory.GetSlotsCount() + blockSlots; ++i) {
                 const int slot = i < m_inventory.GetSlotsCount() ? int(i) : int(Blocks::FIRST_SLOT + i - m_inventory.GetSlotsCount());
                 const uint count = GetSlotCount(slot);
-                if (slot == m_slot || count == 0 || (count >= maxStack) != (pass == 1) || !CanStack(slot))
+                if (slot == m_slot || count == 0 || (count >= maxStack) != (pass == 1) || !AreSame(slot, m_slot))
                     continue;
 
                 const uint before = GetSlotCount(m_slot);
@@ -543,7 +543,16 @@ class InventoryHand
     /// Взятое ляжет в ячейку без обмена
     private bool CanStack(int slot) const
     {
-        return slot == m_slot || (slot != int(Blocks::FIRE_SLOT) && GetStack(slot) !is null && (IsEmpty(slot) || AreSame(slot, m_slot)));
+        return slot == m_slot || CanCookIn(slot)
+            || (slot != int(Blocks::FIRE_SLOT) && GetStack(slot) !is null && (IsEmpty(slot) || AreSame(slot, m_slot)));
+    }
+
+    /// В ячейке горшок, в который взятая еда ещё войдёт. Только между своими ячейками (Inventory::Move)
+    private bool CanCookIn(int slot) const
+    {
+        const int first = int(Blocks::FIRST_SLOT);
+        const ItemStack@ pot = slot < 0 || slot >= first || m_slot < 0 || m_slot >= first ? null : GetStack(slot);
+        return pot !is null && Cooking::GetRoom(pot, m_item) > 0;
     }
 
     private bool IsDragged(int slot) const

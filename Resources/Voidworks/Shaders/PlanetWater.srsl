@@ -201,6 +201,18 @@ float planetWaterSand(vec3 up, float height) {
     return sand;
 }
 
+/// 0..1: ил у кромки воды озера - от мелководья до края берега. Там растёт рогоз: слой Cattails в Planet.scene ищет песок
+/// пополам с глиной, и больше нигде такой смеси быть не должно
+float planetWaterMud(vec3 up) {
+    vec4 lake = planetLakeAt(up);
+    if (lake.w <= 0.0) {
+        return 0.0;
+    }
+
+    float distance = planetLakeDistance(up, lake);
+    return smoothstep(lake.w - 3.0, lake.w - 1.5, distance) * (1.0 - smoothstep(lake.w + 1.5, lake.w + 3.5, distance));
+}
+
 /// 0..1: пояс глины у водоёма - 1 до внешней кромки песка и под водой, за ней спадает к 0 на ширине пояса
 float planetWaterClayZone(vec3 up, float height) {
     float zone = 0.0;

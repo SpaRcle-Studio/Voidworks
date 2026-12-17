@@ -121,6 +121,18 @@ class ItemsServer
             return true;
         }
 
+        StandingVesselRequest@ vessel = cast<StandingVesselRequest>(message);
+        if (vessel !is null) {
+            UseVessel(session, player, vessel);
+            return true;
+        }
+
+        StandingStorageCommand@ storage = cast<StandingStorageCommand>(message);
+        if (storage !is null) {
+            MoveStorage(session, player, storage);
+            return true;
+        }
+
         InventoryDropAllRequest@ dropAll = cast<InventoryDropAllRequest>(message);
         if (dropAll !is null) {
             DropAll(session, player, dropAll);
@@ -278,11 +290,78 @@ class ItemsServer
             return;
 
         ItemDefinition@ definition = Items::Get(m_players.records[index].inventory.slots[slot].item);
-        if (definition is null || definition.filledItem.empty())
+        if (!Vessels::CanFill(definition, m_players.records[index].inventory.slots[slot].data))
             return;
 
         if (m_players.records[index].inventory.ReplaceOne(slot, definition.filledItem))
             SendInventory(session, player, index);
+    }
+
+    /// ------------------------------------------ вазон (Vessels.as) ------------------------------------------
+
+    private void UseVessel(NetworkSession@ session, uint player, StandingVesselRequest@ request)
+    {
+        const int found = FindWorldItem(request.id);
+        if (found < 0)
+            return;
+
+        const uint worldIndex = uint(found);
+        ItemDefinition@ definition = Items::Get(m_worldItems[worldIndex].item);
+        if (!m_worldItems[worldIndex].isPlaced || !Vessels::IsStanding(definition))
+            return;
+
+        ItemStack vessel;
+        vessel.item = m_worldItems[worldIndex].item;
+        vessel.count = 1;
+        vessel.data = m_worldItems[worldIndex].data;
+
+        const uint index = GetInventory(player);
+        if (request.isDrinking) {
+            if (!Vessels::IsWater(definition))
+                return;
+
+            SerializedValue data;
+            if (data.Store(Cooking::GetServing(vessel.item, vessel.data)))
+                session.SendTo(player, data);
+            Cooking::TakeServing(vessel);
+        }
+        else {
+            if (!m_players.records[index].inventory.IsValidSlot(request.slot) || !IsStorageEmpty(worldIndex)
+                || !(Vessels::Pour(m_players.records[index].inventory.slots[request.slot], vessel)
+                    || Vessels::Pour(vessel, m_players.records[index].inventory.slots[request.slot])))
+                return;
+            SendInventory(session, player, index);
+        }
+
+        m_worldItems[worldIndex].item = vessel.item;
+        m_worldItems[worldIndex].data = vessel.data;
+        SendWorldItem(session, m_worldItems[worldIndex]);
+    }
+
+    private void MoveStorage(NetworkSession@ session, uint player, StandingStorageCommand@ command)
+    {
+        const uint index = GetInventory(player);
+        const int found = FindWorldItem(command.id);
+        BuildPartDefinition@ storage = found < 0 || !m_worldItems[uint(found)].isPlaced ? null
+            : Vessels::GetStorage(Items::Get(m_worldItems[uint(found)].item), m_worldItems[uint(found)].data);
+        if (storage !is null) {
+            BlockRecord record;
+            Vessels::OpenRecord(m_worldItems[uint(found)], storage, record);
+            record.Transfer(storage, m_players.records[index].inventory, command.from, command.to, command.count);
+            m_worldItems[uint(found)].content = record.content;
+            SendWorldItem(session, m_worldItems[uint(found)]);
+        }
+        /// и при отказе: игрок уже переложил у себя
+        SendInventory(session, player, index);
+    }
+
+    private bool IsStorageEmpty(uint worldIndex) const
+    {
+        for (uint i = 0; i < m_worldItems[worldIndex].content.slots.size(); ++i) {
+            if (!m_worldItems[worldIndex].content.slots[i].IsEmpty())
+                return false;
+        }
+        return true;
     }
 
     private void UseTool(NetworkSession@ session, uint player, ToolUseCommand@ command)
@@ -688,6 +767,10 @@ class ItemsServer
         ItemDefinition@ definition = Items::Get(m_worldItems[worldIndex].item);
         if (m_worldItems[worldIndex].isPlaced && definition !is null && (definition.IsBurnable() || definition.isFixed))
             return;
+        if (!IsStorageEmpty(worldIndex)) {
+            SendNotice(session, player, "notice.storage_not_empty");
+            return;
+        }
 
         const uint index = GetInventory(player);
         const uint left = m_players.records[index].inventory.Add(m_worldItems[worldIndex].item, m_worldItems[worldIndex].count, m_worldItems[worldIndex].data);
@@ -799,7 +882,7 @@ class ItemsServer
 
         if (Cooking::IsRaw(item.id))
             Cooking::Cook(m_players.records[index].inventory.slots[request.slot]);
-        else if (item.boiledItem.empty() || !m_players.records[index].inventory.ReplaceOne(request.slot, item.boiledItem))
+        else if (item.boiledItem.empty() || !m_players.records[index].inventory.ReplaceOne(request.slot, item.boiledItem, true))
             return;
 
         m_worldItems[worldIndex].burnUntil -= double(fire.boilFuel);

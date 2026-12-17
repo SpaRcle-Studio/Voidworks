@@ -43,8 +43,16 @@ class ItemDefinition
     String cookingItem;
     /// в предмете лежит сырая еда, без неё он - cookwareItem; пусто - сырой еды нет
     String cookwareItem;
-    /// блюдо: сколько порций; 0 - съедается целиком
+    /// блюдо или вода: сколько порций; 0 - съедается целиком
     uint servings = 0;
+
+    /// Посуда (Vessels.as). Вода, которую выпивают за раз: сколько в ней глотков, если её переливать
+    uint sips = 0;
+    /// пустая миска и чем она становится, если зачерпнуть этого блюда; пусто - его не зачерпнуть
+    bool isBowl = false;
+    String bowlItem;
+    /// поставленный хранит вещи: сколько ячеек; 0 - не хранит
+    uint storage = 0;
 
     /// чем становится, если вскипятить на огне (boilFuel); пусто - не кипятится
     String boiledItem;
@@ -62,6 +70,8 @@ class ItemDefinition
     float droppedScale = 1.0f;
     /// на сколько метров взгляд может пройти мимо поставленного предмета, чтобы его выбрать; 0 - как у мелких
     float pickRadius = 0.0f;
+    /// на такой высоте над землёй, м, середина предмета, по которой его выбирают взглядом
+    float pickHeight = 0.0f;
     /// поставленный предмет греет: градусы в центре, к heatRadius метрам спадают до нуля
     float heat = 0.0f;
     float heatRadius = 0.0f;
@@ -238,6 +248,11 @@ namespace Items
             if (entry.Has("cookwareItem"))
                 definition.cookwareItem = String(entry.Get("cookwareItem").GetString());
             definition.servings = uint(GetFloat(entry, "servings", 0.0f));
+            definition.sips = uint(GetFloat(entry, "sips", 0.0f));
+            definition.storage = uint(GetFloat(entry, "storage", 0.0f));
+            definition.isBowl = entry.Has("bowl") && entry.Get("bowl").GetBool();
+            if (entry.Has("bowlItem"))
+                definition.bowlItem = String(entry.Get("bowlItem").GetString());
             if (entry.Has("boiledItem"))
                 definition.boiledItem = String(entry.Get("boiledItem").GetString());
             definition.boilFuel = GetFloat(entry, "boilFuel", 0.0f);
@@ -247,6 +262,7 @@ namespace Items
             definition.footprint = GetFloat(entry, "footprint", 0.0f);
             definition.droppedScale = GetFloat(entry, "droppedScale", 1.0f);
             definition.pickRadius = GetFloat(entry, "pickRadius", 0.0f);
+            definition.pickHeight = GetFloat(entry, "pickHeight", 0.0f);
             definition.heat = GetFloat(entry, "heat", 0.0f);
             definition.heatRadius = GetFloat(entry, "heatRadius", 0.0f);
             definition.restBonus = GetFloat(entry, "restBonus", 1.0f);
@@ -291,6 +307,9 @@ namespace Items
                 definition.vessel.material = String(vessel.Get("material").GetString());
                 if (vessel.Has("fill"))
                     definition.vessel.fill = String(vessel.Get("fill").GetString());
+                definition.vessel.capacity = GetFloat(vessel, "capacity", definition.vessel.capacity);
+                definition.vessel.fillHeight = GetFloat(vessel, "fillHeight", definition.vessel.fillHeight);
+                definition.vessel.fillRadius = GetFloat(vessel, "fillRadius", definition.vessel.fillRadius);
             }
 
             if (!definition.id.empty())
@@ -459,8 +478,19 @@ namespace Items
             lines.pushBack(Localization::Get("item_info.water", "value", FormatPercent(serving.water)));
         if (serving.warmth > 0.0f)
             lines.pushBack(Localization::Get("item_info.warmth", "value", FormatPercent(serving.warmth)));
-        if (definition.servings > 0)
+        if (Vessels::IsWater(definition)) {
+            if (Vessels::GetFullSips(definition, data) > 1)
+                lines.pushBack(Localization::Get("item_info.sips", "count", "" + Vessels::GetSips(definition, data), "total", "" + Vessels::GetFullSips(definition, data)));
+            lines.pushBack(Localization::Get("item_info.pours"));
+        }
+        else if (definition.servings > 0)
             lines.pushBack(Localization::Get("item_info.servings", "count", "" + data.GetInteger(ItemKeys::SERVINGS, int64(Cooking::GetServingsCount(definition, data)))));
+        if (!definition.bowlItem.empty())
+            lines.pushBack(Localization::Get("item_info.ladle"));
+        if (definition.isBowl)
+            lines.pushBack(Localization::Get("item_info.bowl"));
+        if (definition.storage > 0)
+            lines.pushBack(Localization::Get("item_info.storage", "count", "" + Vessels::GetStorageSize(definition, data)));
         if (definition.cooked > 0.0f)
             lines.pushBack(Localization::Get("item_info.cooked", "value", FormatPercent(definition.cooked)));
         if (definition.cookware > 0)
@@ -669,6 +699,8 @@ namespace ItemKeys
     /// куски еды в горшке через пробел и сколько порций осталось (Cooking.as)
     const String CONTENT = "content";
     const String SERVINGS = "servings";
+    /// на сколько порций поделена еда CONTENT, если блюдо зачерпнули из котелка (Vessels::Ladle)
+    const String SHARE = "share";
 
     /// Не мешает складывать стопки: у общей - среднее по числу штук
     bool IsAveraged(const String&in key)
@@ -742,11 +774,12 @@ class ItemData
             properties.erase(uint(index));
     }
 
-    /// Предмет стал другим, но вещь та же (сосуд обожгли, наполнили, опустошили): остаются её собственные свойства
-    void KeepOwn()
+    /// Предмет стал другим, но вещь та же (сосуд обожгли, наполнили, опустошили): остаются её собственные свойства.
+    /// isSameWater - вода в нём та же: вскипела
+    void KeepOwn(bool isSameWater = false)
     {
         for (uint i = properties.size(); i > 0; --i) {
-            if (!ItemKeys::IsOwn(properties[i - 1].key))
+            if (!ItemKeys::IsOwn(properties[i - 1].key) && !(isSameWater && properties[i - 1].key == ItemKeys::SERVINGS))
                 properties.erase(i - 1);
         }
     }
@@ -968,8 +1001,8 @@ class Inventory
     }
 
     /// Один предмет ячейки slot становится item: в той же ячейке, если она опустела, иначе - куда поместится.
-    /// Все или ничего: без места инвентарь не меняется
-    bool ReplaceOne(uint slot, const String&in item)
+    /// Все или ничего: без места инвентарь не меняется. isSameWater - как в ItemData::KeepOwn
+    bool ReplaceOne(uint slot, const String&in item, bool isSameWater = false)
     {
         if (!IsValidSlot(slot) || slots[slot].IsEmpty())
             return false;
@@ -981,7 +1014,7 @@ class Inventory
             slots[slot].item = item;
             slots[slot].count = 1;
             slots[slot].data = before[slot].data;
-            slots[slot].data.KeepOwn();
+            slots[slot].data.KeepOwn(isSameWater);
             return true;
         }
 
@@ -1008,8 +1041,9 @@ class Inventory
         return count;
     }
 
-    /// count предметов (0 - вся стопка) в пустую ячейку или в стопку того же предмета - сколько влезет; еда на горшок -
-    /// в горшок (Cooking.as); вся стопка на чужой предмет - обмен ячейками
+    /// count предметов (0 - вся стопка) в пустую ячейку или в стопку того же предмета - сколько влезет; еда на котелок -
+    /// в котелок (Cooking.as); посуда на посуду - перелить или зачерпнуть (Vessels.as); вся стопка на чужой предмет - обмен
+    /// ячейками
     bool Move(uint from, uint to, uint count)
     {
         if (from == to || !IsValidSlot(from) || !IsValidSlot(to) || slots[from].IsEmpty())
@@ -1023,6 +1057,8 @@ class Inventory
             Take(from, put);
             return true;
         }
+        if (!slots[to].IsEmpty() && Vessels::Combine(slots[from], slots[to]))
+            return true;
 
         if (slots[to].IsEmpty() || (slots[to].item == slots[from].item && slots[to].data.CanMerge(slots[from].data))) {
             const uint maxStack = Items::GetMaxStack(slots[from].item);
@@ -1125,4 +1161,6 @@ class WorldItem
     String note;
     /// ItemStack::data выброшенной стопки
     ItemData data;
+    /// вещи в поставленном хранилище (Vessels.as)
+    Inventory content;
 }

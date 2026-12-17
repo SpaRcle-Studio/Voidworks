@@ -278,6 +278,23 @@ class ItemFillRequest : NetworkMessage
     uint slot = 0;
 }
 
+/// Выпить глоток из вазона, предмета мира id, или перелить воду между ним и посудой ячейки slot (Vessels.as)
+class StandingVesselRequest : NetworkMessage
+{
+    uint id = 0;
+    uint slot = 0;
+    bool isDrinking = false;
+}
+
+/// Переложить между инвентарём и хранилищем, предметом мира id: ячейки - как в BlockMoveCommand
+class StandingStorageCommand : NetworkMessage
+{
+    uint id = 0;
+    uint from = 0;
+    uint to = 0;
+    uint count = 0;
+}
+
 /// Выбросить весь инвентарь (смерть): непустые ячейки по порядку ложатся в точки positions по кругу,
 /// положения - как у WorldItem
 class InventoryDropAllRequest : NetworkMessage

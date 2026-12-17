@@ -45,6 +45,7 @@ namespace PlayerItems
     const int PROMPT_EMPTY_POT = 9;
     const int PROMPT_KNAP = 10;
     const int PROMPT_MOLD = 11;
+    const int PROMPT_VESSEL = 12;
 }
 
 /// Текст подсказки и состояние, из которого он собран: склейка строк аллоцирует, поэтому текст собирается заново,
@@ -482,6 +483,11 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return m_prompt.text;
         }
 
+        if (item.isPlaced && Vessels::IsStanding(definition)) {
+            UpdateVesselPrompt(item, definition);
+            return m_prompt.text;
+        }
+
         if (m_prompt.Update(PlayerItems::PROMPT_PICK_UP, item.id, item.count, (Drying::IsWet(item.data) ? 1 : 0) + (Heat::IsHot(item.data) ? 2 : 0), -1))
             m_prompt.text = DescribeStack("hud.pick_up", item);
         return m_prompt.text;
@@ -490,6 +496,77 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     bool HasTarget() const
     {
         return m_target >= 0;
+    }
+
+    /// Вазон (Vessels.as): что в нём и что сделает посуда в выбранной ячейке
+    private void UpdateVesselPrompt(const WorldItem@ item, ItemDefinition@ definition)
+    {
+        const bool isWater = Vessels::IsWater(definition);
+        const uint sips = isWater ? Vessels::GetSips(definition, item.data) : 0;
+        if (!m_prompt.Update(PlayerItems::PROMPT_VESSEL, item.id, sips, int(m_revision * 4096 + m_worldRevision % 4096), m_worldDefinitions[uint(m_target)]))
+            return;
+
+        const int pouring = GetPouring(item);
+        ItemDefinition@ held = GetSelectedDefinition();
+        const String heldName = held is null ? "" : Items::GetNameLink(held.id);
+        const String message = isWater ? (pouring > 0 ? "hud.vessel_water_in" : (pouring < 0 ? "hud.vessel_water_out" : "hud.vessel_water"))
+            : (pouring > 0 ? "hud.storage_pour_in" : "hud.storage");
+        m_prompt.text = Localization::Get(message, "item", Items::GetNameLink(definition.id), "count", "" + sips, "held", heldName);
+    }
+
+    /// Куда польётся вода, если использовать выбранную посуду на вазоне item: 1 - в него, -1 - из него, 0 - никуда
+    private int GetPouring(const WorldItem@ item) const
+    {
+        if (!m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty())
+            return 0;
+        for (uint i = 0; i < item.content.slots.size(); ++i) {
+            if (!item.content.slots[i].IsEmpty())
+                return 0;
+        }
+
+        ItemStack held = m_inventory.slots[m_selected];
+        ItemStack vessel;
+        vessel.item = item.item;
+        vessel.count = 1;
+        vessel.data = item.data;
+        return Vessels::Pour(held, vessel) ? 1 : (Vessels::Pour(vessel, held) ? -1 : 0);
+    }
+
+    private void RequestVessel(uint id, bool isDrinking)
+    {
+        SendMoves();
+
+        StandingVesselRequest request;
+        request.id = id;
+        request.slot = m_selected;
+        request.isDrinking = isDrinking;
+
+        SerializedValue data;
+        if (data.Store(request))
+            Session::client.Send(data);
+    }
+
+    /// Поставленное хранилище id; null - такого нет. Содержимое - в record
+    BuildPartDefinition@ GetStorage(uint id, BlockRecord& record) const
+    {
+        const int index = FindWorldItem(id);
+        if (index < 0 || !m_worldItems[uint(index)].isPlaced)
+            return null;
+
+        BuildPartDefinition@ storage = Vessels::GetStorage(GetWorldDefinition(uint(index)), m_worldItems[uint(index)].data);
+        if (storage !is null)
+            Vessels::OpenRecord(m_worldItems[uint(index)], storage, record);
+        return storage;
+    }
+
+    /// Мировое положение предмета id. false - такого нет
+    bool GetWorldItemPosition(uint id, FVector3&out position) const
+    {
+        const int index = FindWorldItem(id);
+        if (index < 0)
+            return false;
+        position = GetBodyOrigin() + m_worldItems[uint(index)].position;
+        return true;
     }
 
     /// Расстояние до воды под прицелом (WaterSystem опорного тела) не дальше reach и не за поверхностью; -1 - воды нет
@@ -691,8 +768,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         ItemDefinition@ definition = m_isOpen ? null : GetSelectedDefinition();
         int kind = -1;
         int percent = 0;
-        if (definition !is null && !definition.filledItem.empty())
-            kind = GetWaterDistance() >= 0.0f ? PlayerItems::PROMPT_FILL : -1;
+        if (definition !is null && Vessels::CanFill(definition, m_inventory.slots[m_selected].data) && GetWaterDistance() >= 0.0f)
+            kind = PlayerItems::PROMPT_FILL;
         else if (definition !is null && Cooking::IsRaw(definition.id))
             kind = PlayerItems::PROMPT_EMPTY_POT;
         else if (definition !is null && definition.isKnappable)
@@ -786,21 +863,19 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        if (definition.isPlaceable) {
-            if (!definition.IsBurnable() || !IsDropPointFlooded())
-                Drop(slot, 1, true);
+        if (Vessels::CanFill(definition, m_inventory.slots[slot].data) && GetWaterDistance() >= 0.0f) {
+            ItemFillRequest fill;
+            fill.slot = slot;
+
+            SerializedValue fillData;
+            if (fillData.Store(fill))
+                Session::client.Send(fillData);
             return;
         }
 
-        if (!definition.filledItem.empty()) {
-            if (GetWaterDistance() >= 0.0f) {
-                ItemFillRequest fill;
-                fill.slot = slot;
-
-                SerializedValue fillData;
-                if (fillData.Store(fill))
-                    Session::client.Send(fillData);
-            }
+        if (definition.isPlaceable) {
+            if (!definition.IsBurnable() || !IsDropPointFlooded())
+                Drop(slot, 1, true);
             return;
         }
 
@@ -1041,7 +1116,14 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         const bool canFeedTarget = isTargetFire && !m_isTargetFlooded;
         const bool isTargetFixed = target !is null && m_worldItems[uint(m_target)].isPlaced && target.isFixed;
 
-        if (input.GetKeyDown(KeyCode::E) && m_target >= 0 && !isTargetFire) {
+        const bool isTargetVessel = target !is null && m_worldItems[uint(m_target)].isPlaced && Vessels::IsStanding(target);
+        if (input.GetKeyDown(KeyCode::E) && isTargetVessel && !input.GetKey(KeyCode::LShift)) {
+            if (Vessels::IsWater(target))
+                RequestVessel(m_worldItems[uint(m_target)].id, true);
+            else if (Blocks::local !is null)
+                Blocks::local.Open(Blocks::WORLD_GRID, m_worldItems[uint(m_target)].id);
+        }
+        else if (input.GetKeyDown(KeyCode::E) && m_target >= 0 && !isTargetFire) {
             if (!isTargetFixed)
                 RequestPickup(m_worldItems[uint(m_target)].id);
             else if (target.isReadable)
@@ -1058,6 +1140,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
                 RequestFuel(m_worldItems[uint(m_target)].id, m_selected);
             else if (canFeedTarget && target.boilFuel > 0.0f && GetSelectedBoilable() !is null)
                 RequestBoil(m_worldItems[uint(m_target)].id, m_selected);
+            else if (isTargetVessel && GetPouring(m_worldItems[uint(m_target)]) != 0)
+                RequestVessel(m_worldItems[uint(m_target)].id, false);
             else
                 Use(m_selected);
         }
@@ -1322,10 +1406,13 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         /// число и топливо; вид, если огонь разгорелся, пересоздаст UpdateVisualStates. Погасший в воде факел лежит,
         /// а не стоит: у лежащего свой вид
         if (item.count > 0) {
-            const bool isPlacedChanged = m_worldItems[uint(index)].isPlaced != item.isPlaced;
+            const bool isPlacedChanged = m_worldItems[uint(index)].isPlaced != item.isPlaced || !(m_worldItems[uint(index)].item == item.item);
             if (isPlacedChanged)
                 DestroyVisual(uint(index));
 
+            m_worldItems[uint(index)].item = item.item;
+            m_worldItems[uint(index)].content = item.content;
+            m_worldDefinitions[uint(index)] = Items::Find(item.item);
             m_worldItems[uint(index)].count = item.count;
             m_worldItems[uint(index)].burnUntil = item.burnUntil;
             m_worldItems[uint(index)].data = item.data;
@@ -1334,6 +1421,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
             if (isPlacedChanged)
                 SpawnVisual(uint(index), GameClock::Instance().GetTime());
+            if (Blocks::local !is null)
+                Blocks::local.OnStorageChanged(item.id);
             return;
         }
 
@@ -1434,9 +1523,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
                 continue;
 
             const float radius = definition !is null && definition.pickRadius > 0.0f ? definition.pickRadius : pickRadius;
-            const float offsetX = item.position.x - eyeX;
-            const float offsetY = item.position.y - eyeY;
-            const float offsetZ = item.position.z - eyeZ;
+            /// у высокого предмета смотрят на середину, а не туда, где он касается земли
+            ItemDefinition@ shape = GetWorldDefinition(i);
+            const float height = shape !is null ? shape.pickHeight : 0.0f;
+            const float offsetX = item.position.x + item.up.x * height - eyeX;
+            const float offsetY = item.position.y + item.up.y * height - eyeY;
+            const float offsetZ = item.position.z + item.up.z * height - eyeZ;
             const float along = offsetX * directionX + offsetY * directionY + offsetZ * directionZ;
             if (along <= 0.0f || along > limit || along > surface + radius)
                 continue;
@@ -1613,7 +1705,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         transform.SetQuaternion(Items::GetSurfaceRotation(item.up, item.yaw));
 
         ItemDefinition@ definition = GetWorldDefinition(index);
-        if (item.isPlaced || definition is null)
+        if (definition is null || (item.isPlaced && definition.vessel.wall.empty()))
             return;
 
         transform.SetScale(FVector3(definition.droppedScale, definition.droppedScale, definition.droppedScale));

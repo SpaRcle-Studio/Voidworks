@@ -1,8 +1,9 @@
 {
     "shapes": [
-        {
-            "id": "pot", "item": "pot_raw", "name": "pot",
-            "height": [ 15, 100 ], "capacity": [ 0.8, 100 ], "mouth": [ 0, 1.5 ]
-        }
+        { "id": "jug", "item": "jug_raw", "name": "jug", "height": [ 15, 100 ], "capacity": [ 0.5, 100 ], "neck": [ 0, 0.62 ] },
+        { "id": "vase", "item": "vase_raw", "name": "vase", "height": [ 27, 100 ], "capacity": [ 8, 100 ], "mouth": [ 0, 1.5 ] },
+        { "id": "pot", "item": "pot_raw", "name": "pot", "height": [ 10.5, 100 ], "capacity": [ 0.8, 100 ], "mouth": [ 0, 1.5 ] },
+        { "id": "pot", "item": "pot_raw", "name": "pot", "height": [ 13, 100 ], "capacity": [ 0.8, 100 ], "mouth": [ 0, 100 ] },
+        { "id": "bowl", "item": "bowl_raw", "name": "bowl", "height": [ 5.5, 100 ], "capacity": [ 0.3, 100 ], "mouth": [ 1.5, 100 ] }
     ]
 }

@@ -46,6 +46,10 @@ class BlocksView : IConsoleCommandHandler
     private uint m_openPart = 0;
     /// содержимое открытого блока пришло
     private bool m_isLoaded = false;
+    private float m_openTime = 0.0f;
+    /// открытое хранилище, стоящее на земле (Vessels.as), и его содержимое; null - открыта деталь постройки
+    private BuildPartDefinition@ m_storage;
+    private BlockRecord m_storageRecord;
     /// растёт при каждом изменении содержимого: окно перерисовывает ячейки только после него
     private uint m_revision = 0;
     private float m_floodTimer = 0.0f;
@@ -217,16 +221,65 @@ class BlocksView : IConsoleCommandHandler
     /// null - ничего не открыто или содержимое ещё не пришло
     const BlockRecord@ GetOpenRecord() const
     {
-        return m_isOpen && m_isLoaded ? GetRecord(m_openGrid, m_openPart) : null;
+        if (!m_isOpen || !m_isLoaded)
+            return null;
+        if (m_storage !is null)
+            return m_storageRecord;
+        return GetRecord(m_openGrid, m_openPart);
     }
 
     BuildPartDefinition@ GetOpenDefinition() const
     {
-        return m_isOpen ? FindDefinition(m_openGrid, m_openPart) : null;
+        if (!m_isOpen)
+            return null;
+        if (m_storage !is null)
+            return m_storage;
+        return FindDefinition(m_openGrid, m_openPart);
+    }
+
+    /// Хранилище, стоящее на земле (Vessels.as): его содержимое игрок уже знает
+    private void OpenStorage(uint id)
+    {
+        Close();
+        @m_storage = PlayerItems::local.GetStorage(id, m_storageRecord);
+        if (m_storage is null)
+            return;
+
+        m_isOpen = true;
+        m_isLoaded = true;
+        m_openGrid = Blocks::WORLD_GRID;
+        m_openPart = id;
+        m_openTime = 0.0f;
+        ++m_revision;
+        PlayerItems::local.SetOpen(true);
+    }
+
+    /// Предмет id, стоящий на земле, изменился на сервере
+    void OnStorageChanged(uint id)
+    {
+        if (!m_isOpen || m_storage is null || m_openPart != id)
+            return;
+
+        @m_storage = PlayerItems::local.GetStorage(id, m_storageRecord);
+        if (m_storage is null)
+            Close();
+        ++m_revision;
+    }
+
+    /// Нажатие, открывшее блок, его же не закрывает
+    bool CanClose() const
+    {
+        return m_isOpen && m_openTime > 0.1f;
     }
 
     void Open(uint grid, uint part)
     {
+        if (grid == Blocks::WORLD_GRID) {
+            if (PlayerItems::local !is null)
+                OpenStorage(part);
+            return;
+        }
+
         const BuildPartDefinition@ definition = FindDefinition(grid, part);
         if (definition is null || PlayerItems::local is null)
             return;
@@ -238,6 +291,7 @@ class BlocksView : IConsoleCommandHandler
         m_isLoaded = false;
         m_openGrid = grid;
         m_openPart = part;
+        m_openTime = 0.0f;
         ++m_revision;
         SendOpen(true);
         PlayerItems::local.SetOpen(true);
@@ -251,7 +305,9 @@ class BlocksView : IConsoleCommandHandler
         m_isOpen = false;
         m_isLoaded = false;
         ++m_revision;
-        SendOpen(false);
+        if (m_openGrid != Blocks::WORLD_GRID)
+            SendOpen(false);
+        @m_storage = null;
         if (PlayerItems::local !is null)
             PlayerItems::local.SetOpen(false);
     }
@@ -274,6 +330,20 @@ class BlocksView : IConsoleCommandHandler
 
     void Move(uint from, uint to, uint count)
     {
+        if (m_isOpen && m_storage !is null) {
+            if (!PlayerItems::local.Transfer(m_storageRecord, m_storage, from, to, count))
+                return;
+
+            ++m_revision;
+            StandingStorageCommand command;
+            command.id = m_openPart;
+            command.from = from;
+            command.to = to;
+            command.count = count;
+            Send(command);
+            return;
+        }
+
         BlockView@ view = m_isLoaded ? Find(m_openGrid, m_openPart) : null;
         if (view is null || PlayerItems::local is null || !PlayerItems::local.Transfer(view.record, view.definition, from, to, count))
             return;
@@ -343,8 +413,11 @@ class BlocksView : IConsoleCommandHandler
         @Blocks::local = this;
 
         if (m_isOpen) {
+            m_openTime += dt;
             FVector3 center;
-            if (!PlayerItems::IsInventoryOpen() || !m_structures.GetPartPosition(m_openGrid, m_openPart, center) || (center - player).Length() > openDistance)
+            const bool isPresent = m_storage !is null ? PlayerItems::local.GetWorldItemPosition(m_openPart, center)
+                : m_structures.GetPartPosition(m_openGrid, m_openPart, center);
+            if (!PlayerItems::IsInventoryOpen() || !isPresent || (center - player).Length() > openDistance)
                 Close();
         }
 

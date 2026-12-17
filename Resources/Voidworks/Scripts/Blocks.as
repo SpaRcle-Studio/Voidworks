@@ -15,6 +15,8 @@ namespace Blocks
     const uint FIRST_SLOT = 1000;
     /// куда поместится
     const uint ANY_SLOT = 3000;
+    /// вместо номера постройки: блок - предмет, стоящий на земле (Vessels.as), номер детали - WorldItem::id
+    const uint WORLD_GRID = 0;
 }
 
 class FurnaceDraft
@@ -277,7 +279,7 @@ class BlockRecord
         ItemData data;
         if (!isBroken) {
             data = content.slots[slot].data;
-            data.KeepOwn();
+            data.KeepOwn(true);
         }
         const float temperature = temperatures[slot];
         Put(slot, item, count, data);

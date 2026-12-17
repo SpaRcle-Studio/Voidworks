@@ -88,8 +88,8 @@ def GotoHarvestable(session, engine, kind=""):
 
 
 def ModelPot(session, engine, radii, wobble=0.05, bottom=8):
-    """A raw pot of rings of these radii, cm; wobble - how far the walls go from a circle. There must be clay in the hotbar, it is not spent"""
-    pots = engine.Console("inventory").count("pot_raw")
+    """A raw vessel of rings of these radii, cm; wobble - how far the walls go from a circle. There must be clay in the hotbar, it is not spent"""
+    pots = engine.Console("inventory").count("_raw")
     slot = [stack.split(" x")[0] for stack in engine.Console("inventory").split(", ")].index("clay")
     engine.Key(f"_{slot + 1}")
     engine.Key("R")
@@ -99,7 +99,7 @@ def ModelPot(session, engine, radii, wobble=0.05, bottom=8):
         engine.Console(f"clay ring {radius} {wobble}")
     engine.WaitSeconds(0.5)
     engine.Key("E")
-    session.Eventually(lambda: engine.Console("inventory").count("pot_raw") == pots + 1, timeout=10, message=f"no pot: {engine.Console('inventory')}")
+    session.Eventually(lambda: engine.Console("inventory").count("_raw") == pots + 1, timeout=10, message=f"no pot: {engine.Console('inventory')}")
 
 
 def DragStack(engine, start, end):

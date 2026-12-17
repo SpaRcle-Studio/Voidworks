@@ -20,6 +20,14 @@ POT = [(0.0, 0.0), (0.075, 0.0), (0.105, 0.03), (0.128, 0.085), (0.125, 0.135), 
 WATER_HEIGHT = 0.165
 WATER_RADIUS = 0.087
 
+BOWL = [(0.0, 0.0), (0.05, 0.0), (0.078, 0.022), (0.1, 0.055), (0.108, 0.078), (0.103, 0.083), (0.095, 0.078), (0.087, 0.055), (0.066, 0.028), (0.0, 0.016)]
+JUG = [(0.0, 0.0), (0.07, 0.0), (0.098, 0.03), (0.112, 0.085), (0.106, 0.135), (0.08, 0.18), (0.056, 0.215), (0.053, 0.245), (0.066, 0.275), (0.061, 0.281),
+       (0.054, 0.275), (0.041, 0.245), (0.044, 0.215), (0.066, 0.18), (0.092, 0.135), (0.098, 0.085), (0.083, 0.035), (0.0, 0.02)]
+VASE = [(0.0, 0.0), (0.1, 0.0), (0.132, 0.04), (0.158, 0.13), (0.16, 0.2), (0.14, 0.275), (0.118, 0.315), (0.116, 0.335), (0.134, 0.36), (0.128, 0.368),
+        (0.115, 0.36), (0.101, 0.335), (0.103, 0.315), (0.125, 0.275), (0.145, 0.2), (0.143, 0.13), (0.117, 0.045), (0.0, 0.025)]
+# the surface of water or food: height and radius; the same numbers are in "vessel" of Items.json (PotteryForms.as)
+BOWL_FILL, JUG_FILL, VASE_FILL = (0.056, 0.089), (0.185, 0.071), (0.28, 0.132)
+
 
 def Lathe(profile, sides=18, wobble=0.0, seed=0, keep=lambda angle, height: True):
     """wobble - how uneven the hand made the walls, a share of the radius"""
@@ -55,10 +63,10 @@ def Lathe(profile, sides=18, wobble=0.0, seed=0, keep=lambda angle, height: True
     return mesh
 
 
-def Water():
+def Water(height=WATER_HEIGHT, radius=WATER_RADIUS):
     mesh = Mesh()
     sides = 18
-    points = [(WATER_RADIUS * math.cos(-2.0 * math.pi * i / sides), WATER_HEIGHT, WATER_RADIUS * math.sin(-2.0 * math.pi * i / sides)) for i in range(sides)]
+    points = [(radius * math.cos(-2.0 * math.pi * i / sides), height, radius * math.sin(-2.0 * math.pi * i / sides)) for i in range(sides)]
     mesh.Quad(points, [(p[0], p[2]) for p in points], [(0.0, 1.0, 0.0)] * sides)
     return mesh
 
@@ -85,12 +93,22 @@ def Build():
     Lathe(POT, wobble=0.035, seed=1).Save("pot")
     Water().Save("pot_water")
     Shards().Save("shards")
+    Lathe(BOWL, wobble=0.03, seed=3).Save("bowl")
+    Lathe(JUG, wobble=0.03, seed=4).Save("jug")
+    Lathe(VASE, sides=24, wobble=0.03, seed=5).Save("vase")
+    Water(*JUG_FILL).Save("jug_water")
+    Water(*VASE_FILL).Save("vase_water")
 
     sites.PREFABS = os.path.join(RESOURCES, "Prefabs", "Items")
     sites.MODEL_FOLDER = "Items"
     sites.Prefab("PotRaw", 7340032000000730000, [("Pot", "pot", "Pottery/RawClay")])
     sites.Prefab("Pot", 7340032000000730020, [("Pot", "pot", "Pottery/FiredClay")])
     sites.Prefab("PotWater", 7340032000000730040, [("Pot", "pot", "Pottery/FiredClay"), ("Water", "pot_water", "Items/PotWater")])
+    for index, (name, model) in enumerate((("Bowl", "bowl"), ("Jug", "jug"), ("Vase", "vase"))):
+        sites.Prefab(name + "Raw", 7340032000000730080 + index * 60, [("Pot", model, "Pottery/RawClay")])
+        sites.Prefab(name, 7340032000000730100 + index * 60, [("Pot", model, "Pottery/FiredClay")])
+        if name != "Bowl":
+            sites.Prefab(name + "Water", 7340032000000730120 + index * 60, [("Pot", model, "Pottery/FiredClay"), ("Water", model + "_water", "Items/PotWater")])
     sites.Prefab("Shards", 7340032000000730060, [("Shards", "shards", "Pottery/FiredClay")])
 
 

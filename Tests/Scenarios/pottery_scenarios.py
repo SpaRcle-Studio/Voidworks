@@ -368,8 +368,8 @@ def PotIsModelled(session):
 
 
 @scenario(timeout=300, tags=["voidworks", "pottery"], project=PROJECT, scene=PLANET)
-def GrownPotStaysPot(session):
-    """Whatever is laid on a pot, up to the last ring: it can still be taken"""
+def GrownVesselStaysVessel(session):
+    """Whatever is laid on a thing, up to the last ring: it is still some thing and can be taken"""
     session.WINDOW_SIZE = (1400, 1600)
     host = LaunchHost(session, Port())
     host.Console("god on")
@@ -377,16 +377,16 @@ def GrownPotStaysPot(session):
     for bottom, shifts in ((6, (1.1,) * 13), (6, (-1.1,) * 3 + (0.0,) * 10), (12, (0.0,) * 13), (12, (-1.1,) * 13), (9, (1.1,) * 6 + (-1.1,) * 7)):
         host.Console("clay")
         host.Console(f"clay bottom {bottom}")
-        radius, was_pot = bottom, False
+        radius, was_thing = bottom, False
         for ring, shift in enumerate(shifts):
             radius = min(max(radius + shift, 3.5), 16.5)
             host.Console(f"clay ring {radius:.1f} 0.1")
             shape = Vessel(host)["shape"]
-            session.Expect(shape == "pot" or not was_pot, f"bottom {bottom}, ring {ring + 1} of {radius:.1f} cm is not a pot any more: {host.Console('clay')}")
-            was_pot = shape == "pot"
+            session.Expect(shape != "none" or not was_thing, f"bottom {bottom}, ring {ring + 1} of {radius:.1f} cm is not a thing any more: {host.Console('clay')}")
+            was_thing = shape != "none"
         host.WaitSeconds(0.6)
         session.Screenshot("host", f"bottom{bottom}_{shifts[0]}")
-        session.Expect(was_pot, f"bottom {bottom}, the last ring of {radius:.1f} cm - not a pot: {host.Console('clay')}")
+        session.Expect(was_thing, f"bottom {bottom}, the last ring of {radius:.1f} cm - nothing: {host.Console('clay')}")
         host.Console("clay end")
 
 

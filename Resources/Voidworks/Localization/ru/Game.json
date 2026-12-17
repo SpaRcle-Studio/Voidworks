@@ -1,5 +1,10 @@
 {
     "hud": {
+        "storage": "<b>[E]</b> {item}   <b>[Shift+E]</b> забрать",
+        "storage_pour_in": "<b>[E]</b> {item}   <b>[R]</b> налить из {held.gen}   <b>[Shift+E]</b> забрать",
+        "vessel_water": "<b>[E]</b> Пить: {item}, {count, plural, one{# глоток} few{# глотка} many{# глотков} other{# глотка}}   <b>[Shift+E]</b> забрать",
+        "vessel_water_in": "<b>[E]</b> Пить: {item}, {count, plural, one{# глоток} few{# глотка} many{# глотков} other{# глотка}}   <b>[R]</b> налить из {held.gen}",
+        "vessel_water_out": "<b>[E]</b> Пить: {item}, {count, plural, one{# глоток} few{# глотка} many{# глотков} other{# глотка}}   <b>[R]</b> набрать в {held.acc}",
         "stack": "{item}{count, plural, =1{} other{ x#}}{state, select, wet{, {item.gender, select, f{сырая} n{сырое} other{сырой}}} hot{, {item.gender, select, f{горячая} n{горячее} other{горячий}}} other{}}",
         "pick_up": "<b>[E]</b> {@hud.stack}",
         "drink": "<b>[E]</b> Пить",
@@ -16,7 +21,7 @@
         "fire_weak": "Огня не хватит, чтобы закипело  —  {state}",
         "use_fill": "<b>[R]</b> Наполнить {item.acc}",
         "use_eat": "<b>[R]</b> Съесть {item.acc}",
-        "use_empty_pot": "<b>[R]</b> Вынуть еду из горшка",
+        "use_empty_pot": "<b>[R]</b> Вынуть еду из котелка",
         "use_drink": "<b>[R]</b> Выпить {item.content}",
         "use_place": "<b>[R]</b> Поставить {item.acc}",
         "use_place_lit": "{@hud.use_place}  —  {percent}%",
@@ -71,6 +76,8 @@
         "need_hammer": "Нужен камень, чтобы бить"
     },
     "pottery": {
+        "next_bowl": "<alpha=0.6>Выше — котелок</alpha>",
+        "next_pot": "<alpha=0.6>Сузить горло — кувшин, тянуть выше — вазон</alpha>",
         "use": "<b>[R]</b> Лепить из {item.gen}",
         "controls": "<alpha=0.7><b>[ЛКМ]</b> жгут   <b>[ПКМ]</b> заглаживать   <b>[E]</b> {finish, select, take{забрать} crush{смять} other{закончить}}</alpha>",
         "bottom": "Зажми <b>[ЛКМ]</b> и расплющи ком в дно",
@@ -94,6 +101,7 @@
         "all": "Всё"
     },
     "journal": {
+        "thought_line": "<color=#C9B8E8>{text}</color>",
         "empty": "Пусто. Возьми что-нибудь в руки — и вспомнишь",
         "new": "новое",
         "uses": "<alpha=0.6>Пригодится:</alpha> {items}",
@@ -104,6 +112,11 @@
         "note_title": "Запись {iteration}"
     },
     "item_info": {
+        "sips": "Глотков: {count} из {total}",
+        "pours": "Перетащи на другую посуду, чтобы налить",
+        "bowl": "Перетащи на неё котелок с едой, чтобы зачерпнуть",
+        "ladle": "Перетащи на миску, чтобы зачерпнуть",
+        "storage": "Ставится на землю: {count, plural, one{# место} few{# места} many{# мест} other{# места}} для вещей или вода",
         "unidentified": "Не опознано: попробуй применить",
         "tool": "Инструмент: {tool}",
         "durability": "Прочность: {left} / {total}",
@@ -119,7 +132,7 @@
         "poisonous": "Ядовито: варка не спасает",
         "warmth": "Тепло: +{value}%",
         "servings": "Порций: {count}",
-        "cooked": "В горшке: еда +{value}%",
+        "cooked": "В котелке: еда +{value}%",
         "cookware": "Положи сюда еду, чтобы сварить",
         "cook": "Свари на костре или в печи",
         "fillable": "Наполняется у воды",

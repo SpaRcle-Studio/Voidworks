@@ -19,8 +19,7 @@ namespace Cooking
 {
     /// прибавка к сытости за каждый вид еды в горшке, кроме первого
     const float VARIETY_BONUS = 0.1f;
-    /// объём посуды, мл, для которого в Items.json указаны cookware и servings, и во сколько раз больше она бывает
-    const float USUAL_CAPACITY = 4500.0f;
+    /// во сколько раз посуда бывает больше обычной (VesselDefinition::capacity)
     const float CAPACITY_LIMIT = 3.0f;
 
     /// Глобальные переменные сбрасываются при перезагрузке скриптов: описания загружаются заново при первом обращении
@@ -84,12 +83,12 @@ namespace Cooking
     }
 
     /// count для обычной посуды - для посуды data с её объёмом (ItemKeys::CAPACITY)
-    uint ScaleByCapacity(uint count, const ItemData&in data)
+    uint ScaleByCapacity(uint count, const ItemDefinition@ definition, const ItemData&in data)
     {
         if (count == 0 || !data.Has(ItemKeys::CAPACITY))
             return count;
 
-        const float share = Math::Clamp(float(data.GetInteger(ItemKeys::CAPACITY)) / USUAL_CAPACITY, 0.0f, CAPACITY_LIMIT);
+        const float share = Math::Clamp(float(data.GetInteger(ItemKeys::CAPACITY)) / definition.vessel.capacity, 0.0f, CAPACITY_LIMIT);
         const uint result = uint(float(count) * share + 0.5f);
         return result < 1 ? 1 : result;
     }
@@ -97,13 +96,13 @@ namespace Cooking
     /// Сколько кусков входит в посуду
     uint GetPiecesLimit(const ItemDefinition@ definition, const ItemData&in data)
     {
-        return ScaleByCapacity(definition.cookware, data);
+        return ScaleByCapacity(definition.cookware, definition, data);
     }
 
     /// Сколько порций в полной посуде
     uint GetServingsCount(const ItemDefinition@ definition, const ItemData&in data)
     {
-        return ScaleByCapacity(definition.servings, data);
+        return ScaleByCapacity(definition.servings, definition, data);
     }
 
     /// Возвращает, сколько вошло
@@ -121,6 +120,8 @@ namespace Cooking
         if (!definition.cookingItem.empty())
             pot.item = definition.cookingItem;
         pot.data.SetText(ItemKeys::CONTENT, String::Join(pieces, " "));
+        /// глотки воды (Vessels.as): дальше это свойство - порции блюда
+        pot.data.Remove(ItemKeys::SERVINGS);
         return added;
     }
 
@@ -178,6 +179,9 @@ namespace Cooking
         result.sicknessChance = definition.sicknessChance;
         result.sicknessTime = definition.sicknessTime;
 
+        if (definition.servings == 0 && Vessels::IsWater(definition) && data.Has(ItemKeys::SERVINGS))
+            result.water *= float(Vessels::GetSips(definition, data)) / float(Vessels::GetFullSips(definition, data));
+
         const Vector<String> pieces = GetPieces(data);
         if (definition.servings == 0 || pieces.size() == 0)
             return result;
@@ -198,7 +202,7 @@ namespace Cooking
         }
 
         const float variety = kinds > 1 ? VARIETY_BONUS * float(kinds - 1) : 0.0f;
-        result.food = food * (1.0f + variety) / float(GetServingsCount(definition, data));
+        result.food = food * (1.0f + variety) / float(data.GetInteger(ItemKeys::SHARE, int64(GetServingsCount(definition, data))));
         result.sicknessChance = 1.0f - healthyChance;
         return result;
     }
@@ -235,16 +239,21 @@ namespace Cooking
         return result;
     }
 
-    /// Подпись ячейки: сколько кусков в горшке или порций в блюде; пусто - это не они
+    /// Подпись ячейки: сколько глотков воды, кусков в котелке или порций в блюде; пусто - это не они
     String DescribeFill(const String&in item, const ItemData&in data)
     {
+        const ItemDefinition@ definition = Items::Get(item);
+        if (Vessels::IsWater(definition)) {
+            const uint full = Vessels::GetFullSips(definition, data);
+            return full > 1 ? "" + Vessels::GetSips(definition, data) + "/" + full : "";
+        }
+
         if (data.IsEmpty() || !data.Has(ItemKeys::CONTENT))
             return "";
 
         if (data.Has(ItemKeys::SERVINGS))
             return "" + data.GetInteger(ItemKeys::SERVINGS);
 
-        const ItemDefinition@ definition = Items::Get(item);
         return definition is null ? "" : "" + GetPieces(data).size() + "/" + GetPiecesLimit(definition, data);
     }
 

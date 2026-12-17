@@ -1,7 +1,9 @@
 /// На что похож вылепленный сосуд (Pottery.as): описания из Voidworks/Items/Pottery.json, первое подходящее - ответ.
 ///
 /// Pottery.json, shapes: item - что получается, name - предмет, чьим именем сосуд называется во время лепки;
-/// height - пределы высоты, см; capacity - сколько входит, л; mouth - во сколько раз горло шире высоты.
+/// height - пределы высоты, см; capacity - сколько входит, л; mouth - во сколько раз горло шире высоты; neck - доля самого
+/// узкого места горла от самого широкого кольца.
+/// Сосуд, который стал вещью, вещью и остаётся, сколько бы колец на него ни положили: иначе работа пропала бы.
 
 class PotteryShapeDefinition
 {
@@ -11,6 +13,7 @@ class PotteryShapeDefinition
     FVector2 height;
     FVector2 capacity;
     FVector2 mouth;
+    FVector2 neck;
 }
 
 class PotteryMeasure
@@ -21,8 +24,21 @@ class PotteryMeasure
     float capacity = 0.0f;
     /// диаметр верхнего кольца к высоте
     float mouth = 0.0f;
+    /// радиусы самого широкого кольца и самого узкого над ним, м; neck - доля узкого от широкого. Край кувшина может
+    /// снова расходиться
+    float widest = 0.0f;
+    float narrowest = 0.0f;
+    float neck = 1.0f;
     /// средняя ровность колец, %
     int evenness = 0;
+
+    /// Ещё одно кольцо сверху, радиус - м
+    void AddRing(float radius)
+    {
+        narrowest = radius > widest ? radius : Math::Min(narrowest, radius);
+        widest = Math::Max(widest, radius);
+        neck = widest > 0.0f ? narrowest / widest : 1.0f;
+    }
 }
 
 /// Что значит ровность сосуда. Кривые стенки греются неравномерно: такой сосуд при обжиге раскалывает разница жара топки и
@@ -97,6 +113,7 @@ namespace PotteryShapes
             definition.height = KnapShapes::ReadPair(entry, "height", any);
             definition.capacity = KnapShapes::ReadPair(entry, "capacity", any);
             definition.mouth = KnapShapes::ReadPair(entry, "mouth", any);
+            definition.neck = KnapShapes::ReadPair(entry, "neck", any);
 
             if (Items::Exists(definition.item))
                 definitions.pushBack(definition);
@@ -124,13 +141,30 @@ namespace PotteryShapes
             return HIGHER;
         if (measure.height > shape.height.y)
             return LOWER;
-        if (measure.mouth > shape.mouth.y)
+        if (measure.mouth > shape.mouth.y || measure.neck > shape.neck.y)
             return NARROWER;
-        if (measure.mouth < shape.mouth.x)
+        if (measure.mouth < shape.mouth.x || measure.neck < shape.neck.x)
             return WIDER;
         if (measure.capacity < shape.capacity.x)
             return LARGER;
         return measure.capacity > shape.capacity.y ? SMALLER : NOTHING;
+    }
+
+    /// Ближайшая вещь: самая низкая из тех, которым горло уже подходит. -1 - таких нет
+    int FindNearest(const PotteryMeasure&in measure)
+    {
+        if (!isLoaded)
+            Load();
+
+        int result = -1;
+        for (uint i = 0; i < definitions.size(); ++i) {
+            const PotteryShapeDefinition@ shape = definitions[i];
+            if (measure.mouth > shape.mouth.y || measure.mouth < shape.mouth.x || measure.neck > shape.neck.y || measure.neck < shape.neck.x)
+                continue;
+            if (result < 0 || shape.height.x < definitions[uint(result)].height.x)
+                result = int(i);
+        }
+        return result;
     }
 
     /// Номер описания, -1 - ни на что не похоже

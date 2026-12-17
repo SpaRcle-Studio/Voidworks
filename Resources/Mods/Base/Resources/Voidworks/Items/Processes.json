@@ -6,6 +6,19 @@
             "id": "pot", "input": "pot_raw", "output": "pot", "minTemperature": 600, "maxTemperature": 1000, "time": 300, "endurance": 40,
             "wetOutput": "shards", "burntOutput": "shards"
         },
+        {
+            "id": "bowl", "input": "bowl_raw", "output": "bowl", "minTemperature": 600, "maxTemperature": 1000, "time": 200, "endurance": 40,
+            "wetOutput": "shards", "burntOutput": "shards"
+        },
+        {
+            "id": "jug", "input": "jug_raw", "output": "jug", "minTemperature": 600, "maxTemperature": 1000, "time": 300, "endurance": 40,
+            "wetOutput": "shards", "burntOutput": "shards"
+        },
+        {
+            "id": "vase", "input": "vase_raw", "output": "vase", "minTemperature": 600, "maxTemperature": 1000, "time": 420, "endurance": 40,
+            "wetOutput": "shards", "burntOutput": "shards"
+        },
+        { "id": "jug_boiled", "input": "jug_water", "output": "jug_boiled", "minTemperature": 100, "time": 90 },
         { "id": "pot_boiled", "input": "pot_water", "output": "pot_boiled", "minTemperature": 100, "time": 90 },
         { "id": "meal", "input": "pot_cooking", "output": "pot_stew", "minTemperature": 100, "time": 150 }
     ]

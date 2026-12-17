@@ -2,13 +2,18 @@
 /// CAPACITY). Они остаются с сосудом, когда его обжигают, наполняют, варят в нём и опустошают (ItemData::KeepOwn).
 ///
 /// Items.json, vessel: wall - объект префаба, вместо которого встаёт вылепленная стенка, material - её материал,
-/// fill - объект с водой или едой: он поднимается и растягивается по форме сосуда.
+/// fill - объект с водой или едой: он поднимается и растягивается по форме сосуда. capacity - объём, мл, для которого в
+/// описании предмета указаны порции, глотки и ячейки.
 
 class VesselDefinition
 {
     String wall;
     String fill;
     String material;
+    float capacity = 4500.0f;
+    /// поверхность воды или еды в модели (Tools/build_pottery_models.py): высота и радиус, м
+    float fillHeight = 0.165f;
+    float fillRadius = 0.087f;
 }
 
 namespace PotteryForms
@@ -23,9 +28,6 @@ namespace PotteryForms
     /// дальше от среднего радиуса кольцо не отходит, м
     const float MAX_SHIFT = 0.02f;
 
-    /// Поверхность воды и еды в моделях Tools/build_pottery_models.py: высота и радиус, м
-    const float FILL_HEIGHT = 0.165f;
-    const float FILL_RADIUS = 0.087f;
     /// докуда налито, доля высоты сосуда
     const float FILL_SHARE = 0.75f;
 
@@ -94,20 +96,20 @@ namespace PotteryForms
 
         object.GetOrCreateChild(vessel.wall).Destroy();
         if (!vessel.fill.empty())
-            Fit(object.GetOrCreateChild(vessel.fill), wall);
+            Fit(object.GetOrCreateChild(vessel.fill), vessel, wall);
     }
 
-    void Fit(GameObject@ fill, const PotteryWall@ wall)
+    void Fit(GameObject@ fill, const VesselDefinition&in vessel, const PotteryWall@ wall)
     {
         const float share = float(wall.GetRingsCount()) * FILL_SHARE;
         /// край поверхности прячется в толще стенки
         const float radius = wall.GetRingRadius(int(share)) - 0.002f;
-        const float scale = radius / FILL_RADIUS;
+        const float scale = radius / vessel.fillRadius;
         const float height = wall.GetBottomThickness() + share * wall.ringHeight;
 
         Transform@ transform = fill.GetTransform();
         transform.SetScale(FVector3(scale, scale, scale));
-        transform.SetTranslation(FVector3(0.0f, height - FILL_HEIGHT * scale, 0.0f));
+        transform.SetTranslation(FVector3(0.0f, height - vessel.fillHeight * scale, 0.0f));
     }
 }
 

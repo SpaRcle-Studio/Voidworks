@@ -499,6 +499,7 @@ class PotteryView : ScriptBehaviour, IConsoleCommandHandler
         for (int i = 0; i < rings; ++i) {
             evenness += float(GetEvenness(m_wall.GetRingDeviation(i)));
             measure.capacity += m_wall.GetRingCapacity(i) * 1000.0f;
+            measure.AddRing(m_wall.GetRingRadius(i));
         }
 
         measure.evenness = int(evenness / float(rings) + 0.5f);
@@ -522,6 +523,7 @@ class PotteryView : ScriptBehaviour, IConsoleCommandHandler
         measure.height = (GetRimHeight() + ringHeight) * 100.0f;
         measure.capacity += 3.1415927f * radius * radius * ringHeight * 1000.0f;
         measure.mouth = m_laidRadius * 200.0f / measure.height;
+        measure.AddRing(m_laidRadius);
         return PotteryShapes::Find(measure);
     }
 
@@ -756,7 +758,8 @@ class PotteryView : ScriptBehaviour, IConsoleCommandHandler
             return Pottery::SAY_NO_CLAY;
         if (m_ringLeft > 0.0f)
             return Pottery::SAY_RING;
-        if (m_isOpen && m_shapeIndex < 0 && Predict() >= 0)
+        const int predicted = m_isOpen ? Predict() : -1;
+        if (predicted >= 0 && predicted != m_shapeIndex)
             return Pottery::SAY_CLOSING;
         if (m_shapeIndex >= 0)
             return Pottery::SAY_READY;
@@ -773,6 +776,8 @@ class PotteryView : ScriptBehaviour, IConsoleCommandHandler
             return int((1.0f - m_wall.GetSeam()) * 100.0f + 0.5f);
         if (state == Pottery::SAY_RING)
             return m_ringEvenness;
+        if (state == Pottery::SAY_CLOSING)
+            return Predict();
         return 0;
     }
 
@@ -785,7 +790,9 @@ class PotteryView : ScriptBehaviour, IConsoleCommandHandler
         m_promptState = state;
         m_promptValue = value;
 
-        const PotteryShapeDefinition@ shape = PotteryShapes::Get(m_shapeIndex >= 0 ? m_shapeIndex : 0);
+        /// вещь, о которой речь: будущая, готовая или ближайшая
+        const int index = state == Pottery::SAY_CLOSING ? value : (m_shapeIndex >= 0 ? m_shapeIndex : PotteryShapes::FindNearest(m_measure));
+        const PotteryShapeDefinition@ shape = PotteryShapes::Get(index);
         const String item = shape is null ? "" : Items::GetNameLink(shape.name);
 
         String text;
@@ -802,10 +809,14 @@ class PotteryView : ScriptBehaviour, IConsoleCommandHandler
         else if (state == Pottery::SAY_RING)
             text = Localization::Get("pottery.ring", "value", "" + value, "grade", "" + PotteryQuality::GetGrade(value));
         else if (state == Pottery::SAY_LACK)
-            text = DescribeLack(shape, item);
-        else if (state == Pottery::SAY_READY)
+            text = DescribeLack(shape, index, item);
+        else if (state == Pottery::SAY_READY) {
             text = Localization::Get("pottery.looks_like", "item", item, "capacity", String::FromFloat(m_measure.capacity, 1),
                 "value", "" + m_measure.evenness, "grade", "" + PotteryQuality::GetGrade(m_measure.evenness));
+            const String next = "pottery.next_" + shape.id;
+            if (Localization::Has(next))
+                text += "   " + Localization::Get(next);
+        }
         else if (state == Pottery::SAY_SMOOTHING)
             text = Localization::Get("pottery.smoothing", "value", "" + value);
         else
@@ -814,12 +825,12 @@ class PotteryView : ScriptBehaviour, IConsoleCommandHandler
         m_prompt = text + "\n" + Localization::Get("pottery.controls", "finish", m_shapeIndex >= 0 ? "take" : (m_spent > 0 ? "crush" : "leave"));
     }
 
-    private String DescribeLack(const PotteryShapeDefinition@ shape, const String&in item) const
+    private String DescribeLack(const PotteryShapeDefinition@ shape, int index, const String&in item) const
     {
         if (shape is null)
             return "";
 
-        const int lack = PotteryShapes::GetLack(m_measure, 0);
+        const int lack = PotteryShapes::GetLack(m_measure, index);
         if (lack == PotteryShapes::HIGHER) {
             const int rings = int(Math::Ceiling((shape.height.x * 0.01f - m_bottomThickness) / ringHeight)) - GetClosedRings();
             return Localization::Get("pottery.needs_higher", "item", item, "rings", "" + (rings > 1 ? rings : 1));

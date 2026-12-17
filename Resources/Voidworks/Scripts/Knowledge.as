@@ -4,6 +4,7 @@
 /// рецепт другому игроку можно, дав ему готовую вещь.
 /// Предмет с unidentified (Items.json) называется по описанию (Content.json: unknown.<id>), пока его не применили:
 /// не съели или не изготовили что-то из него.
+/// О вещи, которая впервые попала в руки, персонаж может подумать (Journal.json: thought.<id>) - это намёк, что с ней делать.
 
 class KnowledgeEntry
 {
@@ -126,6 +127,10 @@ class PlayerKnowledge
         for (uint i = 0; i < update.entries.size(); ++i) {
             if (update.entries[i].kind == Knowledge::USE)
                 Loot::AddText(Localization::Get("journal.identified", "item", Items::GetNameLink(update.entries[i].id)));
+            /// мысль о вещи, которая впервые в руках: что с ней можно сделать
+            const String thought = "journal.thought." + update.entries[i].id;
+            if (update.entries[i].kind == Knowledge::ITEM && Localization::Has(thought))
+                Loot::AddText(Localization::Get("journal.thought_line", "text", Localization::Get(thought)));
         }
         ShowRecipes(wereKnown);
         return true;

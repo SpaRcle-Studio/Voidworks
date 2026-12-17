@@ -285,6 +285,14 @@ def Filling(color, pieces, seed):
     return Merge(*parts)
 
 
+def InBowl(filling):
+    """The same food on the surface of a bowl"""
+    height, radius = pottery.BOWL_FILL
+    scale = radius / pottery.WATER_RADIUS
+    filling.positions = [(x * scale, height + (y - pottery.WATER_HEIGHT) * scale, z * scale) for x, y, z in filling.positions]
+    return filling
+
+
 def SavePalette():
     image = Image.new("RGB", (CELL * len(PALETTE), CELL))
     for index, color in enumerate(PALETTE.values()):
@@ -328,6 +336,10 @@ def Build():
         sites.Prefab(name, entity + index * 20, [(name, model, "Items/WildFood")])
     for index, (name, model, _) in enumerate(pots):
         sites.Prefab(name, entity + 400 + index * 20, [("Pot", "pot", "Pottery/FiredClay"), ("Food", model, "Items/WildFood")])
+    for index, (name, model, mesh) in enumerate(pots[1:]):
+        bowl = model.replace("pot_fill", "bowl_fill")
+        InBowl(mesh).Save(bowl)
+        sites.Prefab(name.replace("Pot", "Bowl"), entity + 500 + index * 20, [("Pot", "bowl", "Pottery/FiredClay"), ("Food", bowl, "Items/WildFood")])
 
 
 if __name__ == "__main__":

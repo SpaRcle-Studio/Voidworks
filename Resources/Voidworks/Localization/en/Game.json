@@ -1,5 +1,10 @@
 {
     "hud": {
+        "storage": "<b>[E]</b> {item}   <b>[Shift+E]</b> take it",
+        "storage_pour_in": "<b>[E]</b> {item}   <b>[R]</b> pour from {held}   <b>[Shift+E]</b> take it",
+        "vessel_water": "<b>[E]</b> Drink: {item}, {count, plural, one{# sip} other{# sips}}   <b>[Shift+E]</b> take it",
+        "vessel_water_in": "<b>[E]</b> Drink: {item}, {count, plural, one{# sip} other{# sips}}   <b>[R]</b> pour from {held}",
+        "vessel_water_out": "<b>[E]</b> Drink: {item}, {count, plural, one{# sip} other{# sips}}   <b>[R]</b> fill {held}",
         "stack": "{item}{count, plural, =1{} other{ x#}}{state, select, wet{, wet} hot{, hot} other{}}",
         "pick_up": "<b>[E]</b> {@hud.stack}",
         "drink": "<b>[E]</b> Drink",
@@ -71,6 +76,8 @@
         "need_hammer": "You need a stone to strike with"
     },
     "pottery": {
+        "next_bowl": "<alpha=0.6>Taller makes a cooking pot</alpha>",
+        "next_pot": "<alpha=0.6>A narrower neck makes a jug, more height - a vase</alpha>",
         "use": "<b>[R]</b> Model {item}",
         "controls": "<alpha=0.7><b>[LMB]</b> coil   <b>[RMB]</b> smooth   <b>[E]</b> {finish, select, take{take it} crush{crush it} other{finish}}</alpha>",
         "bottom": "Hold <b>[LMB]</b> to press the lump into a bottom",
@@ -94,6 +101,7 @@
         "all": "All"
     },
     "journal": {
+        "thought_line": "<color=#C9B8E8>{text}</color>",
         "empty": "Empty. Take something in your hands, and you will remember",
         "new": "new",
         "uses": "<alpha=0.6>Useful for:</alpha> {items}",
@@ -104,6 +112,11 @@
         "note_title": "Note {iteration}"
     },
     "item_info": {
+        "sips": "Sips: {count} of {total}",
+        "pours": "Drag onto another vessel to pour",
+        "bowl": "Drag a pot of food onto it to ladle",
+        "ladle": "Drag onto a bowl to ladle",
+        "storage": "Stands on the ground: {count, plural, one{# place} other{# places}} for things, or water",
         "unidentified": "Not identified: try to use it",
         "tool": "Tool: {tool}",
         "durability": "Durability: {left} / {total}",

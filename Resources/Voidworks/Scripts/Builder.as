@@ -312,7 +312,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         @Building::local = this;
 
         Input@ input = Input::Instance();
-        if (Blocks::IsOpen() && !input.IsKeyboardCaptured() && input.GetKeyDown(KeyCode::E)) {
+        if (Blocks::local !is null && Blocks::local.CanClose() && !input.IsKeyboardCaptured() && input.GetKeyDown(KeyCode::E)) {
             Blocks::local.Close();
             return;
         }

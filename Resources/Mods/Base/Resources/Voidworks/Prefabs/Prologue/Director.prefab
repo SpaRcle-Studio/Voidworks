@@ -1,0 +1,33 @@
+sra format
+use tabs: true
+use numeric depth: false
+-r:Root
+	-v:entityId
+		-i:8420631957235548278
+	-o:logic
+		-v:type
+			-s:ScenePrefabLogic
+		-o:ptr
+	-o:info
+		-v:type
+			-s:GameObject
+	-o:data
+		-v:entityId
+			-i:1634095755034967048
+		-a:components
+			-k:i
+				-o:d
+					-v:type
+						-s:Behaviour
+					-o:ptr
+						-v:entityId
+							-i:4599051655495378591
+						-v:behaviourName
+							-s:PrologueDirector
+						-o:data
+		-v:name
+			-s:Prologue Director
+		-o:transform
+			-v:type
+				-s:Transform3D
+			-o:ptr

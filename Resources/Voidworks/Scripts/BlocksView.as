@@ -33,7 +33,6 @@ class BlockView
 
 class BlocksView : IConsoleCommandHandler
 {
-    String fireEffect = "Voidworks/Prefabs/Effects/FurnaceFire.prefab";
     /// дальше от открытого блока он закрывается, м
     float openDistance = 4.5f;
     float floodInterval = 0.5f;
@@ -333,7 +332,7 @@ class BlocksView : IConsoleCommandHandler
         FurnaceLightRequest request;
         request.grid = grid;
         request.part = part;
-        request.hasTorch = PlayerItems::local !is null && PlayerItems::local.IsHeldLit();
+        request.hasIgniter = PlayerItems::local !is null && PlayerItems::local.IsHeldIgniter();
         Send(request);
     }
 
@@ -404,7 +403,7 @@ class BlocksView : IConsoleCommandHandler
         if (index < 0 || structure.object is null)
             return;
 
-        @view.fire = Items::InstanceChild(m_structures.gameObject.GetScene(), fireEffect, structure.object, "Particles");
+        @view.fire = Items::InstanceChild(m_structures.gameObject.GetScene(), view.definition.furnace.effect, structure.object, "Particles");
         if (view.fire is null)
             return;
 

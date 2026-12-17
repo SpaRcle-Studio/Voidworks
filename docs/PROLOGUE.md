@@ -164,7 +164,7 @@
 | Номера | Общие на весь мир: второму игроку достаётся следующий |
 | Кооператив | Чужую капсулу под парашютом видно в небе |
 
-Порядок и время строк — `Resources/Voidworks/Prologue/Prologue.json`, сами тексты — `Localization/<язык>/Prologue.json`
+Пролог — часть мода `Base`, пути — от `Resources/Mods/Base/Resources/Voidworks`. Порядок и время строк — `Prologue/Prologue.json`, сами тексты — `Localization/<язык>/Prologue.json`
 (английский и русский). Порядок и длительность сцен — в `Prologue.as`. Капсула, база и звуки создаются скриптами `Tools/build_prologue_models.py` и
 `Tools/build_prologue_sounds.py`.
 

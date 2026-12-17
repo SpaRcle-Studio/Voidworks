@@ -1,24 +1,58 @@
 /// Варка. В горшок с водой (Items.json: cookware - сколько кусков входит) кладут еду (cooked, foodKind): в рюкзаке - на
 /// ячейку горшка (Inventory::Move). Куски лежат в метаданных горшка (ItemKeys::CONTENT), поэтому у каждой похлёбки своя
-/// сытость. Варят на костре (ItemsServer::Boil) или в печи (Processes.json). Блюдо зависит от того, чего в горшке больше,
-/// и съедается порциями. Варка обезвреживает сырые коренья, но не всякий яд (cookedSicknessChance).
+/// сытость. Варят на костре (ItemsServer::Boil) или в печи (Processes.json). Блюдо зависит от того, чего в горшке больше
+/// (Meals.json), и съедается порциями. Варка обезвреживает сырые коренья, но не всякий яд (cookedSicknessChance).
+/// Meals.json: id - предмет блюда, cookware - посуда с сырой едой (Items.json: cookwareItem), из которой оно получается,
+/// foodKind и share - какая доля кусков должна быть этого вида. Из подходящих берётся блюдо с большей долей, из равных -
+/// первое; без foodKind подходит любая еда.
+
+class MealDefinition
+{
+    String item;
+    String cookware;
+    String foodKind;
+    float share = 0.0f;
+}
 
 namespace Cooking
 {
-    /// горшок, в который уже положили еду
-    const String RAW = "pot_cooking";
-    const String RAW_EMPTIED = "pot_water";
-
-    const String GRAIN = "grain";
-    const String MUSHROOM = "mushroom";
-    const String BERRY = "berry";
-
     /// прибавка к сытости за каждый вид еды в горшке, кроме первого
     const float VARIETY_BONUS = 0.1f;
 
+    /// Глобальные переменные сбрасываются при перезагрузке скриптов: описания загружаются заново при первом обращении
+    Vector<MealDefinition> meals;
+    bool isLoaded = false;
+
+    void Load()
+    {
+        isLoaded = true;
+        meals.clear();
+
+        JsonValue json;
+        if (!json.LoadLayeredResource("Voidworks/Items/Meals.json"))
+            return;
+
+        JsonValueView@ list = json.View().Get("meals");
+        for (uint i = 0; i < list.GetCount(); ++i) {
+            JsonValueView@ entry = list.At(i);
+
+            MealDefinition meal;
+            meal.item = String(entry.Get("id").GetString());
+            meal.cookware = String(entry.Get("cookware").GetString());
+            if (entry.Has("foodKind"))
+                meal.foodKind = String(entry.Get("foodKind").GetString());
+            meal.share = Items::GetFloat(entry, "share", 0.0f);
+
+            if (Items::Exists(meal.item))
+                meals.pushBack(meal);
+        }
+    }
+
+    /// В предмете лежит сырая еда
     bool IsRaw(const String&in item)
     {
-        return item == RAW;
+        const ItemDefinition@ definition = Items::Get(item);
+        return definition !is null && !definition.cookwareItem.empty();
     }
 
     Vector<String> GetPieces(const ItemData&in data)
@@ -55,42 +89,49 @@ namespace Cooking
         for (uint i = 0; i < added; ++i)
             pieces.pushBack(food);
 
-        pot.item = RAW;
+        const ItemDefinition@ definition = Items::Get(pot.item);
+        if (!definition.cookingItem.empty())
+            pot.item = definition.cookingItem;
         pot.data.SetText(ItemKeys::CONTENT, String::Join(pieces, " "));
         return added;
     }
 
     void Cook(ItemStack& pot)
     {
-        pot.item = GetMeal(GetPieces(pot.data));
-        pot.data.SetInteger(ItemKeys::SERVINGS, int64(Items::Get(pot.item).servings));
+        const String meal = GetMeal(pot.item, pot.data);
+        if (meal.empty())
+            return;
+
+        pot.item = meal;
+        pot.data.SetInteger(ItemKeys::SERVINGS, int64(Items::Get(meal).servings));
     }
 
-    String GetMeal(const ItemData&in data)
+    /// Что сварится в посуде cookware с сырой едой data; пусто - ничего
+    String GetMeal(const String&in cookware, const ItemData&in data)
     {
-        return GetMeal(GetPieces(data));
+        if (!isLoaded)
+            Load();
+
+        const Vector<String> pieces = GetPieces(data);
+        int found = -1;
+        for (uint i = 0; i < meals.size(); ++i) {
+            if (!(meals[i].cookware == cookware) || (found >= 0 && meals[i].share <= meals[uint(found)].share))
+                continue;
+            if (meals[i].foodKind.empty() || GetShare(pieces, meals[i].foodKind) >= Math::Max(meals[i].share, 0.0001f))
+                found = int(i);
+        }
+        return found < 0 ? "" : meals[uint(found)].item;
     }
 
-    String GetMeal(const Vector<String>&in pieces)
+    /// Доля кусков вида foodKind
+    float GetShare(const Vector<String>&in pieces, const String&in foodKind)
     {
-        uint grain = 0;
-        uint mushrooms = 0;
-        uint berries = 0;
+        uint count = 0;
         for (uint i = 0; i < pieces.size(); ++i) {
             const ItemDefinition@ piece = Items::Get(pieces[i]);
-            if (piece is null)
-                continue;
-
-            grain += piece.foodKind == GRAIN ? 1 : 0;
-            mushrooms += piece.foodKind == MUSHROOM ? 1 : 0;
-            berries += piece.foodKind == BERRY ? 1 : 0;
+            count += piece !is null && piece.foodKind == foodKind ? 1 : 0;
         }
-
-        if (berries == pieces.size() && berries > 0)
-            return "pot_compote";
-        if (grain > 0 && grain * 2 >= pieces.size())
-            return "pot_porridge";
-        return mushrooms > 0 && mushrooms * 2 >= pieces.size() ? "pot_mushroom_soup" : "pot_stew";
+        return pieces.size() == 0 ? 0.0f : float(count) / float(pieces.size());
     }
 
     /// Что даёт один съеденный предмет, а у блюда - одна порция

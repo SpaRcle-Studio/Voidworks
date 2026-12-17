@@ -1,0 +1,5 @@
+{
+    "bodies": [
+        { "id": "Phobos", "parent": "Mars", "prefab": "Voidworks/Prefabs/Bodies/Phobos.prefab", "view": { "altitude": 200 } }
+    ]
+}

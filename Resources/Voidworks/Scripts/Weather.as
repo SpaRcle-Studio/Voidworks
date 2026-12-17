@@ -16,7 +16,9 @@
 /// Постоянное для дорожки и слота считается один раз, полный пересчет - только когда игровое время ушло на
 /// updateInterval или наблюдатель сдвинулся на updateDistance. В горячих циклах - только арифметика скрипта.
 ///
-/// Ветер - компонент WorldWind на solarSystem: погода задаёт ему скорость и направление, а траву, деревья, воду, облака,
+/// Местная погода считается для камеры игрока.
+///
+/// Ветер - компонент WorldWind рядом с CelestialSystem: погода задаёт ему скорость и направление, а траву, деревья, воду, облака,
 /// туман и частицы качает и сносит движок. Объект не на поверхности тела: ветра нет и там, где нет погоды (Луна).
 ///
 /// Осадки (частицы у наблюдателя) и климат поверхности для шейдеров (снег, влага, сезоны растительности) -
@@ -116,14 +118,11 @@ class WeatherSystem
 class Weather : ScriptBehaviour, IConsoleCommandHandler
 {
     EntityRef<GameObject> body;
-    EntityRef<GameObject> solarSystem;
     EntityRef<GameObject> clouds;
     EntityRef<GameObject> fog;
-    /// точка, для которой считается местная погода (камера игрока)
-    EntityRef<GameObject> observer;
-    /// эмиттеры осадков (Voidworks/Prefabs/Weather)
-    EntityRef<GameObject> rain;
-    EntityRef<GameObject> snow;
+    /// эмиттеры осадков: ParticleSystem в корне, создаются дочерними объектами; пусто - осадков не видно
+    String rainPrefab;
+    String snowPrefab;
 
     int seed = 1337;
     int systemCount = 40;
@@ -317,13 +316,12 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     private bool Initialize()
     {
         GameObject@ bodyObject = body.get();
-        GameObject@ systemObject = solarSystem.get();
-        GameObject@ observerObject = observer.get();
-        if (bodyObject is null || systemObject is null || observerObject is null)
+        GameObject@ observerObject = LocalPlayer::local is null ? null : LocalPlayer::local.camera.get();
+        if (bodyObject is null || WorldContent::view is null || observerObject is null)
             return false;
 
         @m_body = cast<CelestialBody@>(bodyObject.GetComponent("CelestialBody"));
-        @m_system = cast<CelestialSystem@>(systemObject.GetComponent("CelestialSystem"));
+        @m_system = WorldContent::view.GetSystem();
         @m_observerTransform = observerObject.GetTransform();
         if (m_body is null || m_system is null || m_observerTransform is null)
             return false;
@@ -334,7 +332,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         GameObject@ cloudsObject = clouds.get();
         if (cloudsObject !is null)
             @m_clouds = cast<VolumetricClouds@>(cloudsObject.GetComponent("VolumetricClouds"));
-        @m_wind = cast<WorldWind@>(systemObject.GetComponent("WorldWind"));
+        WorldContent::view.gameObject.GetComponent(@m_wind);
 
         GameObject@ fogObject = fog.get();
         if (fogObject !is null) {
@@ -350,7 +348,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         if (terrain !is null)
             @grass = terrain.grass;
 
-        m_effects.Initialize(rain.get(), snow.get(), rainLeadTime, snowLeadTime, precipitationMaxLead, grass);
+        m_effects.Initialize(CreateEmitter(rainPrefab, "Rain"), CreateEmitter(snowPrefab, "Snow"), rainLeadTime, snowLeadTime, precipitationMaxLead, grass);
 
         InitializeAstronomy();
         RebuildSystems();
@@ -358,6 +356,13 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
         m_isInitialized = true;
         m_hasUpdate = false;
         return true;
+    }
+
+    private GameObject@ CreateEmitter(const String&in prefab, const String&in name)
+    {
+        if (prefab.empty())
+            return null;
+        return WorldContent::GetOrInstance(gameObject, prefab, name, "Particles", "ParticleSystem");
     }
 
     private void RebuildSystems()

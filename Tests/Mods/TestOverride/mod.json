@@ -1,0 +1,8 @@
+{
+    "id": "test_override",
+    "name": "Test override",
+    "version": "1.0.0",
+    "description": "Overrides the other test mod: the dependency matters more than the priority",
+    "priority": -10,
+    "dependencies": { "test_content": ">=1.0 <2.0" }
+}

@@ -132,6 +132,7 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
     {
         ConsoleCommands::Register("help", "help", "list of commands", this);
         ConsoleCommands::Register("clear", "clear", "clear the console", this);
+        ConsoleCommands::Register("mods", "mods [enable <id> | disable <id> | priority <id> <number>]", "mods in the order of loading", this);
         ConsoleCommands::Register("timescale", "timescale [x]", "game time speed, 0 - stop", this);
         ConsoleCommands::Register("handoff", "handoff [note]", "return control to the automation client: sets the 'handoff' flag", this);
 
@@ -372,6 +373,11 @@ class DevConsole : ScriptBehaviour, IConsoleCommandHandler
             m_lines.clear();
             RefreshOutput();
             result = "";
+            return true;
+        }
+
+        if (command == "mods") {
+            result = Mods::Execute(arguments);
             return true;
         }
 

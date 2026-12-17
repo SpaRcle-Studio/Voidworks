@@ -1,4 +1,4 @@
-"""Generates pottery: Resources/Voidworks/Models/Items/*.obj and Prefabs/Items/*.prefab
+"""Generates pottery of the Base mod: Resources/Mods/Base/Resources/Voidworks/Models/Items/*.obj and Prefabs/Items/*.prefab
 
     python Tools/build_pottery_models.py
 
@@ -12,7 +12,7 @@ import build_site_models as sites
 import build_structure_models as building
 from build_structure_models import Mesh, Normalized
 
-RESOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Voidworks")
+RESOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Mods", "Base", "Resources", "Voidworks")
 
 # (radius, height) from the bottom center over the outside to the rim and down the inside
 POT = [(0.0, 0.0), (0.075, 0.0), (0.105, 0.03), (0.128, 0.085), (0.125, 0.135), (0.098, 0.175), (0.09, 0.19), (0.104, 0.212), (0.1, 0.22),

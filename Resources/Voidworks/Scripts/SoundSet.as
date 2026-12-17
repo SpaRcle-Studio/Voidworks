@@ -98,11 +98,13 @@ class SoundSet
         sound.name = name;
         m_list.pushBack(sound);
 
-        GameObject@ object = m_root !is null ? m_root.GetOrCreateChild(name) : null;
+        /// файла нет - звук остаётся немым
+        const String path = "Voidworks/Audio/" + m_folder + "/" + name + ".wav";
+        GameObject@ object = m_root !is null && Path("Resources/" + path).IsFile() ? m_root.GetOrCreateChild(name) : null;
         if (object !is null && object.GetOrCreateComponent(@sound.source)) {
             sound.source.playOnEnable = false;
             sound.source.SetSpatialize(SpatializeMode::Off);
-            sound.source.SetPath(Path("Voidworks/Audio/" + m_folder + "/" + name + ".wav"));
+            sound.source.SetPath(Path(path));
             sound.source.SetLoop(isLoop);
         }
         return sound;

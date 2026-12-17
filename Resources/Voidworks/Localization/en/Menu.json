@@ -97,6 +97,7 @@
         "port": "enter a port from 0 to 65535",
         "address": "enter an address and a port from 0 to 65535",
         "no_sessions": "network sessions are not set",
+        "no_world": "no mod adds a world: enable one with the mods command",
         "in_game": "already in a game, leave it first",
         "open_port": "can't open port {port}, it may be busy",
         "host": "failed to host, see the log",

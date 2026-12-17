@@ -14,6 +14,8 @@ class GroundMaterial
     uint id = 0;
     String name;
     uint hardness = 0;
+    /// звук шагов (WorldSounds.as)
+    String sound = "dirt";
     Vector<GroundDrop> drops;
 }
 
@@ -34,7 +36,7 @@ namespace Ground
         materials.clear();
 
         JsonValue json;
-        if (!json.LoadResource("Voidworks/Items/Ground.json"))
+        if (!json.LoadLayeredResource("Voidworks/Items/Ground.json"))
             return;
 
         JsonValueView@ list = json.View().Get("materials");
@@ -52,6 +54,8 @@ namespace Ground
                 material.name = String(entry.Get("name").GetString());
             const int64 hardness = entry.Has("hardness") ? entry.Get("hardness").GetInt() : 0;
             material.hardness = hardness < 0 ? 0 : uint(hardness);
+            if (entry.Has("sound"))
+                material.sound = String(entry.Get("sound").GetString());
 
             JsonValueView@ drops = entry.Get("drops");
             if (drops !is null && drops.IsValid()) {

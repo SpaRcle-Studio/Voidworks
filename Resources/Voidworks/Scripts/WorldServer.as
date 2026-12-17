@@ -129,6 +129,17 @@ class WorldServer
     {
         m_hasStart = false;
         m_world = m_start;
+
+        if (WorldContent::view !is null && WorldContent::GetStart().body.empty()) {
+            m_startError = Localization::Get("error.no_world");
+            Debug::Instance().Warn("WorldServer::Start() : " + m_startError);
+            return;
+        }
+
+        const String mods = ModManager::Instance().GetSignature();
+        if (!m_loaded.mods.empty() && !(m_loaded.mods == mods))
+            Debug::Instance().Warn("WorldServer::Start() : the world is saved with other mods: " + m_loaded.mods + "; now: " + mods);
+
         m_playTime = m_loaded.playTime;
         m_water = m_loaded.water;
         m_pendingWater.clear();
@@ -237,6 +248,7 @@ class WorldServer
         WorldSaveData data;
         data.version = WorldSaves::VERSION;
         data.name = m_world.name;
+        data.mods = ModManager::Instance().GetSignature();
         data.gameTime = GameClock::Instance().GetTime();
         data.playTime = m_playTime;
         data.water = m_water;

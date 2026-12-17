@@ -1,12 +1,7 @@
 /// Игроки мира на сервере: инвентарь и состояние каждого, кто когда-либо заходил. Игрок узнаётся по постоянному номеру
 /// из GameSettings, номер соединения у него каждый раз новый.
 /// Состояние персонажа считает сам игрок и присылает его раз в несколько секунд и перед сохранением.
-/// Каждый персонаж - новая итерация: номера выдаются подряд на весь мир, первому игроку - Iterations::FIRST.
-
-namespace Iterations
-{
-    const uint FIRST = 413;
-}
+/// Каждый персонаж - новая итерация: номера выдаются подряд на весь мир, с World.json: start.iteration.
 
 class PlayerRecord
 {
@@ -16,7 +11,7 @@ class PlayerRecord
     PlayerState state;
     /// 0 - номер ещё не выдан
     uint iteration = 0;
-    /// номер выдан, а капсула ещё не приземлилась: повторная просьба номер не тратит
+    /// номер выдан, а персонаж ещё не приземлился: повторная просьба номер не тратит
     bool isInFlight = false;
     /// Knowledge.as; остаются и у следующих персонажей игрока
     Vector<KnowledgeEntry> knowledge;
@@ -25,7 +20,8 @@ class PlayerRecord
 class PlayersServer
 {
     Vector<PlayerRecord> records;
-    uint nextIteration = Iterations::FIRST;
+    /// 0 - номеров ещё не выдавали
+    uint nextIteration = 0;
 
     /// соединение m_connections[i] - игрок records[m_indices[i]]
     private Vector<uint> m_connections;
@@ -42,7 +38,7 @@ class PlayersServer
     void Clear()
     {
         records.clear();
-        nextIteration = Iterations::FIRST;
+        nextIteration = 0;
         m_connections.clear();
         m_indices.clear();
         m_awaited.clear();
@@ -156,6 +152,8 @@ class PlayersServer
 
     private void AssignIteration(uint index)
     {
+        if (nextIteration == 0)
+            nextIteration = WorldContent::GetStart().iteration;
         records[index].iteration = nextIteration++;
         records[index].isInFlight = true;
     }
@@ -223,11 +221,11 @@ class PlayersServer
 
         PlayerJoinReply reply;
         reply.state = records[uint(index)].state;
-        reply.hasPrologue = !reply.state.isValid && World::server !is null && !World::server.IsTemporary();
+        reply.isFirstArrival = !reply.state.isValid && World::server !is null && !World::server.IsTemporary();
 
         if (records[uint(index)].iteration == 0) {
             AssignIteration(uint(index));
-            records[uint(index)].isInFlight = reply.hasPrologue;
+            records[uint(index)].isInFlight = reply.isFirstArrival;
         }
         reply.iteration = records[uint(index)].iteration;
 

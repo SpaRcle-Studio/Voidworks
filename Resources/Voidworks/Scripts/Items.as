@@ -1,4 +1,4 @@
-/// Предметы: описания из Voidworks/Items/Items.json, стопки, инвентарь и предметы, лежащие в мире.
+/// Предметы: описания из Voidworks/Items/Items.json всех модов, стопки, инвентарь и предметы, лежащие в мире.
 /// Описания одинаковы у всех процессов, по сети предмет передается своим id.
 
 class ItemDefinition
@@ -39,6 +39,10 @@ class ItemDefinition
     float cookedSicknessChance = 0.0f;
     /// посуда с водой: сколько кусков еды входит; 0 - в предмете не варят
     uint cookware = 0;
+    /// чем становится посуда, когда в неё положили еду; пусто - остаётся собой
+    String cookingItem;
+    /// в предмете лежит сырая еда, без неё он - cookwareItem; пусто - сырой еды нет
+    String cookwareItem;
     /// блюдо: сколько порций; 0 - съедается целиком
     uint servings = 0;
 
@@ -99,6 +103,8 @@ class ItemDefinition
     bool isAirDried = false;
     /// предмет в руке сгорает за heldBurnTime секунд (одна штука из стопки)
     float heldBurnTime = 0.0f;
+    /// горящим в руке разжигают печь
+    bool isIgniter = false;
 
     bool IsEdible() const
     {
@@ -160,12 +166,12 @@ namespace Items
         categories.clear();
 
         JsonValue json;
-        if (!json.LoadResource("Voidworks/Items/Items.json"))
+        if (!json.LoadLayeredResource("Voidworks/Items/Items.json"))
             return;
 
         JsonValueView@ names = json.View().Get("categories");
         for (uint i = 0; names !is null && i < names.GetCount(); ++i)
-            categories.pushBack(String(names.At(i).GetString()));
+            categories.pushBack(String(names.At(i).Get("id").GetString()));
 
         JsonValueView@ list = json.View().Get("items");
         if (list is null || !list.IsValid())
@@ -205,6 +211,10 @@ namespace Items
             definition.cooked = GetFloat(entry, "cooked", 0.0f);
             definition.cookedSicknessChance = GetFloat(entry, "cookedSicknessChance", 0.0f);
             definition.cookware = uint(GetFloat(entry, "cookware", 0.0f));
+            if (entry.Has("cookingItem"))
+                definition.cookingItem = String(entry.Get("cookingItem").GetString());
+            if (entry.Has("cookwareItem"))
+                definition.cookwareItem = String(entry.Get("cookwareItem").GetString());
             definition.servings = uint(GetFloat(entry, "servings", 0.0f));
             if (entry.Has("boiledItem"))
                 definition.boiledItem = String(entry.Get("boiledItem").GetString());
@@ -240,6 +250,7 @@ namespace Items
             definition.drying = GetFloat(entry, "drying", 0.0f);
             definition.isAirDried = entry.Has("airDried") && entry.Get("airDried").GetBool();
             definition.heldBurnTime = GetFloat(entry, "heldBurnTime", 0.0f);
+            definition.isIgniter = entry.Has("igniter") && entry.Get("igniter").GetBool();
 
             if (!definition.id.empty())
                 definitions.pushBack(definition);
@@ -308,6 +319,13 @@ namespace Items
     String GetNameLink(const String&in id)
     {
         return "@" + GetNameId(id);
+    }
+
+    /// Подпись предмета с надписью note (WorldItem::note): item.<id>.note с подстановкой {note}, без неё - название
+    String DescribeNote(const String&in id, const String&in note)
+    {
+        const String form = GetNameId(id) + ".note";
+        return !note.empty() && Localization::Has(form) ? Localization::Get(form, "note", note) : Localization::Get(GetNameId(id));
     }
 
     /// "4 камня", "Факел x2"

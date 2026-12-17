@@ -11,7 +11,7 @@
 /// leafAnimation - клип открытия створки из Animations/Building (кривые объекта Hinge), без него створка поворачивается сразу.
 /// Тепло (Rooms.as), на квадратный метр: heatLoss - сколько уходит сквозь деталь, airLeak - щели, openLeak - они же у
 /// открытой двери; seals - наружные стороны наклонной детали, остальные её стороны открыты.
-/// storage и furnace - работающий блок (Blocks.as).
+/// storage и furnace - работающий блок (Blocks.as). sound - звук шагов по детали (WorldSounds.as), без него wood.
 /// Прочность - у BuildGrid: strength, lossUp, lossSide, lossHang.
 
 namespace BuildMath
@@ -131,6 +131,7 @@ class BuildPartDefinition
     IVector3 size;
     int step = 8;
     float sink = 0.0f;
+    String sound = "wood";
     Vector<int> tilts;
 
     float strength = 50.0f;
@@ -268,7 +269,7 @@ namespace BuildParts
         visualsCount = 0;
 
         JsonValue json;
-        if (!json.LoadResource("Voidworks/Building/Parts.json"))
+        if (!json.LoadLayeredResource("Voidworks/Building/Parts.json"))
             return;
 
         JsonValueView@ list = json.View().Get("parts");
@@ -285,6 +286,8 @@ namespace BuildParts
             definition.size = BuildMath::MakePoint(int(size.At(0).GetInt()), int(size.At(1).GetInt()), int(size.At(2).GetInt()));
             definition.step = entry.Has("step") ? int(entry.Get("step").GetInt()) : BuildMath::CELL;
             definition.sink = Items::GetFloat(entry, "sink", 0.0f);
+            if (entry.Has("sound"))
+                definition.sound = String(entry.Get("sound").GetString());
 
             if (entry.Has("tilts")) {
                 JsonValueView@ tilts = entry.Get("tilts");

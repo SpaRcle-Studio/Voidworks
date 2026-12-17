@@ -1,9 +1,10 @@
-"""Generates what is left of the previous iterations: Resources/Voidworks/Models/Sites/*.obj and Prefabs/Sites/*.prefab
+"""Generates what is left of the previous iterations: Models/Sites/*.obj and Prefabs/Sites/*.prefab of the Base mod
+(Resources/Mods/Base/Resources/Voidworks)
 
     python Tools/build_site_models.py
 
 Meshes are built with the same tools as building parts (build_structure_models.py). The origin is a point of the ground, +Y up,
-meters. The prefabs are placed as items of the world, see "objects" in Resources/Voidworks/Sites/Sites.json."""
+meters. The prefabs are placed as items of the world, see "objects" in Sites/Sites.json of the mod."""
 
 import math
 import os
@@ -12,7 +13,7 @@ import random
 import build_structure_models as building
 from build_structure_models import Merge, Mesh, Rods
 
-RESOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources")
+RESOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Mods", "Base", "Resources")
 MODELS = os.path.join(RESOURCES, "Voidworks", "Models", "Sites")
 PREFABS = os.path.join(RESOURCES, "Voidworks", "Prefabs", "Sites")
 MATERIALS = "Voidworks/Materials/"

@@ -12,11 +12,12 @@ namespace Session
     /// Сервер узнал игрока и прислал состояние его персонажа (PlayerJoinReply)
     bool isJoined = false;
     PlayerState playerState;
-    /// номер персонажа и нужен ли ему пролог (PlayersServer)
+    /// номер персонажа (PlayersServer)
     uint iteration = 0;
     /// номер прошлого, погибшего персонажа
     uint lostIteration = 0;
-    bool hasPrologue = false;
+    /// персонаж ещё не прибывал в мир (Arrival.as)
+    bool isFirstArrival = false;
 
     /// Игрок в игре. Без Host или Connect играть нельзя
     bool IsInGame()

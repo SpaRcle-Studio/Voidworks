@@ -23,7 +23,7 @@
         "use_in_water": "Can't place {item} in water",
         "dig": "<b>[LMB]</b> Dig",
         "fill": "<b>[RMB]</b> Fill: {item}",
-        "capsule": "Iteration {iteration}",
+        "journal": "JOURNAL   <alpha=0.55>J - close</alpha>",
         "read": "<b>[E]</b> Read",
         "crafting": "CRAFTING   <alpha=0.55>J - journal</alpha>",
         "backpack": "BACKPACK",
@@ -41,6 +41,19 @@
         "has_tool": "yes",
         "no_tool": "no",
         "tip": "Double click to craft, with Shift - all"
+    },
+    "category": {
+        "all": "All"
+    },
+    "journal": {
+        "empty": "Empty. Take something in your hands, and you will remember",
+        "new": "new",
+        "uses": "<alpha=0.6>Useful for:</alpha> {items}",
+        "when": "Life {iteration}",
+        "when_day": "Life {iteration}, day {day}",
+        "recalled": "<color=#F2C46B>Recalled: {item}</color>",
+        "identified": "<color=#9BD86A>Identified: {item}</color>",
+        "note_title": "Note {iteration}"
     },
     "item_info": {
         "unidentified": "Not identified: try to use it",

@@ -103,7 +103,7 @@ namespace Recipes
         recipes.clear();
 
         JsonValue json;
-        if (!json.LoadResource("Voidworks/Items/Recipes.json"))
+        if (!json.LoadLayeredResource("Voidworks/Items/Recipes.json"))
             return;
 
         JsonValueView@ list = json.View().Get("recipes");

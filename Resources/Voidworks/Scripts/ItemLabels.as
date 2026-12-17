@@ -74,7 +74,7 @@ class ItemLabels : ScriptBehaviour
             return;
 
         const bool isShown = Session::IsInGame() && !inventory.IsOpen() && !Menu::IsOpen() && !Building::IsMenuOpen()
-            && !Vitals::IsIncapacitated() && !Prologue::IsActive() && PrepareView(inventory);
+            && !Vitals::IsIncapacitated() && !Arrival::IsActive() && PrepareView(inventory);
 
         m_refreshTimer -= dt;
         if (m_shownTexts != Knowledge::GetTextRevision() || m_shownWorld != inventory.GetWorldRevision() || m_refreshTimer <= 0.0f) {

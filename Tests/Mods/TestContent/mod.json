@@ -1,0 +1,7 @@
+{
+    "id": "test_content",
+    "name": "Test content",
+    "version": "1.2.0",
+    "description": "An item, a recipe, a part, a body and changed data of the base mod",
+    "dependencies": { "base": ">=1.0" }
+}

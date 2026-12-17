@@ -1,8 +1,9 @@
-"""Renders inventory icons of items from their prefabs: Resources/Voidworks/Textures/Items/<id>.png
+"""Renders inventory icons of the items of the Base mod from their prefabs: Voidworks/Textures/Items/<id>.png in the resources
+of the mod (Resources/Mods/Base/Resources)
 
     python Tools/build_item_icons.py [--engine C:/Work/SREngine] [item ...]
 
-Without item names all items of Resources/Voidworks/Items/Items.json are rendered. The meshes, materials and transforms are read
+Without item names all items of Voidworks/Items/Items.json of the mod are rendered. The meshes, materials and transforms are read
 from the prefab of the item, so a new item only needs the "icon" field in Items.json. The camera is the same for all items, long
 thin ones are turned along the diagonal; VIEWS and BADGES hold the exceptions. Requires numpy and Pillow."""
 
@@ -16,7 +17,8 @@ import numpy
 from PIL import Image, ImageDraw, ImageFilter
 
 PROJECT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-RESOURCES = os.path.join(PROJECT, "Resources")
+GAME_RESOURCES = os.path.join(PROJECT, "Resources")
+RESOURCES = os.path.join(GAME_RESOURCES, "Mods", "Base", "Resources")
 OUTPUT = os.path.join(RESOURCES, "Voidworks", "Textures", "Items")
 
 SIZE = 128
@@ -71,7 +73,7 @@ MAX_LENGTH = 9.0
 
 class Resources:
     def __init__(self, engine):
-        self.roots = [RESOURCES, os.path.join(engine, "Resources")]
+        self.roots = [RESOURCES, GAME_RESOURCES, os.path.join(engine, "Resources")]
         self.meshes, self.materials, self.textures = {}, {}, {}
 
     def Find(self, path):

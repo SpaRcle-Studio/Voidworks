@@ -8,7 +8,7 @@ namespace ClimateZones
     const uint Capacity = 16;
 }
 
-/// Эмиттер осадков (Voidworks/Prefabs/Weather/*.prefab): частицы в мировом пространстве, эмиттер летит
+/// Эмиттер осадков (Weather::rainPrefab, snowPrefab): частицы в мировом пространстве, эмиттер летит
 /// за наблюдателем, его локальная Y - вверх планеты
 class PrecipitationEmitter
 {

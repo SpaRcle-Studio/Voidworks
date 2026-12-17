@@ -12,6 +12,8 @@ use numeric depth: false
 				-s:Voidworks/Scenes/Planet.scene
 			-v:localizationFolder
 				-s:Voidworks/Localization
+			-v:modsFolder
+				-s:Mods
 			-a:packages
 				-k:i
 					-v:d
@@ -38,4 +40,4 @@ use numeric depth: false
 			-v:enableCppScripts
 				-b:false
 			-v:networkVersion
-				-i:17
+				-i:18

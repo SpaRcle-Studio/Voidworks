@@ -1,4 +1,4 @@
-"""Synthesizes sounds of the world: Resources/Voidworks/Audio/World/*.wav (mono, 16 bit)
+"""Synthesizes sounds of the world of the Base mod: Resources/Mods/Base/Resources/Voidworks/Audio/World/*.wav (mono, 16 bit)
 
     python Tools/build_world_sounds.py
 

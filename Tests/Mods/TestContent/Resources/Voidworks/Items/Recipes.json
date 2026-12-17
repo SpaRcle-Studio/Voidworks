@@ -1,0 +1,6 @@
+{
+    "recipes": [
+        { "id": "test_gem", "result": "test_gem", "count": 1, "ingredients": [ { "item": "stone", "count": 2 } ] },
+        { "id": "torch_cloth", "remove": true }
+    ]
+}

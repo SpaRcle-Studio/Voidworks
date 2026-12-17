@@ -1,0 +1,20 @@
+{
+    "start": { "body": "Earth", "direction": [ -0.90734658, 0.41865974, 0.03802909 ], "altitude": 96, "iteration": 413 },
+    "bodies": [
+        { "id": "Sun", "prefab": "Voidworks/Prefabs/Bodies/Sun.prefab", "view": { "radii": 2 } },
+        { "id": "Mercury", "parent": "Sun", "prefab": "Voidworks/Prefabs/Bodies/Mercury.prefab", "view": { "altitude": 1500 } },
+        { "id": "Venus", "parent": "Sun", "prefab": "Voidworks/Prefabs/Bodies/Venus.prefab", "view": { "altitude": 1500 } },
+        { "id": "Earth", "parent": "Sun", "prefab": "Voidworks/Prefabs/Bodies/Earth.prefab", "view": { "altitude": 2500 } },
+        { "id": "Moon", "parent": "Earth", "prefab": "Voidworks/Prefabs/Bodies/Moon.prefab", "view": { "altitude": 1000 } },
+        { "id": "Mars", "parent": "Sun", "prefab": "Voidworks/Prefabs/Bodies/Mars.prefab", "view": { "altitude": 1500 } },
+        { "id": "Jupiter", "parent": "Sun", "prefab": "Voidworks/Prefabs/Bodies/Jupiter.prefab", "view": { "radii": 0.6 } },
+        { "id": "Saturn", "parent": "Sun", "prefab": "Voidworks/Prefabs/Bodies/Saturn.prefab", "view": { "radii": 0.6 } },
+        { "id": "Uranus", "parent": "Sun", "prefab": "Voidworks/Prefabs/Bodies/Uranus.prefab", "view": { "radii": 0.6 } },
+        { "id": "Neptune", "parent": "Sun", "prefab": "Voidworks/Prefabs/Bodies/Neptune.prefab", "view": { "radii": 0.6 } }
+    ],
+    "objects": [
+        { "id": "Skybox", "prefab": "Voidworks/Prefabs/Sky.prefab", "layer": "Skybox" },
+        { "id": "Prologue Director", "parent": "player", "prefab": "Voidworks/Prefabs/Prologue/Director.prefab" },
+        { "id": "Prologue", "parent": "ui", "prefab": "Voidworks/Prefabs/UI/Prologue.prefab", "layer": "UI" }
+    ]
+}

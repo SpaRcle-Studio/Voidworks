@@ -1,0 +1,6 @@
+{
+    "items": [
+        { "id": "stone", "maxStack": 20 },
+        { "id": "test_gem", "category": "materials", "maxStack": 8, "prefab": "Voidworks/Prefabs/Items/Stone.prefab", "icon": "Voidworks/Textures/Items/stone.png" }
+    ]
+}

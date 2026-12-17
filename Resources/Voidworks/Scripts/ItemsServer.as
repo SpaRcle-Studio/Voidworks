@@ -127,9 +127,9 @@ class ItemsServer
             return true;
         }
 
-        CapsuleLanded@ landed = cast<CapsuleLanded>(message);
+        ArrivalLanded@ landed = cast<ArrivalLanded>(message);
         if (landed !is null) {
-            LandCapsule(session, player, landed);
+            Land(session, player, landed);
             return true;
         }
 
@@ -246,7 +246,7 @@ class ItemsServer
             }
         }
 
-        m_players.records[index].inventory.slots[slot].item = Cooking::RAW_EMPTIED;
+        m_players.records[index].inventory.slots[slot].item = Items::Get(before[slot].item).cookwareItem;
         m_players.records[index].inventory.slots[slot].data.Clear();
         SendInventory(session, player, index);
     }
@@ -357,6 +357,19 @@ class ItemsServer
         return m_players.records[GetInventory(player)].inventory.Count(item) > 0;
     }
 
+    /// Есть ли у игрока предмет, которым разжигают (Items.json: igniter)
+    bool HasIgniter(PlayersServer@ players, uint player)
+    {
+        @m_players = players;
+        const uint index = GetInventory(player);
+        for (uint i = 0; i < m_players.records[index].inventory.slots.size(); ++i) {
+            const ItemDefinition@ definition = Items::Get(m_players.records[index].inventory.slots[i].item);
+            if (definition !is null && definition.isIgniter)
+                return true;
+        }
+        return false;
+    }
+
     /// null - ячейка пуста
     ItemDefinition@ GetSlotDefinition(PlayersServer@ players, uint player, uint slot)
     {
@@ -396,8 +409,8 @@ class ItemsServer
         SendInventory(session, player, index);
     }
 
-    /// Капсула остаётся в мире навсегда, ткань и стропы парашюта - обычные предметы
-    private void LandCapsule(NetworkSession@ session, uint player, CapsuleLanded@ landed)
+    /// Что осталось на месте посадки персонажа (Arrival.as)
+    private void Land(NetworkSession@ session, uint player, ArrivalLanded@ landed)
     {
         const uint index = GetInventory(player);
         if (!m_players.records[index].isInFlight)
@@ -405,21 +418,24 @@ class ItemsServer
 
         m_players.records[index].isInFlight = false;
 
-        WorldItem capsule;
-        capsule.id = m_nextWorldItemId++;
-        capsule.body = landed.body;
-        capsule.item = "capsule";
-        capsule.count = 1;
-        capsule.position = landed.position;
-        capsule.up = landed.up;
-        capsule.yaw = landed.yaw;
-        capsule.isPlaced = true;
-        capsule.note = "" + m_players.records[index].iteration;
-        m_worldItems.pushBack(capsule);
-        SendWorldItem(session, capsule);
+        for (uint i = 0; i < landed.items.size(); ++i) {
+            if (!Items::Exists(landed.items[i].item))
+                continue;
 
-        for (uint i = 0; i < landed.clothPositions.size() && i < landed.clothUps.size(); ++i)
-            SpawnItem(session, landed.body, i % 2 == 0 ? "cloth" : "cord", 1, landed.clothPositions[i], landed.clothUps[i]);
+            WorldItem worldItem;
+            worldItem.id = m_nextWorldItemId++;
+            worldItem.body = landed.body;
+            worldItem.item = landed.items[i].item;
+            worldItem.count = 1;
+            worldItem.position = landed.items[i].position;
+            worldItem.up = landed.items[i].up;
+            worldItem.yaw = landed.items[i].yaw;
+            worldItem.isPlaced = landed.items[i].isPlaced;
+            if (landed.items[i].isSigned)
+                worldItem.note = "" + m_players.records[index].iteration;
+            m_worldItems.pushBack(worldItem);
+            SendWorldItem(session, worldItem);
+        }
     }
 
     /// Предмет стоянки прошлой итерации (Sites.as): стоящий - не горит

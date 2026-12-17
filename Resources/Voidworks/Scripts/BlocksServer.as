@@ -362,8 +362,8 @@ class BlocksServer
             return;
         }
 
-        const bool hasTorch = request.hasTorch && items.HasItem(players, player, "torch");
-        if (!hasTorch && (!items.HasItem(players, player, definition.furnace.striker)
+        const bool hasIgniter = request.hasIgniter && items.HasIgniter(players, player);
+        if (!hasIgniter && (!items.HasItem(players, player, definition.furnace.striker)
             || !items.TakeItem(session, players, player, definition.furnace.tinder))) {
             building.Notify(session, player, "notice.no_tinder");
             return;

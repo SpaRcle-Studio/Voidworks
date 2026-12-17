@@ -1,18 +1,22 @@
 /// Звуки мира у игрока (Audio/World, делает Tools/build_world_sounds.py): фон - ветер, дождь, редкие птицы днём, сверчки
 /// ночью, берег; огонь звучит из своего места; шаги - по тому, на чём стоит игрок. Звуки действий просят другие скрипты -
-/// Sounds::Play и Sounds::PlayNext. Во время пролога звучит только он (Prologue.as).
+/// Sounds::Play и Sounds::PlayNext. Сами файлы - в модах: нет файла - нет звука. Пока персонаж прибывает (Arrival.as), мир
+/// молчит.
 /// Консоль: sounds - что звучит и почему; sounds bird - крик птицы сейчас.
 
 namespace Sounds
 {
-    const String ACTIONS = "tree_fall pickup craft eat drink break door splash recall";
-    const String ACTIONS_WITH_VARIANTS = "step_grass step_sand step_dirt step_stone step_wood step_water chop knock rustle dig hammer";
+    const String FOLDER = "Voidworks/Audio/World/";
+    const String ACTIONS = "pickup craft eat drink break door splash recall";
+    const String ACTIONS_WITH_VARIANTS = "step_water step_wood dig hammer";
 
     /// Выставляет WorldSounds каждый кадр: глобальные переменные сбрасываются при перезагрузке скриптов
     WorldSounds@ local;
 
     /// Короткие звуки держатся загруженными: пока файл читается, первое срабатывание было бы немым
     Vector<ResourceRef<Sound>> loaded;
+    /// уже пройденные при загрузке: один звук называют многие описания
+    Vector<String> names;
 
     void Preload(uint variants, uint birds)
     {
@@ -25,14 +29,47 @@ namespace Sounds
             Load(single[i]);
 
         const Vector<String> varied = ACTIONS_WITH_VARIANTS.Split(" ");
-        for (uint i = 0; i < varied.size() * variants; ++i)
-            Load(varied[i / variants] + "_" + i % variants);
+        for (uint i = 0; i < varied.size(); ++i)
+            LoadVariants(varied[i], variants);
+
+        /// звуки, которые называет контент модов
+        Ground::Find(0);
+        for (uint i = 0; i < Ground::materials.size(); ++i)
+            LoadVariants("step_" + Ground::materials[i].sound, variants);
+        for (uint i = 0; i < BuildParts::GetCount(); ++i)
+            LoadVariants("step_" + BuildParts::definitions[i].sound, variants);
+        Harvest::Find("", "");
+        for (uint i = 0; i < Harvest::definitions.size(); ++i) {
+            LoadVariants(Harvest::definitions[i].sound, variants);
+            if (!Harvest::definitions[i].fallSound.empty())
+                Load(Harvest::definitions[i].fallSound);
+        }
+        names.clear();
+    }
+
+    bool HasFile(const String&in name)
+    {
+        return Path("Resources/" + FOLDER + name + ".wav").IsFile();
+    }
+
+    void LoadVariants(const String&in name, uint variants)
+    {
+        for (uint i = 0; i < variants; ++i)
+            Load(name + "_" + i);
     }
 
     void Load(const String&in name)
     {
+        for (uint i = 0; i < names.size(); ++i) {
+            if (names[i] == name)
+                return;
+        }
+        names.pushBack(name);
+        if (!HasFile(name))
+            return;
+
         ResourceRef<Sound> sound;
-        sound.setId("Voidworks/Audio/World/" + name + ".wav");
+        sound.setId(FOLDER + name + ".wav");
         sound.ForceLoad();
         loaded.pushBack(sound);
     }
@@ -171,7 +208,7 @@ class WorldSounds : ScriptBehaviour, IConsoleCommandHandler
 
         m_sounds.Update(dt);
 
-        const bool isActive = Session::IsInGame() && LocalPlayer::local !is null && LocalPlayer::local.IsSpawned() && !Prologue::IsActive();
+        const bool isActive = Session::IsInGame() && LocalPlayer::local !is null && LocalPlayer::local.IsSpawned() && !Arrival::IsActive();
         m_timer -= dt;
         if (m_timer <= 0.0f) {
             m_timer = ambienceInterval;
@@ -201,7 +238,8 @@ class WorldSounds : ScriptBehaviour, IConsoleCommandHandler
                 return false;
 
             fire.source.playOnEnable = false;
-            fire.source.SetPath(Path("Voidworks/Audio/World/fire.wav"));
+            if (Sounds::HasFile("fire"))
+                fire.source.SetPath(Path(Sounds::FOLDER + "fire.wav"));
             fire.source.SetSpatialize(SpatializeMode::On);
             fire.source.SetLoop(true);
             fire.source.SetVolume(fireVolume);
@@ -423,7 +461,7 @@ class WorldSounds : ScriptBehaviour, IConsoleCommandHandler
             Structure@ structure = Structures::local is null ? null : Structures::local.FindByObject(object);
             if (structure !is null) {
                 BuildShape@ shape = structure.grid.FindPartAt(structure.ToGrid(Structures::local.GetBodyOrigin(), hit.position + down * 0.01f));
-                return shape !is null && shape.definition.materials[0].item == "stone" ? "stone" : "wood";
+                return shape is null ? "wood" : shape.definition.sound;
             }
 
             Terrain@ terrain = TerrainEdits::GetTerrain();
@@ -435,20 +473,15 @@ class WorldSounds : ScriptBehaviour, IConsoleCommandHandler
     private String GetSound(Terrain@ terrain, const FVector3&in position) const
     {
         TerrainMaterialSample@ sample = terrain.SampleMaterial(terrain.ToTerrainSpace(position), 0.6f);
-        String name = "soil";
+        const GroundMaterial@ material;
         float weight = 0.0f;
         for (uint i = 0; sample !is null && i < sample.GetCount(); ++i) {
             if (sample.GetWeightAt(i) > weight) {
                 weight = sample.GetWeightAt(i);
-                name = Ground::GetName(sample.GetId(i));
+                @material = Ground::Find(sample.GetId(i));
             }
         }
-
-        if (name == "rock")
-            return "stone";
-        if (name == "sand")
-            return "sand";
-        return name == "clay" ? "dirt" : "grass";
+        return material is null ? "dirt" : material.sound;
     }
 
     bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)

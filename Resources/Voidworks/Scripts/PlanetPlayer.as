@@ -7,16 +7,16 @@
 /// Полёт (F): без гравитации и коллизий, Shift - ускорение, Ctrl - ещё быстрее (для облёта планеты),
 /// Alt - перелёты между планетами (множители перемножаются).
 /// Объект игрока ориентируется по гравитации целиком, камера - дочерний объект (тангаж).
-/// Появление в игре: все игроки - в одной точке тела spawnBody. Коллизия террейна строится не сразу и только рядом
+/// Появление в игре: все игроки - в одной точке тела spawnBody (World.json: start). Коллизия террейна строится не сразу и только рядом
 /// с игроком, поэтому он висит в точке без гравитации, пока луч вниз не найдет землю, и только тогда ставится на нее.
 /// Игрок, уже игравший в этом мире, появляется там, где его запомнил сервер (PlayerState): он висит в этой точке,
 /// пока не применены правки грунта и под ним нет земли.
-/// Новый персонаж и следующий после смерти прилетают в капсуле (Prologue.as): пока она летит (m_isPassenger), положением,
-/// камерой и временем посадки управляет пролог, после посадки он зовёт Disembark.
+/// Новый персонаж и следующий после смерти прибывают, как решил мод (Arrival.as): до Disembark персонаж - пассажир
+/// (m_isPassenger), положением и камерой управляет прибытие.
 /// Стоящий на земле игрок - флаг Automation "player.spawned" (его ждут внешние тесты).
 /// Пока игрок спит или мертв (PlayerVitals), управления и обзора нет; после смерти PlayerVitals вызывает Respawn.
-/// Чит: Ctrl+1-9 - телепорт на тела системы (Меркурий ... Нептун, 3 - Земля, 4 - Луна) на дневную сторону, в полёт;
-/// Ctrl+0 - к Солнцу, в трёх радиусах от центра. Без Ctrl цифры выбирают ячейку инвентаря (PlayerInventory).
+/// Чит: Ctrl+0-9 - телепорт на тело с этим номером в World.json (с нуля), на дневную сторону, в полёт. Без Ctrl цифры
+/// выбирают ячейку инвентаря (PlayerInventory).
 /// Чит: колесо мыши - скорость игрового времени (GameClock), шаг timeScaleStep за щелчок.
 /// Консоль: tp <тело> - то же, что телепорт клавишами.
 
@@ -29,7 +29,6 @@ namespace LocalPlayer
 class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 {
     EntityRef<GameObject> camera;
-    EntityRef<GameObject> planet;
     EntityRef<GameObject> solarSystem;
 
     float walkSpeed = 5.0f;
@@ -55,11 +54,11 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     float minMoveDistance = 0.001f;
     bool startFlying = false;
 
-    /// Точка появления: направление от центра тела spawnBody в его осях и примерная высота над его радиусом.
-    /// Точную высоту находит луч вниз. 24.75 градуса северной широты, 177.6 долготы: луг у озера, лес в сотне метров
-    String spawnBody = "Earth";
-    FVector3 spawnDirection = FVector3(-0.90734658f, 0.41865974f, 0.03802909f);
-    float spawnAltitude = 96.0f;
+    /// Точка появления из World.json: направление от центра тела spawnBody в его осях и примерная высота над его радиусом.
+    /// Точную высоту находит луч вниз
+    String spawnBody;
+    FVector3 spawnDirection = FVector3(0.0f, 1.0f, 0.0f);
+    float spawnAltitude = 0.0f;
     /// на сколько выше найденной земли ставится игрок
     float spawnLift = 1.5f;
     /// Коллизия есть только в паре чанков от игрока: если под точкой ее нет дольше spawnScanDwell секунд,
@@ -76,6 +75,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     float maxTimeScale = 100000000.0f;
 
     private CharacterController@ m_controller;
+    private CelestialBody@ m_gravityBody;
     private GravityField@ m_gravityField;
     private CelestialSystem@ m_system;
     private CursorLock m_cursorLock;
@@ -177,9 +177,10 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
         @m_controller = cast<CharacterController@>(gameObject.GetComponent("CharacterController"));
 
-        GameObject@ planetObject = planet.get();
-        if (planetObject !is null)
-            @m_gravityField = cast<GravityField@>(planetObject.GetComponent("GravityField"));
+        const WorldStartPlace start = WorldContent::GetStart();
+        spawnBody = start.body;
+        spawnDirection = start.direction;
+        spawnAltitude = start.altitude;
 
         GameObject@ systemObject = solarSystem.get();
         if (systemObject !is null)
@@ -188,7 +189,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         m_isFlying = startFlying;
         @LocalPlayer::local = this;
 
-        ConsoleCommands::Register("tp", "tp <mercury|venus|earth|moon|mars|jupiter|saturn|uranus|neptune|sun>", "teleport to a body, on the day side", this);
+        ConsoleCommands::Register("tp", "tp <body>", "teleport to a body, on the day side: " + WorldContent::GetBodyNames(), this);
     }
 
     void OnDestroy()
@@ -204,25 +205,14 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         if (!(command == "tp"))
             return false;
 
-        String name = arguments;
-        name.ToLowerInPlace();
-
-        if (name == "mercury") TeleportTo("Mercury", 1500.0f, 0.0f);
-        else if (name == "venus") TeleportTo("Venus", 1500.0f, 0.0f);
-        else if (name == "earth") TeleportTo("Earth", 2500.0f, 0.0f);
-        else if (name == "moon") TeleportTo("Moon", 1000.0f, 0.0f);
-        else if (name == "mars") TeleportTo("Mars", 1500.0f, 0.0f);
-        else if (name == "jupiter") TeleportTo("Jupiter", 0.0f, 0.6f);
-        else if (name == "saturn") TeleportTo("Saturn", 0.0f, 0.6f);
-        else if (name == "uranus") TeleportTo("Uranus", 0.0f, 0.6f);
-        else if (name == "neptune") TeleportTo("Neptune", 0.0f, 0.6f);
-        else if (name == "sun") TeleportTo("Sun", 0.0f, 2.0f);
-        else {
-            output = "unknown body '" + arguments + "'";
+        const WorldBody@ body = WorldContent::FindBody(arguments);
+        if (body is null) {
+            output = "unknown body '" + arguments + "', bodies: " + WorldContent::GetBodyNames();
             return true;
         }
 
-        output = "teleported to " + name;
+        TeleportTo(body);
+        output = "teleported to " + body.id.ToLower();
         return true;
     }
 
@@ -234,17 +224,10 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         if (!input.GetKey(KeyCode::LCtrl))
             return;
 
-        /// высота над радиусом: метры + доля радиуса (газовые гиганты - вид с орбиты)
-        if (input.GetKeyDown(KeyCode::_1)) TeleportTo("Mercury", 1500.0f, 0.0f);
-        if (input.GetKeyDown(KeyCode::_2)) TeleportTo("Venus", 1500.0f, 0.0f);
-        if (input.GetKeyDown(KeyCode::_3)) TeleportTo("Earth", 2500.0f, 0.0f);
-        if (input.GetKeyDown(KeyCode::_4)) TeleportTo("Moon", 1000.0f, 0.0f);
-        if (input.GetKeyDown(KeyCode::_5)) TeleportTo("Mars", 1500.0f, 0.0f);
-        if (input.GetKeyDown(KeyCode::_6)) TeleportTo("Jupiter", 0.0f, 0.6f);
-        if (input.GetKeyDown(KeyCode::_7)) TeleportTo("Saturn", 0.0f, 0.6f);
-        if (input.GetKeyDown(KeyCode::_8)) TeleportTo("Uranus", 0.0f, 0.6f);
-        if (input.GetKeyDown(KeyCode::_9)) TeleportTo("Neptune", 0.0f, 0.6f);
-        if (input.GetKeyDown(KeyCode::_0)) TeleportTo("Sun", 0.0f, 2.0f);
+        for (uint i = 0; i < WorldContent::bodies.size() && i < 10; ++i) {
+            if (input.GetKeyDown(KeyCode(int(KeyCode::_0) + int(i))))
+                TeleportTo(WorldContent::bodies[i]);
+        }
     }
 
     /// ------------------------------------------ скорость времени (чит) ------------------------------------------
@@ -261,9 +244,9 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         Session::RequestTimeScale(Math::Clamp(current * Math::Pow(timeScaleStep, float(wheel)), minTimeScale, maxTimeScale));
     }
 
-    private void TeleportTo(const String&in bodyName, float altitude, float altitudeInRadii)
+    private void TeleportTo(const WorldBody@ body)
     {
-        if (m_system is null || m_isPassenger || !m_system.SwitchReferenceByName(bodyName))
+        if (m_system is null || m_isPassenger || !m_system.SwitchReferenceByName(body.id))
             return;
 
         const FVector3 center = m_system.GetReferenceCenter();
@@ -273,7 +256,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 toStar = m_system.GetReferenceStarDirection();
         const FVector3 direction = Norm(toStar + FVector3(0.0f, 0.4f, 0.0f), FVector3(1.0f, 0.0f, 0.0f));
 
-        PlaceInFlight(center + direction * (radius * (1.0f + altitudeInRadii) + altitude), direction);
+        PlaceInFlight(center + direction * (radius * (1.0f + body.viewRadii) + body.viewAltitude), direction);
     }
 
     /// В полете: с включенным контроллером позиция вернулась бы к его собственной
@@ -313,18 +296,24 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
     /// ------------------------------------------ появление ------------------------------------------
 
-    /// После смерти: следующий персонаж прилетает в капсуле, без пролога (тестовая сцена) - сразу в точке появления
+    /// После смерти прибывает следующий персонаж, без прибытия (тестовая сцена) - сразу в точке появления
     void Respawn()
     {
         if (!m_isInGame)
             return;
 
         Automation::Instance().ClearFlag("player.spawned");
-        if (!Prologue::Begin(false))
+        if (!Arrival::Begin(false))
             BeginSpawn();
     }
 
-    /// Капсула взяла персонажа: без коллизий и гравитации, трансформ двигает пролог
+    /// null - сцена без небесных тел
+    CelestialSystem@ GetSystem() const
+    {
+        return m_system;
+    }
+
+    /// Персонаж стал пассажиром: без коллизий и гравитации, трансформ двигает прибытие
     void Board()
     {
         m_isPassenger = true;
@@ -351,7 +340,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         Automation::Instance().SetFlag("player.spawned");
     }
 
-    /// Капсуле негде сесть: обычное появление
+    /// Прибыть некуда: обычное появление
     void CancelFlight()
     {
         m_isPassenger = false;
@@ -549,10 +538,19 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
 
     private FVector3 GetGravity(const FVector3&in position)
     {
-        if (m_gravityField is null)
-            return FVector3(0.0f, -9.81f, 0.0f);
-        /// Сумма всех активных полей: поле планеты выключается, когда опорным становится другое тело (Луна)
-        return m_gravityField.GetTotalGravityAt(position);
+        CelestialBody@ body = m_system is null ? null : m_system.referenceBody.get();
+        if (body !is m_gravityBody) {
+            @m_gravityBody = body;
+            @m_gravityField = null;
+            GameObject@ surface = body is null ? null : body.surface.get();
+            if (surface !is null)
+                surface.GetComponent(@m_gravityField);
+        }
+
+        if (m_gravityField !is null)
+            return m_gravityField.GetTotalGravityAt(position);
+        /// у тела без поверхности (звезда, газовый гигант) тяжести нет, в сцене без тел - обычная
+        return body is null ? FVector3(0.0f, -9.81f, 0.0f) : FVector3::Zero();
     }
 
     private void InitializeOrientation()
@@ -651,6 +649,10 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         if (isInGame == m_isInGame)
             return isInGame;
 
+        /// тела созданы в этом же кадре и ещё не включились: появляться негде
+        if (isInGame && m_system !is null && !spawnBody.empty() && m_system.FindBodyByName(spawnBody) is null)
+            return false;
+
         m_isInGame = isInGame;
         Automation::Instance().ClearFlag("player.spawned");
 
@@ -659,7 +661,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         m_isPassenger = false;
         if (isInGame && !BeginRestore()) {
             const bool isDead = Session::playerState.isValid && Session::playerState.isDead;
-            if ((!Session::hasPrologue && !isDead) || !Prologue::Begin(!isDead))
+            if ((!Session::isFirstArrival && !isDead) || !Arrival::Begin(!isDead))
                 BeginSpawn();
         }
 

@@ -1,0 +1,8 @@
+{
+    "meals": [
+        { "id": "pot_porridge", "cookware": "pot_cooking", "foodKind": "grain", "share": 0.5 },
+        { "id": "pot_mushroom_soup", "cookware": "pot_cooking", "foodKind": "mushroom", "share": 0.5 },
+        { "id": "pot_compote", "cookware": "pot_cooking", "foodKind": "berry", "share": 1 },
+        { "id": "pot_stew", "cookware": "pot_cooking" }
+    ]
+}

@@ -415,7 +415,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             if (definition.isReadable)
                 m_prompt.text = Localization::Get("hud.read");
             else
-                m_prompt.text = item.note.empty() ? Localization::Get(Items::GetNameId(item.item)) : Localization::Get("hud.capsule", "iteration", item.note);
+                m_prompt.text = Items::DescribeNote(item.item, item.note);
             return m_prompt.text;
         }
 
@@ -614,6 +614,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     {
         ItemDefinition@ definition = GetHeldDefinition();
         return definition !is null && definition.heldBurnTime > 0.0f && !m_isHandUnderwater;
+    }
+
+    /// Предметом в руке сейчас можно разжечь печь
+    bool IsHeldIgniter() const
+    {
+        return IsHeldLit() && GetHeldDefinition().isIgniter;
     }
 
     /// Подсказка использования выбранного предмета, пусто - его нельзя использовать

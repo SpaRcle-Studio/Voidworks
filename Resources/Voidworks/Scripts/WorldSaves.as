@@ -12,14 +12,16 @@ class WorldSaveData
 {
     int version = 0;
     String name;
+    /// моды, с которыми мир записан (ModManager::GetSignature)
+    String mods;
     /// GameClock, секунды
     double gameTime = 0.0;
     /// сколько реального времени мир был запущен, секунды
     double playTime = 0.0;
 
     Vector<PlayerRecord> players;
-    /// номер следующего персонажа
-    uint nextIteration = Iterations::FIRST;
+    /// номер следующего персонажа, 0 - номеров ещё не выдавали
+    uint nextIteration = 0;
 
     Vector<WorldItem> items;
     uint nextItemId = 1;

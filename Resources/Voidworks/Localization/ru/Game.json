@@ -23,7 +23,7 @@
         "use_in_water": "Нельзя поставить {item.acc} в воде",
         "dig": "<b>[ЛКМ]</b> Копать",
         "fill": "<b>[ПКМ]</b> Насыпать {item.acc}",
-        "capsule": "Итерация {iteration}",
+        "journal": "ЖУРНАЛ   <alpha=0.55>J — закрыть</alpha>",
         "read": "<b>[E]</b> Прочитать",
         "crafting": "ИЗГОТОВЛЕНИЕ   <alpha=0.55>J — журнал</alpha>",
         "backpack": "РЮКЗАК",
@@ -41,6 +41,19 @@
         "has_tool": "есть",
         "no_tool": "нет",
         "tip": "Двойной щелчок — изготовить, с Shift — всё"
+    },
+    "category": {
+        "all": "Всё"
+    },
+    "journal": {
+        "empty": "Пусто. Возьми что-нибудь в руки — и вспомнишь",
+        "new": "новое",
+        "uses": "<alpha=0.6>Пригодится:</alpha> {items}",
+        "when": "Жизнь {iteration}",
+        "when_day": "Жизнь {iteration}, день {day}",
+        "recalled": "<color=#F2C46B>Вспомнил: {item}</color>",
+        "identified": "<color=#9BD86A>Опознано: {item}</color>",
+        "note_title": "Запись {iteration}"
     },
     "item_info": {
         "unidentified": "Не опознано: попробуй применить",

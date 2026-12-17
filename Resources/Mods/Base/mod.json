@@ -1,0 +1,7 @@
+{
+    "id": "base",
+    "name": "Voidworks",
+    "version": "1.0.0",
+    "description": "Solar system, items, buildings and the story of the game",
+    "dependencies": {}
+}

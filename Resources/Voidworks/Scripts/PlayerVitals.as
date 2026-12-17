@@ -18,7 +18,7 @@
 /// Сон (Z): бодрость восстанавливается за sleepDuration секунд, рядом с лежанкой быстрее, сытость и вода убывают
 /// в sleepMetabolism раз медленнее; пока спят все игроки, сервер ускоряет время (SleepServer).
 /// Игрок просыпается, когда выспался, по Z или замерзая.
-/// Смерть (здоровье 0): инвентарь выпадает на месте, через respawnDelay секунд вылетает следующий персонаж (Prologue.as).
+/// Смерть (здоровье 0): инвентарь выпадает на месте, через respawnDelay секунд прибывает следующий персонаж (Arrival.as).
 /// Значения свои у каждого игрока и не реплицируются; при входе в игру берутся из сохранённых сервером (PlayerState),
 /// у нового игрока - полные.
 /// Показывают их VitalsHud.as и ScreenEffects.as. Консоль: vitals [health|hunger|thirst|rest|warmth|all <0-100>],
@@ -249,7 +249,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         return m_isDead;
     }
 
-    /// От чего умер последний раз: id из Prologue.json (causes)
+    /// От чего умер последний раз: id из FindDeathCause
     String GetDeathCause() const
     {
         return m_deathCause;
@@ -353,8 +353,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         if (!isInGame)
             return;
 
-        /// в капсуле персонаж ничего не тратит
-        if (Prologue::IsActive()) {
+        /// пока персонаж прибывает, он ничего не тратит
+        if (Arrival::IsActive()) {
             m_hasGameTime = false;
             return;
         }

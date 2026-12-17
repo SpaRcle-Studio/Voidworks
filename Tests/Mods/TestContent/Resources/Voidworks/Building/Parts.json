@@ -1,0 +1,11 @@
+{
+    "parts": [
+        {
+            "id": "test_block", "size": [ 8, 8, 8 ], "sink": 0.6, "sound": "stone",
+            "strength": 100, "lossUp": 5, "lossSide": 35, "lossHang": 70,
+            "materials": [ { "item": "test_gem", "count": 1 } ],
+            "visuals": [ { "model": "foundation_bottom", "material": "Stone" } ],
+            "boxes": [ [ -0.5, -0.5, -0.5, 0.5, 0.5, 0.5 ] ]
+        }
+    ]
+}

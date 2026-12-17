@@ -37,7 +37,7 @@ class PlayerState
     float sickness = 0.0f;
     /// болен от еды, а не от воды
     bool isPoisoned = false;
-    /// от чего умер (Prologue.json: causes)
+    /// от чего умер (PlayerVitals::GetDeathCause)
     String deathCause;
 }
 
@@ -53,11 +53,11 @@ class PlayerJoinReply : NetworkMessage
     PlayerState state;
     /// номер персонажа: у каждого новой, общий счёт на весь мир
     uint iteration = 0;
-    /// персонаж ещё не высаживался: пролог с начала. В отладочных мирах - сразу на земле
-    bool hasPrologue = false;
+    /// персонаж ещё не прибывал (Arrival.as). В отладочных мирах - сразу на земле
+    bool isFirstArrival = false;
 }
 
-/// Прошлый персонаж умер, следующий вылетает: ответ - IterationReply с его номером
+/// Прошлый персонаж умер, прибывает следующий: ответ - IterationReply с его номером
 class IterationRequest : NetworkMessage
 {
 }
@@ -65,18 +65,6 @@ class IterationRequest : NetworkMessage
 class IterationReply : NetworkMessage
 {
     uint iteration = 0;
-}
-
-/// Капсула персонажа стоит на земле: сервер оставляет её в мире. Положение - как у WorldItem
-class CapsuleLanded : NetworkMessage
-{
-    String body;
-    FVector3 position;
-    FVector3 up;
-    float yaw = 0.0f;
-    /// парашют уцелел: куда лёг; пусто - сгорел
-    Vector<FVector3> clothPositions;
-    Vector<FVector3> clothUps;
 }
 
 /// Сервер просит состояние персонажа сейчас, ответ - PlayerStateReport. Сам игрок присылает его и без запроса

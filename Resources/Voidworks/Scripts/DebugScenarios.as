@@ -23,7 +23,7 @@ namespace DebugScenarios
         definitions.clear();
 
         JsonValue json;
-        if (!json.LoadResource("Voidworks/Scenarios/Scenarios.json"))
+        if (!json.LoadLayeredResource("Voidworks/Scenarios/Scenarios.json"))
             return;
 
         JsonValueView@ list = json.View().Get("scenarios");

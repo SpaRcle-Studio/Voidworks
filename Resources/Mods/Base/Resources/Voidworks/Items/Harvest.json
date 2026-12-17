@@ -1,0 +1,90 @@
+{
+    "objects": [
+        {
+            "layer": "Broadleaf trees", "id": "tree", "hits": 5, "replacement": "Stump", "regrowth": 900, "tool": "axe", "requiresTool": true, "sound": "chop", "fallSound": "tree_fall",
+            "trunkRadius": 0.45, "trunkHeight": 4.0,
+            "drops": [ { "item": "log", "count": 3, "fresh": true }, { "item": "stick", "count": 2 } ]
+        },
+        {
+            "layer": "Pines", "id": "pine", "hits": 5, "replacement": "Stump", "regrowth": 900, "tool": "axe", "requiresTool": true, "sound": "chop", "fallSound": "tree_fall",
+            "trunkRadius": 0.45, "trunkHeight": 5.0,
+            "drops": [ { "item": "log", "count": 2, "fresh": true }, { "item": "stick", "count": 3 } ]
+        },
+        {
+            "layer": "Dead trees", "id": "dead_tree", "hits": 3, "replacement": "Stump", "regrowth": 900, "tool": "axe", "requiresTool": true, "sound": "chop", "fallSound": "tree_fall",
+            "trunkRadius": 0.5, "trunkHeight": 5.0,
+            "drops": [ { "item": "log", "count": 1 }, { "item": "stick", "count": 4 } ]
+        },
+        {
+            "layer": "Bushes", "prototype": "Bush", "id": "bush", "hits": 2, "regrowth": 300, "tool": "knife", "sound": "rustle",
+            "trunkRadius": 0.8, "trunkHeight": 1.2,
+            "drops": [ { "item": "fiber", "count": 2 }, { "item": "stick", "count": 1 } ]
+        },
+        {
+            "layer": "Bushes", "prototype": "Bush flowers", "id": "berry_bush", "hits": 2, "regrowth": 300, "tool": "knife", "sound": "rustle",
+            "trunkRadius": 0.8, "trunkHeight": 1.2,
+            "drops": [ { "item": "berries", "count": 3 }, { "item": "fiber", "count": 1 } ]
+        },
+        {
+            "layer": "Bushes", "prototype": "Fern", "id": "fern", "hits": 1, "regrowth": 180, "tool": "knife", "sound": "rustle",
+            "trunkRadius": 1.2, "trunkHeight": 1.5,
+            "drops": [ { "item": "fiber", "count": 2 } ]
+        },
+        {
+            "layer": "Rocks", "id": "rock", "hits": 18, "regrowth": 1800, "tool": "pick", "requiresTool": true,
+            "sized": true, "split": { "scale": 0.7, "pieces": 2, "ratio": 0.65 },
+            "trunkRadius": 1.4, "trunkHeight": 1.8,
+            "drops": [ { "item": "stone", "count": 36 }, { "item": "flint", "count": 4 } ]
+        },
+        {
+            "layer": "Loose stones", "id": "loose_stone", "hits": 1, "regrowth": 2400,
+            "trunkRadius": 2.2, "trunkHeight": 1.5,
+            "drops": [ { "item": "stone", "count": 1 } ]
+        },
+        {
+            "layer": "Loose stones", "prototype": "Loose flint", "id": "loose_flint", "hits": 1, "regrowth": 2400,
+            "trunkRadius": 2.2, "trunkHeight": 1.5,
+            "drops": [ { "item": "flint", "count": 1 } ]
+        },
+        {
+            "layer": "Broadleaf mushrooms", "id": "bolete", "hits": 1, "regrowth": 3600, "soft": true, "sound": "rustle",
+            "trunkRadius": 0.16, "trunkHeight": 0.16, "clearing": 1.5,
+            "drops": [ { "item": "bolete", "count": 2 } ]
+        },
+        {
+            "layer": "Broadleaf mushrooms", "prototype": "Death cap", "id": "death_cap", "hits": 1, "regrowth": 3600, "soft": true, "sound": "rustle",
+            "trunkRadius": 0.16, "trunkHeight": 0.16, "clearing": 1.5,
+            "drops": [ { "item": "death_cap", "count": 2 } ]
+        },
+        {
+            "layer": "Pine mushrooms", "id": "chanterelle", "hits": 1, "regrowth": 3600, "soft": true, "sound": "rustle",
+            "trunkRadius": 0.16, "trunkHeight": 0.12, "clearing": 1.5,
+            "drops": [ { "item": "chanterelle", "count": 3 } ]
+        },
+        {
+            "layer": "Pine mushrooms", "prototype": "Fly agaric", "id": "fly_agaric", "hits": 1, "regrowth": 3600, "soft": true, "sound": "rustle",
+            "trunkRadius": 0.16, "trunkHeight": 0.16, "clearing": 1.5,
+            "drops": [ { "item": "fly_agaric", "count": 1 } ]
+        },
+        {
+            "layer": "Meadow mushrooms", "id": "field_mushroom", "hits": 1, "regrowth": 3600, "soft": true, "sound": "rustle",
+            "trunkRadius": 0.16, "trunkHeight": 0.12, "clearing": 1.5,
+            "drops": [ { "item": "field_mushroom", "count": 2 } ]
+        },
+        {
+            "layer": "Wild rye", "id": "rye", "hits": 2, "regrowth": 4800, "soft": true, "tool": "knife", "sound": "rustle",
+            "trunkRadius": 0.2, "trunkHeight": 1.0,
+            "drops": [ { "item": "rye_grain", "count": 1 }, { "item": "fiber", "count": 1 } ]
+        },
+        {
+            "layer": "Wild carrots", "id": "wild_carrot", "hits": 3, "regrowth": 4800, "soft": true, "tool": "dig", "sound": "dig",
+            "trunkRadius": 0.2, "trunkHeight": 0.5, "clearing": 1.2,
+            "drops": [ { "item": "wild_carrot", "count": 1 } ]
+        },
+        {
+            "layer": "Cattails", "id": "cattail", "hits": 5, "regrowth": 3600, "soft": true, "tool": "dig", "requiresTool": true, "sound": "dig",
+            "trunkRadius": 0.25, "trunkHeight": 1.5,
+            "drops": [ { "item": "cattail_root", "count": 1 }, { "item": "fiber", "count": 2 } ]
+        }
+    ]
+}

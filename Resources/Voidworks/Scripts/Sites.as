@@ -1,4 +1,4 @@
-/// Стоянки прошлых итераций: описания из Voidworks/Sites/Sites.json. Место - направление от центра тела, предметы вокруг
+/// Места, которые есть в мире с начала (стоянки прошлых персонажей): описания из Voidworks/Sites/Sites.json. Место - направление от центра тела, предметы вокруг
 /// него - метры по касательной. Сервер не знает рельефа: землю под предметами измеряет первый подошедший игрок, сервер
 /// один раз кладёт их в мир обычными предметами (ItemsServer.as) и помнит, какие стоянки уже есть.
 /// Модели и префабы - Tools/build_site_models.py, тексты записей - Journal.json: journal.note.<номер>.
@@ -55,7 +55,7 @@ namespace Sites
         definitions.clear();
 
         JsonValue json;
-        if (!json.LoadResource("Voidworks/Sites/Sites.json"))
+        if (!json.LoadLayeredResource("Voidworks/Sites/Sites.json"))
             return;
 
         JsonValueView@ list = json.View().Get("sites");

@@ -37,4 +37,4 @@ use numeric depth: false
 									-v:type
 										-s:Sampler2D
 									-v:value
-										-s:Voidworks/Textures/Items/stone.png
+										-s:Engine/Textures/none.png

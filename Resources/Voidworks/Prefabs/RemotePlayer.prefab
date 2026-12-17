@@ -40,7 +40,7 @@ use numeric depth: false
 						-v:entityId
 							-i:7340032000000301003
 						-v:behaviourName
-							-s:CapsuleView
+							-s:CharacterAttachment
 						-o:data
 		-v:name
 			-s:Remote Player

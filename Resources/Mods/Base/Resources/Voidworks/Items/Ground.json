@@ -1,0 +1,20 @@
+{
+    "materials": [
+        {
+            "id": 0, "name": "soil", "sound": "grass",
+            "drops": [ { "item": "dirt", "volume": 0.25 }, { "item": "stone", "volume": 4 } ]
+        },
+        {
+            "id": 1, "name": "rock", "hardness": 1, "sound": "stone",
+            "drops": [ { "item": "stone", "volume": 0.25 } ]
+        },
+        {
+            "id": 2, "name": "sand", "sound": "sand",
+            "drops": [ { "item": "sand", "volume": 0.25 } ]
+        },
+        {
+            "id": 3, "name": "clay", "sound": "dirt",
+            "drops": [ { "item": "clay", "volume": 0.25 }, { "item": "stone", "volume": 8 } ]
+        }
+    ]
+}

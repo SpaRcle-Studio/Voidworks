@@ -1,15 +1,15 @@
-"""Generates models of building parts: Resources/Voidworks/Models/Building/*.obj
+"""Generates models of building parts of the Base mod: Resources/Mods/Base/Resources/Voidworks/Models/Building/*.obj
 
     python Tools/build_structure_models.py
 
-One file is one mesh with one material, see "visuals" in Resources/Voidworks/Building/Parts.json. The origin is the part center,
+One file is one mesh with one material, see "visuals" in Building/Parts.json of the mod. The origin is the part center,
 meters, UV - meters as well. Part axes: +Y up, a wall lies in XY, roofs and stairs rise towards +Z, a gable towards +X."""
 
 import math
 import os
 import random
 
-OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Voidworks", "Models", "Building")
+OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Mods", "Base", "Resources", "Voidworks", "Models", "Building")
 
 
 def Sub(a, b):

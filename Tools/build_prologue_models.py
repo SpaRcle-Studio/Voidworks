@@ -1,4 +1,4 @@
-"""Generates models of the prologue: Resources/Voidworks/Models/Prologue/*.obj
+"""Generates models of the prologue of the Base mod: Resources/Mods/Base/Resources/Voidworks/Models/Prologue/*.obj
 
     python Tools/build_prologue_models.py
 
@@ -13,7 +13,7 @@ import random
 import build_structure_models
 from build_structure_models import Mesh, Rods
 
-build_structure_models.OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Voidworks", "Models", "Prologue")
+build_structure_models.OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Mods", "Base", "Resources", "Voidworks", "Models", "Prologue")
 
 OUTER = [(0.0, 0.0), (1.2, 0.02), (1.72, 0.2), (1.8, 0.42), (1.72, 0.64), (1.25, 2.3), (0.85, 2.72), (0.0, 2.82)]
 INNER = [(0.0, 0.3), (1.5, 0.3), (1.12, 2.2), (0.7, 2.45), (0.0, 2.5)]

@@ -573,8 +573,11 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     /// Разделы без рецептов не показываются
     private void BuildCategories()
     {
-        for (uint i = 0; i < m_categories.size(); ++i)
-            m_categories[i].button.GetGameObject().SetEnabled(false);
+        for (uint i = 0; i < m_categories.size(); ++i) {
+            /// перезагрузка скриптов обнуляет хендлы на кнопки
+            if (m_categories[i].button !is null)
+                m_categories[i].button.GetGameObject().SetEnabled(false);
+        }
 
         m_categories.clear();
         AddCategory(-1, "all", m_catalog.GetCount());

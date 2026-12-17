@@ -43,9 +43,11 @@ class FurnaceDefinition
     float heat = 24.0f;
     float heatRadius = 6.0f;
     float heatTemperature = 400.0f;
-    /// чем разжигают: striker остаётся, tinder расходуется. Горящий факел в руке заменяет оба
+    /// чем разжигают: striker остаётся, tinder расходуется. Горящий предмет в руке (Items.json: igniter) заменяет оба
     String striker;
     String tinder;
+    /// префаб огня: дети Light, Fire, Smoke
+    String effect;
     Vector<FurnaceDraft> drafts;
 
     void Load(JsonValueView@ entry)
@@ -60,6 +62,8 @@ class FurnaceDefinition
         heatTemperature = Items::GetFloat(entry, "heatTemperature", heatTemperature);
         striker = String(entry.Get("striker").GetString());
         tinder = String(entry.Get("tinder").GetString());
+        if (entry.Has("effect"))
+            effect = String(entry.Get("effect").GetString());
 
         JsonValueView@ list = entry.Get("drafts");
         for (uint i = 0; i < list.GetCount(); ++i) {
@@ -105,7 +109,7 @@ namespace Processes
         definitions.clear();
 
         JsonValue json;
-        if (!json.LoadResource("Voidworks/Items/Processes.json"))
+        if (!json.LoadLayeredResource("Voidworks/Items/Processes.json"))
             return;
 
         JsonValueView@ list = json.View().Get("processes");

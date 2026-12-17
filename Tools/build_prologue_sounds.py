@@ -1,4 +1,4 @@
-"""Synthesizes sounds of the prologue: Resources/Voidworks/Audio/Prologue/*.wav (mono, 16 bit)
+"""Synthesizes sounds of the prologue of the Base mod: Resources/Mods/Base/Resources/Voidworks/Audio/Prologue/*.wav (mono, 16 bit)
 
     python Tools/build_prologue_sounds.py
 
@@ -9,7 +9,7 @@ import wave
 
 import numpy as np
 
-OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Voidworks", "Audio", "Prologue")
+OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "Mods", "Base", "Resources", "Voidworks", "Audio", "Prologue")
 RATE = 44100
 
 

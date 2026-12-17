@@ -33,12 +33,12 @@ class FurnaceDraftCommand : NetworkMessage
     uint draft = 0;
 }
 
-/// hasTorch - в руке горящий факел: высекать искру не нужно
+/// hasIgniter - в руке горящий предмет (Items.json: igniter): высекать искру не нужно
 class FurnaceLightRequest : NetworkMessage
 {
     uint grid = 0;
     uint part = 0;
-    bool hasTorch = false;
+    bool hasIgniter = false;
 }
 
 /// Печь оказалась в воде. Воду проверяет игрок: у сервера нет террейна

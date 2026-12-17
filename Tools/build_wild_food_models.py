@@ -2,9 +2,9 @@
 
     python Tools/build_wild_food_models.py
 
-Resources/Voidworks: Models/Nature/Wild*.obj, Models/Items/*.obj, Prefabs/Items/*.prefab, Textures/Nature/WildPalette.png.
+Resources/Mods/Base/Resources/Voidworks: Models/Nature/Wild*.obj, Models/Items/*.obj, Prefabs/Items/*.prefab, Textures/Nature/WildPalette.png.
 All models share one texture of plain colors. The origin is a point of the ground, +Y up, meters. The plants are placed by the layers
-of TerrainScatter in Planet.scene. Icons are rendered by build_item_icons.py from the prefabs. Requires Pillow."""
+of TerrainScatter in Prefabs/Bodies/Earth.prefab. Icons are rendered by build_item_icons.py from the prefabs. Requires Pillow."""
 
 import math
 import os

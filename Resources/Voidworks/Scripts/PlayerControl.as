@@ -5,6 +5,6 @@ namespace PlayerControl
 {
     bool IsBlocked()
     {
-        return Menu::IsOpen() || Vitals::IsIncapacitated() || Prologue::IsActive();
+        return Menu::IsOpen() || Vitals::IsIncapacitated() || Arrival::IsActive();
     }
 }

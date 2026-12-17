@@ -277,7 +277,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
                 Session::playerState = joinReply.state;
                 m_iteration = joinReply.iteration;
                 Session::iteration = m_iteration;
-                Session::hasPrologue = joinReply.hasPrologue;
+                Session::isFirstArrival = joinReply.isFirstArrival;
                 Session::isJoined = true;
                 m_isJoined = true;
                 m_stateTimer = 3.0f;

@@ -191,8 +191,21 @@ class BlockHud : ScriptBehaviour
             const String item = Items::GetNameLink(process.input);
             if (!process.wetOutput.empty() && Drying::GetMoisture(record.content.slots[i].data) > Heat::CRACK_MOISTURE)
                 return Localization::Get("furnace.wet_clay", "item", item, "max", "" + int(Heat::CRACK_TEMPERATURE));
+            const float gap = record.GetHeatGap(i);
+            /// кривому сосуду совет сделать огонь жарче - только когда он прогрелся от этого
+            const float limit = record.GetFireLimit(definition, state.draft);
+            if (state.isLit && limit < process.minTemperature && (gap <= 0.0f || state.fire - record.temperatures[i] < 60.0f)) {
+                const bool isDraftEnough = record.GetFireLimit(definition, definition.drafts.size() - 1) >= process.minTemperature;
+                return Localization::Get("furnace.too_cold", "item", item, "min", "" + int(process.minTemperature), "limit", "" + int(limit),
+                    "advice", isDraftEnough ? "draft" : "fuel");
+            }
+            if (gap > 0.0f &&record.temperatures[i] < process.minTemperature * 0.8f)
+                return Localization::Get(gap > 1.0f ? "furnace.cracking" : "furnace.crooked_clay", "item", item,
+                    "gap", "" + int(Math::Max(state.fire - record.temperatures[i], 0.0f)), "max", "" + int(PotteryQuality::GetHeatGap(record.content.slots[i].data)));
             if (process.maxTemperature > 0.0f && state.fire > process.maxTemperature)
                 return Localization::Get("furnace.too_hot", "item", item, "max", "" + int(process.maxTemperature));
+            if (state.isLit && record.temperatures[i] < process.minTemperature)
+                return Localization::Get("furnace.warming", "item", item, "value", "" + int(record.temperatures[i]), "min", "" + int(process.minTemperature));
             if (state.isLit || state.fire >= process.minTemperature) {
                 const bool isRange = process.maxTemperature > 0.0f;
                 const String heat = "" + int(process.minTemperature) + (isRange ? "–" + int(process.maxTemperature) : "");

@@ -85,3 +85,30 @@ def GotoHarvestable(session, engine, kind=""):
     session.Expect(output.startswith("moved to"), f"objects_goto: {output}")
     engine.WaitSeconds(1.0)
     return output
+
+
+def ModelPot(session, engine, radii, wobble=0.05, bottom=8):
+    """A raw pot of rings of these radii, cm; wobble - how far the walls go from a circle. There must be clay in the hotbar, it is not spent"""
+    pots = engine.Console("inventory").count("pot_raw")
+    slot = [stack.split(" x")[0] for stack in engine.Console("inventory").split(", ")].index("clay")
+    engine.Key(f"_{slot + 1}")
+    engine.Key("R")
+    session.Eventually(lambda: "no bottom" in engine.Console("clay smooth 0"), timeout=5, message="modelling did not start")
+    engine.Console(f"clay bottom {bottom}")
+    for radius in radii:
+        engine.Console(f"clay ring {radius} {wobble}")
+    engine.WaitSeconds(0.5)
+    engine.Key("E")
+    session.Eventually(lambda: engine.Console("inventory").count("pot_raw") == pots + 1, timeout=10, message=f"no pot: {engine.Console('inventory')}")
+
+
+def DragStack(engine, start, end):
+    """A stack onto another slot, the backpack is open; "hover" replaces the cursor, scenario windows have none"""
+    engine.Console(f"hover {start}")
+    engine.WaitFrames(2)
+    engine.Mouse("left", "down")
+    engine.WaitFrames(2)
+    engine.Console(f"hover {end}")
+    engine.WaitFrames(2)
+    engine.Mouse("left", "up")
+    engine.WaitFrames(3)

@@ -107,6 +107,8 @@ class ItemDefinition
     bool isIgniter = false;
     /// камень, от которого откалывают куски (Knapping.as)
     bool isKnappable = false;
+    /// глина, из которой лепят посуду (Pottery.as)
+    bool isMoldable = false;
     /// Как предмет стоит в руке своего игрока относительно неё: сдвиг, м, и наклоны вокруг Y, X и Z, градусы; у чужих игроков - как в префабе
     FVector3 holdPosition;
     Quaternion holdRotation = Quaternion::Identity();
@@ -115,6 +117,8 @@ class ItemDefinition
     float lyingMiddle = 0.0f;
     /// объект префаба, который заменяет форма сколотой вещи (KnapForms.as), пусто - форма не видна
     String formObject;
+    /// сосуд: как на нём видна вылепленная форма (PotteryForms.as)
+    VesselDefinition vessel;
 
     bool IsEdible() const
     {
@@ -270,6 +274,7 @@ namespace Items
             definition.heldBurnTime = GetFloat(entry, "heldBurnTime", 0.0f);
             definition.isIgniter = entry.Has("igniter") && entry.Get("igniter").GetBool();
             definition.isKnappable = entry.Has("knappable") && entry.Get("knappable").GetBool();
+            definition.isMoldable = entry.Has("moldable") && entry.Get("moldable").GetBool();
             definition.lyingHeight = GetFloat(entry, "lyingHeight", 0.0f);
             definition.lyingMiddle = GetFloat(entry, "lyingMiddle", 0.0f);
             if (entry.Has("hold")) {
@@ -280,6 +285,13 @@ namespace Items
             }
             if (entry.Has("form"))
                 definition.formObject = String(entry.Get("form").GetString());
+            if (entry.Has("vessel")) {
+                JsonValueView@ vessel = entry.Get("vessel");
+                definition.vessel.wall = String(vessel.Get("wall").GetString());
+                definition.vessel.material = String(vessel.Get("material").GetString());
+                if (vessel.Has("fill"))
+                    definition.vessel.fill = String(vessel.Get("fill").GetString());
+            }
 
             if (!definition.id.empty())
                 definitions.pushBack(definition);
@@ -380,6 +392,9 @@ namespace Items
     /// (KnapShapes::GetQuality), отличная вещь сочетает обе
     int GetGrade(const ItemData&in data)
     {
+        if (data.Has(ItemKeys::EVENNESS))
+            return PotteryQuality::GetGrade(int(data.GetInteger(ItemKeys::EVENNESS)));
+
         const float sharpness = (float(data.GetInteger(ItemKeys::SHARPNESS, 100)) - 75.0f) / 55.0f;
         const float toughness = (float(data.GetInteger(ItemKeys::TOUGHNESS, 100)) - 60.0f) / 80.0f;
         const float score = (sharpness + toughness) * 0.5f;
@@ -429,6 +444,11 @@ namespace Items
             lines.pushBack(Localization::Get("item_info.sharpness", "value", "" + data.GetInteger(ItemKeys::SHARPNESS)));
         if (definition.durability == 0 && data.Has(ItemKeys::TOUGHNESS))
             lines.pushBack(Localization::Get("item_info.toughness", "value", "" + data.GetInteger(ItemKeys::TOUGHNESS)));
+        if (data.Has(ItemKeys::EVENNESS))
+            lines.pushBack(Localization::Get("item_info.vessel", "capacity", String::FromFloat(float(data.GetInteger(ItemKeys::CAPACITY)) / 1000.0f, 1),
+                "evenness", "" + data.GetInteger(ItemKeys::EVENNESS)));
+        if (definition.isAirDried && PotteryQuality::IsFragile(data))
+            lines.pushBack(Localization::Get("item_info.fragile"));
         const String content = Cooking::DescribeContent(data);
         if (!content.empty())
             lines.pushBack(content);
@@ -440,7 +460,7 @@ namespace Items
         if (serving.warmth > 0.0f)
             lines.pushBack(Localization::Get("item_info.warmth", "value", FormatPercent(serving.warmth)));
         if (definition.servings > 0)
-            lines.pushBack(Localization::Get("item_info.servings", "count", "" + data.GetInteger(ItemKeys::SERVINGS, int64(definition.servings))));
+            lines.pushBack(Localization::Get("item_info.servings", "count", "" + data.GetInteger(ItemKeys::SERVINGS, int64(Cooking::GetServingsCount(definition, data)))));
         if (definition.cooked > 0.0f)
             lines.pushBack(Localization::Get("item_info.cooked", "value", FormatPercent(definition.cooked)));
         if (definition.cookware > 0)
@@ -637,8 +657,11 @@ namespace ItemKeys
     /// скорость и прочность сколотой вещи, % от описания (KnapShapes.as); нет свойства - 100
     const String SHARPNESS = "sharpness";
     const String TOUGHNESS = "toughness";
-    /// форма сколотой вещи (KnapForms.as)
+    /// форма сколотой (KnapForms.as) или вылепленной (PotteryForms.as) вещи
     const String FORM = "form";
+    /// вылепленный сосуд: ровность, % (PotteryQuality), и сколько входит, мл
+    const String EVENNESS = "evenness";
+    const String CAPACITY = "capacity";
     /// влажность, 0..Drying::FULL
     const String MOISTURE = "moisture";
     /// когда остынет, игровое время в миллисекундах (Heat.as)
@@ -651,6 +674,12 @@ namespace ItemKeys
     bool IsAveraged(const String&in key)
     {
         return key == MOISTURE || key == HEAT;
+    }
+
+    /// Принадлежит самой вещи, а не её содержимому и состоянию
+    bool IsOwn(const String&in key)
+    {
+        return key == FORM || key == EVENNESS || key == CAPACITY;
     }
 }
 
@@ -711,6 +740,15 @@ class ItemData
         const int index = Find(key);
         if (index >= 0)
             properties.erase(uint(index));
+    }
+
+    /// Предмет стал другим, но вещь та же (сосуд обожгли, наполнили, опустошили): остаются её собственные свойства
+    void KeepOwn()
+    {
+        for (uint i = properties.size(); i > 0; --i) {
+            if (!ItemKeys::IsOwn(properties[i - 1].key))
+                properties.erase(i - 1);
+        }
     }
 
     /// Стопки можно сложить: сырое с сухим не смешивается. Порядок свойств не важен
@@ -942,6 +980,8 @@ class Inventory
         if (slots[slot].IsEmpty()) {
             slots[slot].item = item;
             slots[slot].count = 1;
+            slots[slot].data = before[slot].data;
+            slots[slot].data.KeepOwn();
             return true;
         }
 

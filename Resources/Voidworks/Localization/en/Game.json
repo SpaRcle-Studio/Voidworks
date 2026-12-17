@@ -70,6 +70,26 @@
         "snap": "It snapped in two: strike a thin stone softer",
         "need_hammer": "You need a stone to strike with"
     },
+    "pottery": {
+        "use": "<b>[R]</b> Model {item}",
+        "controls": "<alpha=0.7><b>[LMB]</b> coil   <b>[RMB]</b> smooth   <b>[E]</b> {finish, select, take{take it} crush{crush it} other{finish}}</alpha>",
+        "bottom": "Hold <b>[LMB]</b> to press the lump into a bottom",
+        "pressing": "The bottom is {value} cm: release when it is enough",
+        "start": "Hold <b>[LMB]</b> and circle the mouse along the rim: the coil goes where the hand goes",
+        "laying": "Keep to the light circle. Move back to take the coil off",
+        "closing": "<color=#9BD86A>Close the ring and it is a {item.short}</color>",
+        "ring": "{grade, select, 2{<color=#7FD8FF>The ring is {value}% even</color>} 1{<color=#9BD86A>The ring is {value}% even</color>} other{The ring is {value}% even}}",
+        "needs_higher": "{item.short}: {rings, plural, one{# ring} other{# rings}} more",
+        "needs_lower": "Too high: it cannot be taken off now",
+        "needs_narrower": "The neck is wider than the walls: go closer to the middle",
+        "needs_wider": "The neck is narrow: go farther from the middle",
+        "needs_larger": "Too little room inside: go wider",
+        "needs_smaller": "Too roomy: go narrower",
+        "looks_like": "<color=#9BD86A>{item.short} is ready</color>, {capacity} l. {grade, select, 2{<color=#7FD8FF>{value}% even</color>} 1{<color=#9BD86A>{value}% even</color>} other{{value}% even}}",
+        "smoothing": "Move the mouse sideways: {value}% of the seams are smooth",
+        "no_clay": "No more clay",
+        "praise": "<color=#7FD8FF>Excellent work: {item.short}</color>"
+    },
     "category": {
         "all": "All"
     },
@@ -89,6 +109,8 @@
         "durability": "Durability: {left} / {total}",
         "sharpness": "Sharpness: {value}%",
         "toughness": "Toughness: {value}%",
+        "vessel": "Volume: {capacity} l, {evenness}% even",
+        "fragile": "<color=#E8A84C>Crooked walls: start in a cold furnace and heat slowly</color>",
         "grade": "{grade, select, 2{<color=#7FD8FF>Excellent work</color>} other{<color=#9BD86A>Good work</color>}}",
         "food": "Food: +{value}%",
         "water": "Water: +{value}%",
@@ -149,6 +171,10 @@
     },
     "furnace": {
         "empty": "Put fuel into the firebox",
+        "too_cold": "{item}: needs {min}°, this fire gives up to {limit}°. {advice, select, draft{Open the draft wider} other{Add fuel}}",
+        "warming": "{item}: warmed to {value}° of {min}°",
+        "crooked_clay": "{item}: crooked walls, heat it slowly. The gap is {gap}° of {max}°",
+        "cracking": "<color=#E8604C>{item} is cracking! The gap is {gap}° of {max}°: take it out</color>",
         "unlit": "Light the fire: a flint and plant fiber, or a burning torch in the hand",
         "burning": "The more air, the hotter the fire and the faster the fuel burns",
         "low_fuel": "The fuel is running out",

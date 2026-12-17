@@ -44,6 +44,7 @@ namespace PlayerItems
     const int PROMPT_PLACE = 8;
     const int PROMPT_EMPTY_POT = 9;
     const int PROMPT_KNAP = 10;
+    const int PROMPT_MOLD = 11;
 }
 
 /// Текст подсказки и состояние, из которого он собран: склейка строк аллоцирует, поэтому текст собирается заново,
@@ -367,7 +368,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return recipe.GetQuality(m_inventory);
     }
 
-    /// Форма сколотой вещи в руке (KnapForms.as), пусто - нет
+    /// Форма сделанной руками вещи в руке (ItemForms), пусто - нет
     String GetHeldForm() const
     {
         return GetHeldDefinition() is null ? "" : m_inventory.slots[m_selected].data.GetText(ItemKeys::FORM);
@@ -380,15 +381,15 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return held is null ? 1.0f : Items::GetToolSpeed(held, m_inventory.slots[m_selected].data);
     }
 
-    /// Одна штука item ушла на скалывание: сразу у себя и командой серверу. false - её нет
-    bool StartKnapping(const String&in item)
+    /// Одна штука item ушла в ручную работу: сразу у себя и командой серверу. false - её нет
+    bool SpendOnHandwork(const String&in item)
     {
         if (!m_isSubscribed || !m_inventory.Remove(item, 1))
             return false;
 
         OnSlotsChanged();
 
-        KnapStartCommand command;
+        HandworkSpendCommand command;
         command.item = item;
 
         SerializedValue data;
@@ -397,8 +398,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return true;
     }
 
-    /// Сколотая вещь - серверу в рюкзак; не поместившаяся ляжет под взглядом, а если там нет поверхности - у ног
-    void SendKnapped(const String&in item, const ItemData&in itemData)
+    /// Сделанная руками вещь - серверу в рюкзак; не поместившаяся ляжет под взглядом, а если там нет поверхности - у ног
+    void SendHandwork(const String&in item, const ItemData&in itemData)
     {
         if (!m_isSubscribed)
             return;
@@ -410,7 +411,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             up = gameObject.GetTransform().TransformDirection(FVector3(0.0f, 1.0f, 0.0f));
         }
 
-        KnapYieldCommand command;
+        HandworkYieldCommand command;
         command.body = m_body;
         command.position = position - GetBodyOrigin();
         command.up = up;
@@ -696,6 +697,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             kind = PlayerItems::PROMPT_EMPTY_POT;
         else if (definition !is null && definition.isKnappable)
             kind = PlayerItems::PROMPT_KNAP;
+        else if (definition !is null && definition.isMoldable)
+            kind = PlayerItems::PROMPT_MOLD;
         else if (definition !is null && definition.IsEdible())
             kind = definition.food > 0.0f ? PlayerItems::PROMPT_EAT : PlayerItems::PROMPT_DRINK;
         else if (definition !is null && definition.isPlaceable) {
@@ -728,6 +731,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             m_usePrompt.text = Localization::Get("hud.use_empty_pot");
         else if (kind == PlayerItems::PROMPT_KNAP)
             m_usePrompt.text = Localization::Get("knapping.use", "item", name);
+        else if (kind == PlayerItems::PROMPT_MOLD)
+            m_usePrompt.text = Localization::Get("pottery.use", "item", name);
         else if (kind == PlayerItems::PROMPT_IN_WATER)
             m_usePrompt.text = Localization::Get("hud.use_in_water", "item", name);
         else if (kind == PlayerItems::PROMPT_PLACE_LIT)
@@ -758,7 +763,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
     /// Съедобный предмет съедается (результат приходит от сервера), ставящийся - ставится под прицел,
     /// наполняемый (фляга) - наполняется, если под прицелом вода, из горшка с несваренной едой она вынимается, от камня
-    /// начинают откалывать куски
+    /// начинают откалывать куски, из глины - лепить
     void Use(uint slot)
     {
         if (!m_inventory.IsValidSlot(slot) || m_inventory.slots[slot].IsEmpty())
@@ -773,6 +778,11 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
                 Knapping::Begin(definition.id);
             else if (Vitals::local !is null)
                 Vitals::local.Notify(Localization::Get("knapping.need_hammer"));
+            return;
+        }
+
+        if (definition.isMoldable) {
+            Pottery::Begin(definition.id);
             return;
         }
 
@@ -1596,7 +1606,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         object.SetName(GetVisualName(item.id));
-        KnapForms::Apply(object, item.item, item.data.GetText(ItemKeys::FORM));
+        ItemForms::Apply(object, item.item, item.data.GetText(ItemKeys::FORM));
 
         Transform@ transform = object.GetTransform();
         transform.SetTranslation(item.position);

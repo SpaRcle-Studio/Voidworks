@@ -40,7 +40,7 @@ use numeric depth: false
 													-v:mode
 														-s:File
 													-v:path
-														-s:Voidworks/Materials/Items/Ceramic.mat
+														-s:Voidworks/Materials/Pottery/FiredClay.mat
 										-v:meshPath
 											-s:Voidworks/Models/Items/pot.obj
 						-v:name

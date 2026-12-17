@@ -190,6 +190,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     float retryDelay = 0.5f;
     /// глубже земля под постройкой не ищется, м
     float groundSearch = 200.0f;
+    /// как часто площадки травы вокруг растений сверяются с их набором, секунды
+    float footprintsInterval = 0.5f;
     /// дальше стройку не слышно, м
     float workSoundDistance = 25.0f;
 
@@ -219,6 +221,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     /// сколько предметов лежало в мире: площадка есть и у них (ItemDefinition::footprint)
     private uint m_footprintsItems = 0;
     private uint64 m_footprintsPlants = 0;
+    private float m_footprintsTimer = 0.0f;
 
     /// всё, кроме построек: луч, начатый внутри коробки детали, из неё не вышел бы
     private LayerMask m_groundLayers;
@@ -270,7 +273,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         UpdateSubscription();
         UpdateGroundChecks(dt);
         UpdateFalling(dt);
-        UpdateFootprints();
+        UpdateFootprints(dt);
 
         UpdateChunks();
         const FVector3 player = gameObject.GetTransform().GetGlobalTranslation();
@@ -1008,7 +1011,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
     /// ------------------------------------------ трава под полом ------------------------------------------
 
     /// Ближайшие к игроку площадки - в шейдер травы: их больше, чем помещается, только в большом посёлке
-    private void UpdateFootprints()
+    private void UpdateFootprints(float dt)
     {
         const uint itemsCount = PlayerItems::local !is null ? PlayerItems::local.GetWorldItemsCount() : 0;
         if (itemsCount != m_footprintsItems) {
@@ -1016,10 +1019,15 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             m_areFootprintsDirty = true;
         }
 
-        const uint64 plants = TerrainObjectsNetwork::local !is null ? TerrainObjectsNetwork::local.GetInstancesRevision() : 0;
-        if (plants != m_footprintsPlants) {
-            m_footprintsPlants = plants;
-            m_areFootprintsDirty = true;
+        /// на ходу набор растений меняется почти каждый кадр, и чаще всего вдали от игрока
+        m_footprintsTimer -= dt;
+        if (m_footprintsTimer <= 0.0f) {
+            m_footprintsTimer = footprintsInterval;
+            const uint64 plants = TerrainObjectsNetwork::local !is null ? TerrainObjectsNetwork::local.GetInstancesRevision() : 0;
+            if (plants != m_footprintsPlants) {
+                m_footprintsPlants = plants;
+                m_areFootprintsDirty = true;
+            }
         }
 
         const FVector3 player = gameObject.GetTransform().GetGlobalTranslation() - GetBodyOrigin();

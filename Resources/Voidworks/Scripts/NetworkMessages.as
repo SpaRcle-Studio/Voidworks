@@ -210,14 +210,14 @@ class ItemSpendCommand : NetworkMessage
     uint count = 1;
 }
 
-/// С камня item снят первый скол (Knapping.as): одна штука потрачена, у себя игрок её уже убрал
-class KnapStartCommand : NetworkMessage
+/// Одна штука item пошла в ручную работу (Knapping.as, Pottery.as): потрачена, у себя игрок её уже убрал
+class HandworkSpendCommand : NetworkMessage
 {
     String item;
 }
 
-/// Сколотая вещь с её качеством: в рюкзак, а не поместившаяся - в точку position тела body
-class KnapYieldCommand : NetworkMessage
+/// Сделанная руками вещь с её качеством: в рюкзак, а не поместившаяся - в точку position тела body
+class HandworkYieldCommand : NetworkMessage
 {
     String body;
     FVector3 position;

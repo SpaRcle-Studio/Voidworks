@@ -88,10 +88,10 @@ def Build():
 
     sites.PREFABS = os.path.join(RESOURCES, "Prefabs", "Items")
     sites.MODEL_FOLDER = "Items"
-    sites.Prefab("PotRaw", 7340032000000730000, [("Pot", "pot", "Items/Clay")])
-    sites.Prefab("Pot", 7340032000000730020, [("Pot", "pot", "Items/Ceramic")])
-    sites.Prefab("PotWater", 7340032000000730040, [("Pot", "pot", "Items/Ceramic"), ("Water", "pot_water", "Items/PotWater")])
-    sites.Prefab("Shards", 7340032000000730060, [("Shards", "shards", "Items/Ceramic")])
+    sites.Prefab("PotRaw", 7340032000000730000, [("Pot", "pot", "Pottery/RawClay")])
+    sites.Prefab("Pot", 7340032000000730020, [("Pot", "pot", "Pottery/FiredClay")])
+    sites.Prefab("PotWater", 7340032000000730040, [("Pot", "pot", "Pottery/FiredClay"), ("Water", "pot_water", "Items/PotWater")])
+    sites.Prefab("Shards", 7340032000000730060, [("Shards", "shards", "Pottery/FiredClay")])
 
 
 if __name__ == "__main__":

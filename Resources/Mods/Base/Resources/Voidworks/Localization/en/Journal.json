@@ -62,7 +62,7 @@
             "flask": "A flask carved from wood. Empty, it weighs nothing and is worth nothing.",
             "flask_water": "Water straight from the lake. It looks clean. Iterations have already died from such water.",
             "flask_boiled": "Boiled water. Warm, smells of smoke. It can be drunk without thinking.",
-            "pot_raw": "A pot, but only the shape of it so far. Let it dry, then into the furnace: long and hot, from 600°. A wet one will crack.",
+            "pot_raw": "A pot, but only the shape of it so far. Let it dry, then into the furnace: long and hot, from 600°. A wet one will crack, and a crooked one too if it goes straight into the heat.",
             "pot": "A pot. The first thing made by the fire and not by the hands. It holds water and does not mind the heat.",
             "pot_water": "A pot of water. Almost enough for a day. Drinking it raw is as dangerous as ever.",
             "pot_boiled": "A pot of boiled water. A whole day without a thought of thirst.",

@@ -15,6 +15,8 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
     EntityRef<GameObject> held;
     /// центр ячеек рюкзака относительно его окна: над ними заголовок
     float backpackOffset = -13.0f;
+    /// высота подсказки над низом экрана во время лепки: на обычном месте она закрыла бы сосуд
+    float potteryPromptHeight = 137.0f;
 
     private SlotsView m_slots;
     private InventoryHand m_hand;
@@ -36,6 +38,7 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isOutsideShown = true;
     private bool m_isHeldShown = true;
     private bool m_isCrosshairShown = true;
+    private bool m_isPromptLowered = false;
     private String m_shownPrompt = "-";
     /// подсказка кадра: присваивание в поле переиспользует его ёмкость, локальная строка аллоцировала бы каждый кадр
     private String m_prompt;
@@ -67,7 +70,7 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
         m_isHotbarShown = SetShown(hotbar.get(), isShown && !Building::IsMenuOpen(), m_isHotbarShown);
         m_isBackpackShown = SetShown(backpack.get(), isOpen, m_isBackpackShown);
         m_isCrosshairShown = SetShown(crosshair.get(), isShown && !isOpen && !Building::IsMenuOpen() && !Vitals::IsIncapacitated()
-            && !Knapping::IsActive(), m_isCrosshairShown);
+            && !PlayerControl::IsHandwork(), m_isCrosshairShown);
 
         UIButton@ outsideButton = outside.get();
         if (outsideButton !is null)
@@ -76,6 +79,8 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
         m_prompt = "";
         if (isShown && !isOpen && !Vitals::IsIncapacitated()) {
             m_prompt = Knapping::GetPrompt();
+            if (m_prompt.empty())
+                m_prompt = Pottery::GetPrompt();
             if (m_prompt.empty())
                 m_prompt = Building::GetPrompt();
             if (m_prompt.empty())
@@ -138,6 +143,14 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
 
         m_shownPrompt = text;
         mesh.text = text;
+
+        if (m_isPromptLowered != Pottery::IsActive()) {
+            m_isPromptLowered = !m_isPromptLowered;
+            /// подсказка привязана к середине экрана
+            TransformRect@ rect = cast<TransformRect>(mesh.GetGameObject().GetTransform());
+            const float middle = cast<TransformRect>(gameObject.GetTransform()).GetLayoutSize().y * 0.5f;
+            rect.SetVisualOffset(FVector2(0.0f, m_isPromptLowered ? potteryPromptHeight - middle - rect.GetAnchoredPosition().y : 0.0f));
+        }
     }
 
     /// ------------------------------------------ мышь ------------------------------------------

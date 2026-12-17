@@ -253,11 +253,6 @@ class BlockRecord
         return definition.furnace is null ? Items::GetMaxStack(item) : 1;
     }
 
-    private void Put(uint slot, const String&in item, uint count)
-    {
-        Put(slot, item, count, Items::NO_DATA);
-    }
-
     private void Put(uint slot, const String&in item, uint count, const ItemData&in data)
     {
         content.slots[slot].item = item;
@@ -271,16 +266,21 @@ class BlockRecord
         }
     }
 
-    /// Предмет камеры стал другим, температура осталась; item пусто - исчез
-    private void Turn(uint slot, const String&in item, uint count)
+    /// Предмет камеры стал другим, температура осталась; item пусто - исчез. isBroken - от прежней вещи ничего не осталось
+    private void Turn(uint slot, const String&in item, uint count, bool isBroken)
     {
         if (item.empty()) {
             TakeFrom(slot, 0);
             return;
         }
 
+        ItemData data;
+        if (!isBroken) {
+            data = content.slots[slot].data;
+            data.KeepOwn();
+        }
         const float temperature = temperatures[slot];
-        Put(slot, item, count);
+        Put(slot, item, count, data);
         temperatures[slot] = temperature;
     }
 
@@ -464,9 +464,31 @@ class BlockRecord
     private float GetFlame(const FurnaceDefinition@ definition, const FurnaceDraft@ draft) const
     {
         const float heat = furnace.fuelHeat - Furnaces::AMBIENT;
+        return GetFlame(definition, draft, Math::Clamp((furnace.walls - Furnaces::AMBIENT) / (heat * 0.55f), 0.0f, 1.0f));
+    }
+
+    /// warmth - насколько прогреты стенки, 0..1
+    private float GetFlame(const FurnaceDefinition@ definition, const FurnaceDraft@ draft, float warmth) const
+    {
+        const float heat = furnace.fuelHeat - Furnaces::AMBIENT;
         const float filling = Math::Min(furnace.fuel / (definition.capacity * draft.need), 1.0f);
-        const float warmth = Math::Clamp((furnace.walls - Furnaces::AMBIENT) / (heat * 0.55f), 0.0f, 1.0f);
         return Furnaces::AMBIENT + heat * draft.heat * (0.55f + 0.45f * filling) * (0.6f + 0.4f * warmth);
+    }
+
+    /// Выше этой температуры топку не прогреют дрова, которые сейчас в ней, с заслонкой draft
+    float GetFireLimit(const FurnaceDefinition@ definition, uint draft) const
+    {
+        return GetFlame(definition, definition.drafts[draft < definition.drafts.size() ? draft : 0], 1.0f);
+    }
+
+    /// Разница жара топки и необожжённой глины в ячейке, доля той, которую выдержат её кривые стенки: больше 1 - расколется.
+    /// 0 - это не она или стенки ровные
+    float GetHeatGap(uint slot) const
+    {
+        const ProcessDefinition@ process = content.slots[slot].IsEmpty() ? null : Processes::Find(content.slots[slot].item);
+        if (process is null || process.wetOutput.empty() || !PotteryQuality::IsFragile(content.slots[slot].data))
+            return 0.0f;
+        return Math::Max(furnace.fire - temperatures[slot], 0.0f) / PotteryQuality::GetHeatGap(content.slots[slot].data);
     }
 
     /// Предмет греется от топки. Сырое сначала высыхает, а глина, если не успела, трескается
@@ -478,8 +500,15 @@ class BlockRecord
         const ProcessDefinition@ process = Processes::Find(content.slots[slot].item);
         if (process !is null && !process.wetOutput.empty() && temperature > Heat::CRACK_TEMPERATURE
             && Drying::GetMoisture(content.slots[slot].data) > Heat::CRACK_MOISTURE) {
-            Turn(slot, process.wetOutput, 1);
+            Turn(slot, process.wetOutput, 1, true);
             return;
+        }
+        if (GetHeatGap(slot) > 1.0f) {
+            overheat[slot] += dt;
+            if (overheat[slot] >= PotteryQuality::ENDURANCE) {
+                Turn(slot, process.wetOutput, 1, true);
+                return;
+            }
         }
 
         if (furnace.fire >= Furnaces::DRYING && Drying::Dry(content.slots[slot].item, content.slots[slot].data, dt * Drying::CHAMBER_SPEED))
@@ -490,7 +519,7 @@ class BlockRecord
         if (process.maxTemperature > 0.0f && temperature > process.maxTemperature) {
             overheat[slot] += dt;
             if (overheat[slot] >= process.endurance)
-                Turn(slot, process.burntOutput, 1);
+                Turn(slot, process.burntOutput, 1, true);
             return;
         }
 
@@ -504,7 +533,7 @@ class BlockRecord
             overheat[slot] = 0.0f;
         }
         else
-            Turn(slot, process.output, process.count);
+            Turn(slot, process.output, process.count, false);
     }
 
     /// Сколько градусов печь добавляет на расстоянии distance: греют стенки, поэтому и после огня

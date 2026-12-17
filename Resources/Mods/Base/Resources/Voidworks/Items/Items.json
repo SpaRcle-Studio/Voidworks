@@ -19,7 +19,7 @@
         },
         {
             "id": "clay", "category": "materials", "icon": "Voidworks/Textures/Items/clay.png",
-            "maxStack": 32, "fillVolume": 0.25, "prefab": "Voidworks/Prefabs/Items/Clay.prefab", "unidentified": true
+            "maxStack": 32, "fillVolume": 0.25, "prefab": "Voidworks/Prefabs/Items/Clay.prefab", "unidentified": true, "moldable": true
         },
         {
             "id": "shards", "category": "materials", "icon": "Voidworks/Textures/Items/shards.png",
@@ -102,45 +102,63 @@
         },
         {
             "id": "pot_raw", "category": "camp", "icon": "Voidworks/Textures/Items/pot_raw.png",
-            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotRaw.prefab", "drying": 1800, "airDried": true
+            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotRaw.prefab", "drying": 1800, "airDried": true,
+            "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
+            "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/RawClay.mat" }
         },
         {
             "id": "pot", "category": "camp", "icon": "Voidworks/Textures/Items/pot.png",
-            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/Pot.prefab", "filledItem": "pot_water"
+            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/Pot.prefab", "filledItem": "pot_water",
+            "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
+            "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/FiredClay.mat" }
         },
         {
             "id": "pot_water", "category": "food", "icon": "Voidworks/Textures/Items/pot_water.png",
             "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotWater.prefab",
-            "water": 0.9, "emptyItem": "pot", "sicknessChance": 0.6, "boiledItem": "pot_boiled", "cookware": 6, "cookingItem": "pot_cooking"
+            "water": 0.9, "emptyItem": "pot", "sicknessChance": 0.6, "boiledItem": "pot_boiled", "cookware": 6, "cookingItem": "pot_cooking",
+            "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
+            "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/FiredClay.mat", "fill": "Water" }
         },
         {
             "id": "pot_boiled", "category": "food", "icon": "Voidworks/Textures/Items/pot_boiled.png",
             "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotWater.prefab",
-            "water": 0.9, "emptyItem": "pot", "cookware": 6, "cookingItem": "pot_cooking"
+            "water": 0.9, "emptyItem": "pot", "cookware": 6, "cookingItem": "pot_cooking",
+            "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
+            "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/FiredClay.mat", "fill": "Water" }
         },
         {
             "id": "pot_cooking", "category": "food", "icon": "Voidworks/Textures/Items/pot_cooking.png",
-            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotCooking.prefab", "cookware": 6, "cookwareItem": "pot_water"
+            "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotCooking.prefab", "cookware": 6, "cookwareItem": "pot_water",
+            "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
+            "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/FiredClay.mat", "fill": "Food" }
         },
         {
             "id": "pot_porridge", "category": "food", "icon": "Voidworks/Textures/Items/pot_porridge.png",
             "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotPorridge.prefab",
-            "food": 0.2, "water": 0.15, "warmth": 0.1, "servings": 3, "emptyItem": "pot"
+            "food": 0.2, "water": 0.15, "warmth": 0.1, "servings": 3, "emptyItem": "pot",
+            "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
+            "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/FiredClay.mat", "fill": "Food" }
         },
         {
             "id": "pot_mushroom_soup", "category": "food", "icon": "Voidworks/Textures/Items/pot_mushroom_soup.png",
             "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotMushroomSoup.prefab",
-            "food": 0.2, "water": 0.3, "warmth": 0.15, "servings": 3, "emptyItem": "pot"
+            "food": 0.2, "water": 0.3, "warmth": 0.15, "servings": 3, "emptyItem": "pot",
+            "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
+            "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/FiredClay.mat", "fill": "Food" }
         },
         {
             "id": "pot_stew", "category": "food", "icon": "Voidworks/Textures/Items/pot_stew.png",
             "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotStew.prefab",
-            "food": 0.2, "water": 0.3, "warmth": 0.15, "servings": 3, "emptyItem": "pot"
+            "food": 0.2, "water": 0.3, "warmth": 0.15, "servings": 3, "emptyItem": "pot",
+            "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
+            "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/FiredClay.mat", "fill": "Food" }
         },
         {
             "id": "pot_compote", "category": "food", "icon": "Voidworks/Textures/Items/pot_compote.png",
             "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/PotCompote.prefab",
-            "food": 0.2, "water": 0.3, "warmth": 0.1, "servings": 3, "emptyItem": "pot"
+            "food": 0.2, "water": 0.3, "warmth": 0.1, "servings": 3, "emptyItem": "pot",
+            "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
+            "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/FiredClay.mat", "fill": "Food" }
         },
         {
             "id": "campfire", "category": "camp", "icon": "Voidworks/Textures/Items/campfire.png",

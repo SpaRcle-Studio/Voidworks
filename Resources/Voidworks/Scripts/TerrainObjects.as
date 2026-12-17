@@ -79,6 +79,11 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     private Vector<TerrainScatterInstance> m_plants;
     private LayerMask m_anyLayers;
 
+    /// описания (FindDefinition) прототипов, которые уже встретились на этом теле
+    private TerrainScatter@ m_knownScatter;
+    private Vector<int> m_knownPrototypes;
+    private Vector<int> m_knownDefinitions;
+
     /// взгляд и набор объектов (TerrainScatter::GetInstancesRevision) последнего поиска цели: пока они те же,
     /// поиск не повторяется. Набор меняется и при добыче другими игроками - она приходит подменой области
     private FVector3 m_searchOrigin;
@@ -529,11 +534,24 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     /// -1 - объект не добывается: нет описания или это уже замена добытого
     private int FindDefinition(TerrainScatter@ scatter, const TerrainScatterInstance&in instance)
     {
-        const String prototype = scatter.GetPrototypeName(instance.layer, instance.prototype);
-        const int index = Harvest::Find(scatter.GetLayerName(instance.layer), prototype);
-        if (index < 0 || prototype == Harvest::definitions[uint(index)].replacement)
-            return -1;
+        /// имена - новые строки при каждом запросе, а прототипов у тела немного
+        if (scatter !is m_knownScatter) {
+            @m_knownScatter = scatter;
+            m_knownPrototypes.clear();
+            m_knownDefinitions.clear();
+        }
+        const int key = instance.layer * 1024 + instance.prototype;
+        for (uint i = 0; i < m_knownPrototypes.size(); ++i) {
+            if (m_knownPrototypes[i] == key)
+                return m_knownDefinitions[i];
+        }
 
+        const String prototype = scatter.GetPrototypeName(instance.layer, instance.prototype);
+        int index = Harvest::Find(scatter.GetLayerName(instance.layer), prototype);
+        if (index >= 0 && prototype == Harvest::definitions[uint(index)].replacement)
+            index = -1;
+        m_knownPrototypes.pushBack(key);
+        m_knownDefinitions.pushBack(index);
         return index;
     }
 

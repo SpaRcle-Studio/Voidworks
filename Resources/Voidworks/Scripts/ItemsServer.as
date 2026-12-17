@@ -169,22 +169,22 @@ class ItemsServer
             return true;
         }
 
-        KnapStartCommand@ knapStart = cast<KnapStartCommand>(message);
-        if (knapStart !is null) {
+        HandworkSpendCommand@ workSpend = cast<HandworkSpendCommand>(message);
+        if (workSpend !is null) {
             const uint index = GetInventory(player);
-            ItemDefinition@ definition = Items::Get(knapStart.item);
-            if (definition !is null && m_players.records[index].inventory.Remove(knapStart.item, 1) && definition.isUnidentified)
-                m_players.Learn(session, player, Knowledge::USE, knapStart.item);
+            ItemDefinition@ definition = Items::Get(workSpend.item);
+            if (definition !is null && m_players.records[index].inventory.Remove(workSpend.item, 1) && definition.isUnidentified)
+                m_players.Learn(session, player, Knowledge::USE, workSpend.item);
             SendInventory(session, player, index);
             return true;
         }
 
-        KnapYieldCommand@ knapYield = cast<KnapYieldCommand>(message);
-        if (knapYield !is null) {
-            if (!Items::Exists(knapYield.item) || GiveItem(session, m_players, player, knapYield.item, knapYield.data))
+        HandworkYieldCommand@ workYield = cast<HandworkYieldCommand>(message);
+        if (workYield !is null) {
+            if (!Items::Exists(workYield.item) || GiveItem(session, m_players, player, workYield.item, workYield.data))
                 return true;
 
-            SpawnItem(session, knapYield.body, knapYield.item, 1, knapYield.position, knapYield.up, knapYield.data);
+            SpawnItem(session, workYield.body, workYield.item, 1, workYield.position, workYield.up, workYield.data);
             SendNotice(session, player, "notice.no_room");
             return true;
         }
@@ -267,7 +267,7 @@ class ItemsServer
         }
 
         m_players.records[index].inventory.slots[slot].item = Items::Get(before[slot].item).cookwareItem;
-        m_players.records[index].inventory.slots[slot].data.Clear();
+        m_players.records[index].inventory.slots[slot].data.KeepOwn();
         SendInventory(session, player, index);
     }
 

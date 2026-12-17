@@ -4,7 +4,7 @@ import re
 
 from srengine_automation import scenario
 
-from voidworks_common import PLANET, PROJECT, GotoHarvestable, LaunchHost, Port
+from voidworks_common import PLANET, PROJECT, DragStack, GotoHarvestable, LaunchHost, Port
 
 
 def Give(session, engine, *items):
@@ -12,18 +12,6 @@ def Give(session, engine, *items):
         engine.Console(f"give {item}")
     last = items[-1].split()[0]
     session.Eventually(lambda: last in engine.Console("inventory"), timeout=10, message=f"no {last}")
-
-
-def Drag(engine, start, end):
-    """A stack onto another slot, the backpack is open; "hover" replaces the cursor, scenario windows have none"""
-    engine.Console(f"hover {start}")
-    engine.WaitFrames(2)
-    engine.Mouse("left", "down")
-    engine.WaitFrames(2)
-    engine.Console(f"hover {end}")
-    engine.WaitFrames(2)
-    engine.Mouse("left", "up")
-    engine.WaitFrames(3)
 
 
 def Vital(engine, name):
@@ -83,10 +71,10 @@ def PotIsCookedOnCampfire(session):
     session.Step("food is dragged onto the pot")
     host.Key("Tab")
     host.WaitSeconds(0.5)
-    Drag(host, 1, 0)
+    DragStack(host, 1, 0)
     session.Eventually(lambda: host.Console("inventory").startswith("pot_cooking x1 content rye_grain rye_grain rye_grain rye_grain"), timeout=10,
                        message=f"the grain is not in the pot: {host.Console('inventory')}")
-    Drag(host, 2, 0)
+    DragStack(host, 2, 0)
     session.Eventually(lambda: "bolete x1" in host.Console("inventory"), timeout=10, message=f"a pot holds six pieces: {host.Console('inventory')}")
     host.WaitSeconds(0.5)
     session.Screenshot("host", "pot")
@@ -100,9 +88,9 @@ def PotIsCookedOnCampfire(session):
     host.Key("Tab")
     host.WaitSeconds(0.5)
     slots = [stack.split(" x")[0] for stack in host.Console("inventory").split(", ")]
-    Drag(host, slots.index("rye_grain"), 0)
+    DragStack(host, slots.index("rye_grain"), 0)
     host.WaitSeconds(0.5)
-    Drag(host, slots.index("bolete"), 0)
+    DragStack(host, slots.index("bolete"), 0)
     host.WaitSeconds(0.5)
     host.Key("Tab")
     PutFire(session, host, "pot_cooking")
@@ -138,9 +126,9 @@ def PotIsCookedInFurnace(session):
     Give(session, host, "pot_water", "cattail_root 3", "wild_carrot 2", "log 2", "flint 1", "fiber 3")
     host.Key("Tab")
     host.WaitSeconds(0.5)
-    Drag(host, 1, 0)
+    DragStack(host, 1, 0)
     host.WaitSeconds(0.5)
-    Drag(host, 2, 0)
+    DragStack(host, 2, 0)
     session.Eventually(lambda: "cattail_root wild_carrot wild_carrot" in host.Console("inventory"), timeout=10,
                        message=f"not in the pot: {host.Console('inventory')}")
     host.Key("Tab")
@@ -175,9 +163,9 @@ def DeathCapIsNotCookedAway(session):
     Give(session, host, "pot_water", "bolete 5", "death_cap 1", "campfire")
     host.Key("Tab")
     host.WaitSeconds(0.5)
-    Drag(host, 1, 0)
+    DragStack(host, 1, 0)
     host.WaitSeconds(0.5)
-    Drag(host, 2, 0)
+    DragStack(host, 2, 0)
     session.Eventually(lambda: "bolete death_cap" in host.Console("inventory"), timeout=10, message=f"not in the pot: {host.Console('inventory')}")
     host.Key("Tab")
     PutFire(session, host, "pot_cooking")

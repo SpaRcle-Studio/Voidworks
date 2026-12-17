@@ -263,6 +263,19 @@ def KnapDull(variant):
     return 0.6 * body * np.minimum(t / 0.0006, 1.0) + 0.7 * Noise(0.25, 700, 5000, 420 + variant, -4) * Decay(0.25, 120.0, 0.0006) + 0.5 * Thump(0.25, 170, 160, 45.0)
 
 
+def Clay(variant):
+    """A wet coil is pressed to the wall: a soft squelch"""
+    squelch = Noise(0.26, 180, 2200, 440 + variant, -5) * Envelope(0.26, [(0, 0), (0.05, 1), (0.12, 0.5), (0.26, 0)])
+    result = squelch * (0.7 + 0.3 * np.sin(2 * np.pi * (23 + 5 * variant) * Time(0.26)))
+    rng = np.random.default_rng(445 + variant)
+    for _ in range(4):
+        length = rng.uniform(0.015, 0.035)
+        t = Time(length)
+        bubble = np.sin(2 * np.pi * (rng.uniform(260, 620) * t + 6000 * t * t)) * np.sin(np.pi * t / length)
+        Place(result, bubble, rng.uniform(0.02, 0.18), rng.uniform(0.1, 0.25))
+    return result
+
+
 def Eat():
     result = np.zeros(int(0.9 * RATE))
     for i in range(3):
@@ -325,7 +338,7 @@ def Build():
     for name, build, peak in (("step_grass", StepGrass, 0.45), ("step_sand", StepSand, 0.4), ("step_dirt", StepDirt, 0.5), ("step_stone", StepStone, 0.5),
                               ("step_wood", StepWood, 0.5), ("step_water", StepWater, 0.55), ("chop", Chop, 0.85), ("knock", Knock, 0.75),
                               ("rustle", Rustle, 0.55), ("dig", Dig, 0.7), ("hammer", Hammer, 0.65),
-                              ("knap", Knap, 0.75), ("knap_dull", KnapDull, 0.6)):
+                              ("knap", Knap, 0.75), ("knap_dull", KnapDull, 0.6), ("clay", Clay, 0.45)):
         for variant in range(3):
             prologue.Save(f"{name}_{variant}", build(variant), peak)
 

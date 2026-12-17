@@ -81,7 +81,7 @@ def Value(kind, value):
     return lines
 
 
-def Material(name, uniforms, samplers=()):
+def Material(name, uniforms, samplers=(), group="Knapping"):
     lines = ["sra format", "use tabs: true", "use numeric depth: false", "-r:Root"]
 
     def Add(depth, *texts):
@@ -99,7 +99,7 @@ def Material(name, uniforms, samplers=()):
         Add(7, "-k:i", "\t-o:d")
         Add(9, "-v:id", f"\t-s:{sampler}", "-v:type", "\t-s:Sampler2D", "-v:value", f"\t-s:{path}")
 
-    folder = os.path.join(RESOURCES, "Materials", "Knapping")
+    folder = os.path.join(RESOURCES, "Materials", group)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, name + ".mat"), "w", newline="\n") as file:
         file.write("\n".join(lines) + "\n")

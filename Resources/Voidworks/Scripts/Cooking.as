@@ -1,6 +1,7 @@
 /// Варка. В горшок с водой (Items.json: cookware - сколько кусков входит) кладут еду (cooked, foodKind): в рюкзаке - на
 /// ячейку горшка (Inventory::Move). Куски лежат в метаданных горшка (ItemKeys::CONTENT), поэтому у каждой похлёбки своя
-/// сытость. Варят на костре (ItemsServer::Boil) или в печи (Processes.json). Блюдо зависит от того, чего в горшке больше
+/// сытость. Сколько кусков войдёт в вылепленный горшок и сколько выйдет порций, решает его объём (ItemKeys::CAPACITY).
+/// Варят на костре (ItemsServer::Boil) или в печи (Processes.json). Блюдо зависит от того, чего в горшке больше
 /// (Meals.json), и съедается порциями. Варка обезвреживает сырые коренья, но не всякий яд (cookedSicknessChance).
 /// Meals.json: id - предмет блюда, cookware - посуда с сырой едой (Items.json: cookwareItem), из которой оно получается,
 /// foodKind и share - какая доля кусков должна быть этого вида. Из подходящих берётся блюдо с большей долей, из равных -
@@ -18,6 +19,9 @@ namespace Cooking
 {
     /// прибавка к сытости за каждый вид еды в горшке, кроме первого
     const float VARIETY_BONUS = 0.1f;
+    /// объём посуды, мл, для которого в Items.json указаны cookware и servings, и во сколько раз больше она бывает
+    const float USUAL_CAPACITY = 4500.0f;
+    const float CAPACITY_LIMIT = 3.0f;
 
     /// Глобальные переменные сбрасываются при перезагрузке скриптов: описания загружаются заново при первом обращении
     Vector<MealDefinition> meals;
@@ -75,7 +79,31 @@ namespace Cooking
             return 0;
 
         const uint count = GetPieces(pot.data).size();
-        return count >= definition.cookware ? 0 : definition.cookware - count;
+        const uint limit = GetPiecesLimit(definition, pot.data);
+        return count >= limit ? 0 : limit - count;
+    }
+
+    /// count для обычной посуды - для посуды data с её объёмом (ItemKeys::CAPACITY)
+    uint ScaleByCapacity(uint count, const ItemData&in data)
+    {
+        if (count == 0 || !data.Has(ItemKeys::CAPACITY))
+            return count;
+
+        const float share = Math::Clamp(float(data.GetInteger(ItemKeys::CAPACITY)) / USUAL_CAPACITY, 0.0f, CAPACITY_LIMIT);
+        const uint result = uint(float(count) * share + 0.5f);
+        return result < 1 ? 1 : result;
+    }
+
+    /// Сколько кусков входит в посуду
+    uint GetPiecesLimit(const ItemDefinition@ definition, const ItemData&in data)
+    {
+        return ScaleByCapacity(definition.cookware, data);
+    }
+
+    /// Сколько порций в полной посуде
+    uint GetServingsCount(const ItemDefinition@ definition, const ItemData&in data)
+    {
+        return ScaleByCapacity(definition.servings, data);
     }
 
     /// Возвращает, сколько вошло
@@ -103,7 +131,7 @@ namespace Cooking
             return;
 
         pot.item = meal;
-        pot.data.SetInteger(ItemKeys::SERVINGS, int64(Items::Get(meal).servings));
+        pot.data.SetInteger(ItemKeys::SERVINGS, int64(GetServingsCount(Items::Get(meal), pot.data)));
     }
 
     /// Что сварится в посуде cookware с сырой едой data; пусто - ничего
@@ -170,7 +198,7 @@ namespace Cooking
         }
 
         const float variety = kinds > 1 ? VARIETY_BONUS * float(kinds - 1) : 0.0f;
-        result.food = food * (1.0f + variety) / float(definition.servings);
+        result.food = food * (1.0f + variety) / float(GetServingsCount(definition, data));
         result.sicknessChance = 1.0f - healthyChance;
         return result;
     }
@@ -179,14 +207,14 @@ namespace Cooking
     void TakeServing(ItemStack& meal)
     {
         const ItemDefinition@ definition = Items::Get(meal.item);
-        const int64 left = meal.data.GetInteger(ItemKeys::SERVINGS, int64(definition.servings)) - 1;
+        const int64 left = meal.data.GetInteger(ItemKeys::SERVINGS, int64(GetServingsCount(definition, meal.data))) - 1;
         if (left > 0) {
             meal.data.SetInteger(ItemKeys::SERVINGS, left);
             return;
         }
 
         meal.item = definition.emptyItem;
-        meal.data.Clear();
+        meal.data.KeepOwn();
     }
 
     /// "Зерно ржи x3, Боровик": что лежит в горшке, по названиям, известным игроку; пусто - ничего
@@ -217,7 +245,7 @@ namespace Cooking
             return "" + data.GetInteger(ItemKeys::SERVINGS);
 
         const ItemDefinition@ definition = Items::Get(item);
-        return definition is null ? "" : "" + GetPieces(data).size() + "/" + definition.cookware;
+        return definition is null ? "" : "" + GetPieces(data).size() + "/" + GetPiecesLimit(definition, data);
     }
 
     /// Сколько раз кусок index уже встретился раньше

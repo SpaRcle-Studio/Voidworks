@@ -3,8 +3,14 @@
 
 namespace PlayerControl
 {
+    /// Мышь занята ручной работой
+    bool IsHandwork()
+    {
+        return Knapping::IsActive() || Pottery::IsActive();
+    }
+
     bool IsBlocked()
     {
-        return Menu::IsOpen() || Vitals::IsIncapacitated() || Arrival::IsActive() || Knapping::IsActive();
+        return Menu::IsOpen() || Vitals::IsIncapacitated() || Arrival::IsActive() || IsHandwork();
     }
 }

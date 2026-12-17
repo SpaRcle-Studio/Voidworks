@@ -8,7 +8,7 @@ namespace Sounds
 {
     const String FOLDER = "Voidworks/Audio/World/";
     const String ACTIONS = "pickup craft eat drink break door splash recall";
-    const String ACTIONS_WITH_VARIANTS = "step_water step_wood dig hammer";
+    const String ACTIONS_WITH_VARIANTS = "step_water step_wood dig hammer knap knap_dull clay";
 
     /// Выставляет WorldSounds каждый кадр: глобальные переменные сбрасываются при перезагрузке скриптов
     WorldSounds@ local;

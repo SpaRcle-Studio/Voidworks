@@ -365,7 +365,7 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         ItemData data = KnapShapes::GetQuality(measure, shapeIndex);
         if (!shape.form.empty())
             data.SetText(ItemKeys::FORM, KnapForms::Write(mesh, shape.form == "edge"));
-        PlayerItems::local.SendKnapped(shape.item, data);
+        PlayerItems::local.SendHandwork(shape.item, data);
 
         const int grade = shape.form.empty() ? 0 : Items::GetGrade(data);
         if (grade > 0) {
@@ -862,7 +862,7 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
             distance = -distance;
         }
 
-        if (!m_isSpent && !m_item.empty() && (PlayerItems::local is null || !PlayerItems::local.StartKnapping(m_item))) {
+        if (!m_isSpent && !m_item.empty() && (PlayerItems::local is null || !PlayerItems::local.SpendOnHandwork(m_item))) {
             End();
             return;
         }

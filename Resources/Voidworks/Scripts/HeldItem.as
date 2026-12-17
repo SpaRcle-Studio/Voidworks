@@ -9,7 +9,7 @@ class HeldItem : ScriptBehaviour
     /// предмет горит (факел не под водой): с эффектом огня
     [replicated]
     bool isLit = true;
-    /// форма сколотой вещи (KnapForms.as), пусто - вид из префаба
+    /// форма сделанной руками вещи (ItemForms), пусто - вид из префаба
     [replicated]
     String form;
 
@@ -71,7 +71,7 @@ class HeldItem : ScriptBehaviour
             return;
 
         m_visual.SetName(GetVisualName());
-        KnapForms::Apply(m_visual, item, form);
+        ItemForms::Apply(m_visual, item, form);
 
         Transform@ visualTransform = m_visual.GetTransform();
         visualTransform.SetTranslation(FVector3::Zero());

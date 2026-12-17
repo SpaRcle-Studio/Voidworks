@@ -70,6 +70,26 @@
         "snap": "Раскололся пополам: тонкий камень бей слабее",
         "need_hammer": "Нужен камень, чтобы бить"
     },
+    "pottery": {
+        "use": "<b>[R]</b> Лепить из {item.gen}",
+        "controls": "<alpha=0.7><b>[ЛКМ]</b> жгут   <b>[ПКМ]</b> заглаживать   <b>[E]</b> {finish, select, take{забрать} crush{смять} other{закончить}}</alpha>",
+        "bottom": "Зажми <b>[ЛКМ]</b> и расплющи ком в дно",
+        "pressing": "Дно {value} см: отпусти, когда хватит",
+        "start": "Зажми <b>[ЛКМ]</b> и веди мышь по кругу вдоль края: жгут ляжет, куда ведёт рука",
+        "laying": "Веди ровно по светлому кругу. Назад — жгут снимется",
+        "closing": "<color=#9BD86A>Замкни кольцо — и выйдет {item.short}</color>",
+        "ring": "{grade, select, 2{<color=#7FD8FF>Ровность кольца {value}%</color>} 1{<color=#9BD86A>Ровность кольца {value}%</color>} other{Ровность кольца {value}%}}",
+        "needs_higher": "{item.short}: ещё {rings, plural, one{# кольцо} few{# кольца} many{# колец} other{# кольца}}",
+        "needs_lower": "Высоковато: лишнего уже не снять",
+        "needs_narrower": "Горло шире стенок: веди ближе к середине",
+        "needs_wider": "Горло узкое: веди дальше от середины",
+        "needs_larger": "Маловато места внутри: веди шире",
+        "needs_smaller": "Слишком просторно: веди уже",
+        "looks_like": "<color=#9BD86A>Готово: {item.short}</color>, {capacity} л. {grade, select, 2{<color=#7FD8FF>Ровность {value}%</color>} 1{<color=#9BD86A>Ровность {value}%</color>} other{Ровность {value}%}}",
+        "smoothing": "Веди мышь вбок: швы заглажены на {value}%",
+        "no_clay": "Глина кончилась",
+        "praise": "<color=#7FD8FF>Отличная работа: {item.short}</color>"
+    },
     "category": {
         "all": "Всё"
     },
@@ -89,6 +109,8 @@
         "durability": "Прочность: {left} / {total}",
         "sharpness": "Острота: {value}%",
         "toughness": "Крепость: {value}%",
+        "vessel": "Объём: {capacity} л, ровность {evenness}%",
+        "fragile": "<color=#E8A84C>Кривые стенки: обжигай с холодной печи, понемногу</color>",
         "grade": "{grade, select, 2{<color=#7FD8FF>Отличная работа</color>} other{<color=#9BD86A>Хорошая работа</color>}}",
         "food": "Еда: +{value}%",
         "water": "Вода: +{value}%",
@@ -149,6 +171,10 @@
     },
     "furnace": {
         "empty": "Положи дрова в топку",
+        "too_cold": "{item}: нужно {min}°, а такой огонь даёт до {limit}°. {advice, select, draft{Открой заслонку шире} other{Подбрось дров}}",
+        "warming": "{item}: прогрет до {value}° из {min}°",
+        "crooked_clay": "{item}: кривые стенки, грей понемногу. Перепад {gap}° из {max}°",
+        "cracking": "<color=#E8604C>{item} трещит! Перепад {gap}° из {max}°: вынь его</color>",
         "unlit": "Разожги огонь: нужны кремень и растительное волокно или горящий факел в руке",
         "burning": "Чем больше воздуха, тем жарче огонь и тем быстрее сгорают дрова",
         "low_fuel": "Дрова заканчиваются",

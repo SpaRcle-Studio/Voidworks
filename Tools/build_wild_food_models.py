@@ -327,7 +327,7 @@ def Build():
     for index, (name, model, _) in enumerate(items):
         sites.Prefab(name, entity + index * 20, [(name, model, "Items/WildFood")])
     for index, (name, model, _) in enumerate(pots):
-        sites.Prefab(name, entity + 400 + index * 20, [("Pot", "pot", "Items/Ceramic"), ("Food", model, "Items/WildFood")])
+        sites.Prefab(name, entity + 400 + index * 20, [("Pot", "pot", "Pottery/FiredClay"), ("Food", model, "Items/WildFood")])
 
 
 if __name__ == "__main__":

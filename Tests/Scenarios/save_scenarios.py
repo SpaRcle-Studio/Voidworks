@@ -7,7 +7,7 @@ import time
 from srengine_automation import scenario
 
 from voidworks_common import (LANDING_ITEMS, PLANET, PROJECT, SPAWN_AREA, SPAWN_TIMEOUT, HarvestNearSpawn, LaunchClient, LaunchHost,
-                              Objects, Port, SkipPrologue, WaitLoaded, WaitSpawned)
+                              ModelPot, Objects, Port, SkipPrologue, WaitLoaded, WaitSpawned)
 
 VITALS_PATTERN = re.compile(r"(\w+) (\d+)")
 WORLD_PATTERN = re.compile(r"^(\w+)  -  (.*)$", re.MULTILINE)
@@ -62,6 +62,9 @@ def ChangeWorld(session, engine):
     session.Eventually(lambda: "campfire" in Inventory(engine), timeout=10, message="no campfire in the inventory")
     engine.Console("use campfire")
     session.Eventually(lambda: "campfire" not in Inventory(engine), timeout=10, message="the campfire is not placed")
+    engine.Console("give clay 1")
+    session.Eventually(lambda: "clay" in Inventory(engine), timeout=10, message="no clay")
+    ModelPot(session, engine, (9, 10, 11, 11, 10, 9))
     engine.Console("vitals hunger 41")
     engine.WaitSeconds(1.0)
 

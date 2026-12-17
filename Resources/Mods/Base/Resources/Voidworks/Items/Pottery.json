@@ -1,0 +1,8 @@
+{
+    "shapes": [
+        {
+            "id": "pot", "item": "pot_raw", "name": "pot",
+            "height": [ 15, 100 ], "capacity": [ 0.8, 100 ], "mouth": [ 0, 1.5 ]
+        }
+    ]
+}

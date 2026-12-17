@@ -139,19 +139,12 @@ namespace KnapForms
         return true;
     }
 
-    /// object - экземпляр префаба предмета id: образец заменяется формой вещи. Пустая form - вид остаётся из префаба
-    void Apply(GameObject@ object, const String&in id, const String&in form)
+    /// object - экземпляр префаба предмета: его образец sample заменяется формой вещи. Испорченная form - вид остаётся из префаба
+    void Apply(GameObject@ object, const String&in sample, const String&in form)
     {
-        if (form.empty())
-            return;
-
-        ItemDefinition@ definition = Items::Get(id);
-        if (object is null || definition is null || definition.formObject.empty())
-            return;
-
         GameObject@ place = object.GetOrCreateChild(OBJECT);
         if (Read(form, CreateMesh(place, MATERIAL)))
-            object.GetOrCreateChild(definition.formObject).Destroy();
+            object.GetOrCreateChild(sample).Destroy();
         else
             place.Destroy();
     }

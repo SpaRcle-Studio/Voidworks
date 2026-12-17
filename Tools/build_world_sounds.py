@@ -242,6 +242,27 @@ def Hammer(variant):
     return body * np.minimum(t / 0.001, 1.0) + 0.4 * Noise(0.3, 1000, 6000, 385 + variant, -4) * Decay(0.3, 110.0, 0.0006)
 
 
+def Knap(variant):
+    """A flake leaves the flint: a glassy ring, then the splinters fall"""
+    t = Time(0.5)
+    ring = sum(np.sin(2 * np.pi * frequency * (1 + 0.06 * variant) * t) * np.exp(-t * rate) * loudness
+               for frequency, rate, loudness in ((2350, 34, 1.0), (3870, 48, 0.7), (6120, 70, 0.45), (8300, 95, 0.25)))
+    result = 0.55 * ring * np.minimum(t / 0.0004, 1.0) + Noise(0.5, 2500, 14000, 410 + variant, -1.5) * Decay(0.5, 120.0, 0.0004) + 0.35 * Thump(0.5, 260, 300, 60.0)
+    rng = np.random.default_rng(415 + variant)
+    for _ in range(5):
+        length = rng.uniform(0.02, 0.045)
+        splinter = np.sin(2 * np.pi * rng.uniform(4200, 8800) * Time(length)) * Decay(length, 130.0, 0.0004)
+        Place(result, splinter, rng.uniform(0.12, 0.4), rng.uniform(0.04, 0.14))
+    return result
+
+
+def KnapDull(variant):
+    """A stone hits a stone and nothing comes off"""
+    t = Time(0.25)
+    body = sum(np.sin(2 * np.pi * frequency * (1 + 0.05 * variant) * t) * np.exp(-t * rate) for frequency, rate in ((720, 70), (1240, 95), (1950, 120)))
+    return 0.6 * body * np.minimum(t / 0.0006, 1.0) + 0.7 * Noise(0.25, 700, 5000, 420 + variant, -4) * Decay(0.25, 120.0, 0.0006) + 0.5 * Thump(0.25, 170, 160, 45.0)
+
+
 def Eat():
     result = np.zeros(int(0.9 * RATE))
     for i in range(3):
@@ -303,7 +324,8 @@ def Build():
 
     for name, build, peak in (("step_grass", StepGrass, 0.45), ("step_sand", StepSand, 0.4), ("step_dirt", StepDirt, 0.5), ("step_stone", StepStone, 0.5),
                               ("step_wood", StepWood, 0.5), ("step_water", StepWater, 0.55), ("chop", Chop, 0.85), ("knock", Knock, 0.75),
-                              ("rustle", Rustle, 0.55), ("dig", Dig, 0.7), ("hammer", Hammer, 0.65)):
+                              ("rustle", Rustle, 0.55), ("dig", Dig, 0.7), ("hammer", Hammer, 0.65),
+                              ("knap", Knap, 0.75), ("knap_dull", KnapDull, 0.6)):
         for variant in range(3):
             prologue.Save(f"{name}_{variant}", build(variant), peak)
 

@@ -7,7 +7,7 @@
         },
         {
             "id": "flint", "category": "materials", "icon": "Voidworks/Textures/Items/flint.png",
-            "droppedScale": 2.5, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab", "unidentified": true
+            "droppedScale": 2.5, "maxStack": 16, "prefab": "Voidworks/Prefabs/Items/Flint.prefab", "unidentified": true, "knappable": true
         },
         {
             "id": "dirt", "category": "materials", "icon": "Voidworks/Textures/Items/dirt.png",
@@ -168,18 +168,28 @@
         },
         {
             "id": "flint_flake", "category": "tools", "icon": "Voidworks/Textures/Items/flint_flake.png",
-            "maxStack": 1, "holdable": true, "droppedScale": 2.5, "tool": "knife", "toolSpeed": 1.5, "durability": 20,
+            "maxStack": 8, "holdable": true, "droppedScale": 2.5, "tool": "knife", "toolSpeed": 1.5, "durability": 20,
             "prefab": "Voidworks/Prefabs/Items/FlintFlake.prefab"
+        },
+        {
+            "id": "flint_blade", "category": "materials", "icon": "Voidworks/Textures/Items/flint_blade.png",
+            "maxStack": 1, "droppedScale": 2, "prefab": "Voidworks/Prefabs/Items/FlintBlade.prefab", "form": "Blade"
+        },
+        {
+            "id": "flint_axe_head", "category": "materials", "icon": "Voidworks/Textures/Items/flint_axe_head.png",
+            "maxStack": 1, "droppedScale": 1.6, "prefab": "Voidworks/Prefabs/Items/FlintAxeHead.prefab", "form": "Head"
         },
         {
             "id": "flint_knife", "category": "tools", "icon": "Voidworks/Textures/Items/flint_knife.png",
             "maxStack": 1, "holdable": true, "droppedScale": 1.5, "tool": "knife", "toolSpeed": 2.5, "durability": 120,
-            "prefab": "Voidworks/Prefabs/Items/FlintKnife.prefab"
+            "prefab": "Voidworks/Prefabs/Items/FlintKnife.prefab", "form": "Blade",
+            "lyingHeight": 0.03, "lyingMiddle": 0.07, "hold": { "position": [ -0.18, 0.6, -0.35 ], "turn": [ -60, 25, 20 ] }
         },
         {
             "id": "stone_axe", "category": "tools", "icon": "Voidworks/Textures/Items/stone_axe.png",
             "maxStack": 1, "holdable": true, "droppedScale": 1.3, "tool": "axe", "toolSpeed": 1, "durability": 100,
-            "prefab": "Voidworks/Prefabs/Items/StoneAxe.prefab"
+            "prefab": "Voidworks/Prefabs/Items/StoneAxe.prefab", "form": "Head",
+            "lyingHeight": 0.05, "lyingMiddle": 0.3, "hold": { "position": [ 0.02, 0.23, -0.15 ], "turn": [ -50, 10, 20 ] }
         },
         {
             "id": "stone_pick", "category": "tools", "icon": "Voidworks/Textures/Items/stone_pick.png",

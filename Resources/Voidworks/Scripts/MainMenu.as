@@ -178,7 +178,7 @@ class MainMenu : ScriptBehaviour
         SetGamePaused(Session::IsInGame() && m_screen != MenuScreen::None && World::server !is null && Session::IsHost()
             && !World::server.IsPublic());
 
-        m_wasInputBusy = Input::Instance().IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || Building::IsMenuOpen();
+        m_wasInputBusy = Input::Instance().IsKeyboardCaptured() || PlayerItems::IsInventoryOpen() || Building::IsMenuOpen() || Knapping::IsActive();
     }
 
     private void UpdateSession()

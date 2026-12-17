@@ -441,7 +441,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         m_detailsIcon.GetGameObject().SetEnabled(hasIcon);
         Menu::SetText(m_details, "Name", Localization::Get(Items::GetNameId(entry.item)));
 
-        Vector<String> properties = Items::DescribeProperties(entry.item, Items::NO_DATA);
+        Vector<String> properties = Items::DescribeProperties(entry.item, recipe.GetQuality());
         if (properties.size() > maxProperties)
             properties.resize(maxProperties);
         Menu::SetText(m_details, "Info", String::Join(properties, "\n"));

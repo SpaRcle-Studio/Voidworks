@@ -66,8 +66,8 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
 
         m_isHotbarShown = SetShown(hotbar.get(), isShown && !Building::IsMenuOpen(), m_isHotbarShown);
         m_isBackpackShown = SetShown(backpack.get(), isOpen, m_isBackpackShown);
-        m_isCrosshairShown = SetShown(crosshair.get(), isShown && !isOpen && !Building::IsMenuOpen() && !Vitals::IsIncapacitated(),
-            m_isCrosshairShown);
+        m_isCrosshairShown = SetShown(crosshair.get(), isShown && !isOpen && !Building::IsMenuOpen() && !Vitals::IsIncapacitated()
+            && !Knapping::IsActive(), m_isCrosshairShown);
 
         UIButton@ outsideButton = outside.get();
         if (outsideButton !is null)
@@ -75,7 +75,9 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
 
         m_prompt = "";
         if (isShown && !isOpen && !Vitals::IsIncapacitated()) {
-            m_prompt = Building::GetPrompt();
+            m_prompt = Knapping::GetPrompt();
+            if (m_prompt.empty())
+                m_prompt = Building::GetPrompt();
             if (m_prompt.empty())
                 m_prompt = inventory.GetPrompt();
             if (m_prompt.empty())

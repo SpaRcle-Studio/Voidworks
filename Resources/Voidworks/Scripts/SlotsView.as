@@ -226,6 +226,6 @@ namespace Slots
         ItemDefinition@ definition = Items::Get(item);
         if (definition is null || definition.durability == 0)
             return 1.0f;
-        return Math::Clamp(1.0f - float(wear) / float(definition.durability), 0.0f, 0.999f);
+        return Math::Clamp(1.0f - float(wear) / float(Items::GetDurability(definition, data)), 0.0f, 0.999f);
     }
 }

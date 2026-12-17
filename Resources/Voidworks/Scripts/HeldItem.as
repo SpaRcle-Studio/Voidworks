@@ -1,6 +1,6 @@
 /// Предмет в руке: вид выбранного в панели предмета (Items.json: holdable) с его эффектом - дочерний объект anchor
-/// в его начале координат. У своего игрока предмет берется из PlayerInventory того же объекта, item реплицируется
-/// остальным; у чужого (RemotePlayer.prefab, без PlayerInventory) item приходит по сети.
+/// в его начале координат. У своего игрока предмет берется из PlayerInventory того же объекта, item и form реплицируются
+/// остальным; у чужого (RemotePlayer.prefab, без PlayerInventory) они приходят по сети.
 
 class HeldItem : ScriptBehaviour
 {
@@ -9,6 +9,9 @@ class HeldItem : ScriptBehaviour
     /// предмет горит (факел не под водой): с эффектом огня
     [replicated]
     bool isLit = true;
+    /// форма сколотой вещи (KnapForms.as), пусто - вид из префаба
+    [replicated]
+    String form;
 
     /// объект "рука" без масштаба: вид предмета не масштабируется; пусто - дочерний объект Hand
     EntityRef<GameObject> anchor;
@@ -16,7 +19,10 @@ class HeldItem : ScriptBehaviour
     private PlayerInventory@ m_inventory;
     private GameObject@ m_visual;
     private String m_visualItem;
+    private String m_visualForm;
     private bool m_isVisualLit = false;
+    /// PlayerInventory::GetRevision, при которой взята form: копия строки аллоцирует
+    private uint m_formRevision = 0;
 
     void Awake()
     {
@@ -33,12 +39,13 @@ class HeldItem : ScriptBehaviour
     {
         if (m_inventory !is null) {
             ItemDefinition@ held = m_inventory.GetHeldDefinition();
-            if (held is null) {
-                if (!item.empty())
-                    item = "";
+            const bool isChanged = held is null ? !item.empty() : !(item == held.id);
+            if (isChanged)
+                item = held is null ? "" : held.id;
+            if (isChanged || m_formRevision != m_inventory.GetRevision()) {
+                m_formRevision = m_inventory.GetRevision();
+                form = m_inventory.GetHeldForm();
             }
-            else if (!(item == held.id))
-                item = held.id;
             isLit = m_inventory.IsHeldLit();
         }
 
@@ -48,11 +55,12 @@ class HeldItem : ScriptBehaviour
             m_visualItem = "";
         }
 
-        if (item == m_visualItem && isLit == m_isVisualLit)
+        if (item == m_visualItem && isLit == m_isVisualLit && form == m_visualForm)
             return;
 
         DestroyVisual();
         m_visualItem = item;
+        m_visualForm = form;
         m_isVisualLit = isLit;
         if (item.empty())
             return;
@@ -63,10 +71,17 @@ class HeldItem : ScriptBehaviour
             return;
 
         m_visual.SetName(GetVisualName());
+        KnapForms::Apply(m_visual, item, form);
 
         Transform@ visualTransform = m_visual.GetTransform();
         visualTransform.SetTranslation(FVector3::Zero());
         visualTransform.SetQuaternion(Quaternion::Identity());
+
+        const ItemDefinition@ definition = m_inventory is null ? null : Items::Get(item);
+        if (definition !is null) {
+            visualTransform.SetTranslation(definition.holdPosition);
+            visualTransform.SetQuaternion(definition.holdRotation);
+        }
     }
 
     private GameObject@ GetAnchor()

@@ -154,7 +154,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
 
         const uint index = uint(m_targetDefinition);
         const String object = "@" + Harvest::definitions[index].GetNameId();
-        const uint total = Harvest::definitions[index].GetHits(GetHeldDefinition(), m_target.axisY.Length());
+        const uint total = Harvest::definitions[index].GetHits(GetHeldDefinition(), GetHeldToolSpeed(), m_target.axisY.Length());
         if (total == 0)
             return Localization::Get("hud.harvest_tool", "object", object, "tool", Items::GetToolNameLink(Harvest::definitions[index].tool));
 
@@ -389,7 +389,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         m_isHolding = true;
 
         const ItemDefinition@ held = GetHeldDefinition();
-        const uint total = Harvest::definitions[uint(definition)].GetHits(held, target.axisY.Length());
+        const uint total = Harvest::definitions[uint(definition)].GetHits(held, GetHeldToolSpeed(), target.axisY.Length());
         if (total == 0)
             return;
 
@@ -449,6 +449,11 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     private ItemDefinition@ GetHeldDefinition() const
     {
         return PlayerItems::local !is null ? PlayerItems::local.GetHeldDefinition() : null;
+    }
+
+    private float GetHeldToolSpeed() const
+    {
+        return PlayerItems::local !is null ? PlayerItems::local.GetHeldToolSpeed() : 1.0f;
     }
 
     /// Ближайший по лучу взгляда ствол добываемого объекта; ствол - отрезок от основания вдоль оси Y объекта

@@ -43,6 +43,7 @@ namespace PlayerItems
     const int PROMPT_PLACE_LIT = 7;
     const int PROMPT_PLACE = 8;
     const int PROMPT_EMPTY_POT = 9;
+    const int PROMPT_KNAP = 10;
 }
 
 /// Текст подсказки и состояние, из которого он собран: склейка строк аллоцирует, поэтому текст собирается заново,
@@ -360,6 +361,61 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return true;
     }
 
+    /// Форма сколотой вещи в руке (KnapForms.as), пусто - нет
+    String GetHeldForm() const
+    {
+        return GetHeldDefinition() is null ? "" : m_inventory.slots[m_selected].data.GetText(ItemKeys::FORM);
+    }
+
+    /// Во сколько раз меньше ударов нужно инструментом в руке
+    float GetHeldToolSpeed() const
+    {
+        ItemDefinition@ held = GetHeldDefinition();
+        return held is null ? 1.0f : Items::GetToolSpeed(held, m_inventory.slots[m_selected].data);
+    }
+
+    /// Одна штука item ушла на скалывание: сразу у себя и командой серверу. false - её нет
+    bool StartKnapping(const String&in item)
+    {
+        if (!m_isSubscribed || !m_inventory.Remove(item, 1))
+            return false;
+
+        OnSlotsChanged();
+
+        KnapStartCommand command;
+        command.item = item;
+
+        SerializedValue data;
+        if (data.Store(command))
+            Session::client.Send(data);
+        return true;
+    }
+
+    /// Сколотая вещь - серверу в рюкзак; не поместившаяся ляжет под взглядом, а если там нет поверхности - у ног
+    void SendKnapped(const String&in item, const ItemData&in itemData)
+    {
+        if (!m_isSubscribed)
+            return;
+
+        FVector3 position;
+        FVector3 up;
+        if (!FindDropPoint(position, up)) {
+            position = gameObject.GetTransform().GetGlobalTranslation();
+            up = gameObject.GetTransform().TransformDirection(FVector3(0.0f, 1.0f, 0.0f));
+        }
+
+        KnapYieldCommand command;
+        command.body = m_body;
+        command.position = position - GetBodyOrigin();
+        command.up = up;
+        command.item = item;
+        command.data = itemData;
+
+        SerializedValue data;
+        if (data.Store(command))
+            Session::client.Send(data);
+    }
+
     /// Выкопанное - серверу в рюкзак; не поместившееся ляжет в мировую точку position
     void SendYield(const Vector<String>&in items, const Vector<uint>&in counts, const FVector3&in position, const FVector3&in up)
     {
@@ -632,6 +688,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             kind = GetWaterDistance() >= 0.0f ? PlayerItems::PROMPT_FILL : -1;
         else if (definition !is null && Cooking::IsRaw(definition.id))
             kind = PlayerItems::PROMPT_EMPTY_POT;
+        else if (definition !is null && definition.isKnappable)
+            kind = PlayerItems::PROMPT_KNAP;
         else if (definition !is null && definition.IsEdible())
             kind = definition.food > 0.0f ? PlayerItems::PROMPT_EAT : PlayerItems::PROMPT_DRINK;
         else if (definition !is null && definition.isPlaceable) {
@@ -662,6 +720,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             m_usePrompt.text = Localization::Get("hud.use_drink", "item", name);
         else if (kind == PlayerItems::PROMPT_EMPTY_POT)
             m_usePrompt.text = Localization::Get("hud.use_empty_pot");
+        else if (kind == PlayerItems::PROMPT_KNAP)
+            m_usePrompt.text = Localization::Get("knapping.use", "item", name);
         else if (kind == PlayerItems::PROMPT_IN_WATER)
             m_usePrompt.text = Localization::Get("hud.use_in_water", "item", name);
         else if (kind == PlayerItems::PROMPT_PLACE_LIT)
@@ -691,7 +751,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     }
 
     /// Съедобный предмет съедается (результат приходит от сервера), ставящийся - ставится под прицел,
-    /// наполняемый (фляга) - наполняется, если под прицелом вода, из горшка с несваренной едой она вынимается
+    /// наполняемый (фляга) - наполняется, если под прицелом вода, из горшка с несваренной едой она вынимается, от камня
+    /// начинают откалывать куски
     void Use(uint slot)
     {
         if (!m_inventory.IsValidSlot(slot) || m_inventory.slots[slot].IsEmpty())
@@ -700,6 +761,14 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         ItemDefinition@ definition = Items::Get(m_inventory.slots[slot].item);
         if (definition is null)
             return;
+
+        if (definition.isKnappable) {
+            if (CountItem("stone") > 0)
+                Knapping::Begin(definition.id);
+            else if (Vitals::local !is null)
+                Vitals::local.Notify(Localization::Get("knapping.need_hammer"));
+            return;
+        }
 
         if (definition.isPlaceable) {
             if (!definition.IsBurnable() || !IsDropPointFlooded())
@@ -1521,14 +1590,23 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         object.SetName(GetVisualName(item.id));
+        KnapForms::Apply(object, item.item, item.data.GetText(ItemKeys::FORM));
 
         Transform@ transform = object.GetTransform();
         transform.SetTranslation(item.position);
         transform.SetQuaternion(Items::GetSurfaceRotation(item.up, item.yaw));
 
         ItemDefinition@ definition = GetWorldDefinition(index);
-        if (!item.isPlaced && definition !is null)
-            transform.SetScale(FVector3(definition.droppedScale, definition.droppedScale, definition.droppedScale));
+        if (item.isPlaced || definition is null)
+            return;
+
+        transform.SetScale(FVector3(definition.droppedScale, definition.droppedScale, definition.droppedScale));
+        if (definition.lyingHeight > 0.0f) {
+            const Quaternion lying = Items::GetSurfaceRotation(item.up, item.yaw) * Quaternion::AngleAxis(-90.0f, FVector3(0.0f, 0.0f, 1.0f));
+            const FVector3 middle = lying * FVector3(0.0f, definition.lyingMiddle * definition.droppedScale, 0.0f);
+            transform.SetTranslation(item.position + item.up * definition.lyingHeight - middle);
+            transform.SetQuaternion(lying);
+        }
     }
 
     private void DestroyVisual(uint index)
@@ -1558,8 +1636,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
                 output += (output.empty() ? "" : ", ") + m_inventory.slots[i].item + " x" + m_inventory.slots[i].count;
 
                 const Vector<ItemProperty> properties = m_inventory.slots[i].data.properties;
-                for (uint j = 0; j < properties.size(); ++j)
-                    output += " " + properties[j].key + " " + (properties[j].text.empty() ? "" + properties[j].integer : properties[j].text);
+                for (uint j = 0; j < properties.size(); ++j) {
+                    if (properties[j].key == ItemKeys::FORM)
+                        output += " form #" + String::ToHex(properties[j].text.Fnv1a64(), 16);
+                    else
+                        output += " " + properties[j].key + " " + (properties[j].text.empty() ? "" + properties[j].integer : properties[j].text);
+                }
             }
             if (output.empty())
                 output = "empty";

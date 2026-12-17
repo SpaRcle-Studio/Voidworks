@@ -169,6 +169,26 @@ class ItemsServer
             return true;
         }
 
+        KnapStartCommand@ knapStart = cast<KnapStartCommand>(message);
+        if (knapStart !is null) {
+            const uint index = GetInventory(player);
+            ItemDefinition@ definition = Items::Get(knapStart.item);
+            if (definition !is null && m_players.records[index].inventory.Remove(knapStart.item, 1) && definition.isUnidentified)
+                m_players.Learn(session, player, Knowledge::USE, knapStart.item);
+            SendInventory(session, player, index);
+            return true;
+        }
+
+        KnapYieldCommand@ knapYield = cast<KnapYieldCommand>(message);
+        if (knapYield !is null) {
+            if (!Items::Exists(knapYield.item) || GiveItem(session, m_players, player, knapYield.item, knapYield.data))
+                return true;
+
+            SpawnItem(session, knapYield.body, knapYield.item, 1, knapYield.position, knapYield.up, knapYield.data);
+            SendNotice(session, player, "notice.no_room");
+            return true;
+        }
+
         ItemSpendCommand@ spend = cast<ItemSpendCommand>(message);
         if (spend !is null) {
             const uint index = GetInventory(player);

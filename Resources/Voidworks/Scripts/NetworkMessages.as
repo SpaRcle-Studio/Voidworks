@@ -210,6 +210,22 @@ class ItemSpendCommand : NetworkMessage
     uint count = 1;
 }
 
+/// С камня item снят первый скол (Knapping.as): одна штука потрачена, у себя игрок её уже убрал
+class KnapStartCommand : NetworkMessage
+{
+    String item;
+}
+
+/// Сколотая вещь с её качеством: в рюкзак, а не поместившаяся - в точку position тела body
+class KnapYieldCommand : NetworkMessage
+{
+    String body;
+    FVector3 position;
+    FVector3 up;
+    String item;
+    ItemData data;
+}
+
 /// Подобрать предмет мира id - сколько поместится в инвентарь
 class ItemPickupRequest : NetworkMessage
 {

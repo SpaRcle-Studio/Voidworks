@@ -7,6 +7,11 @@ class RecipeIngredient
     uint count = 1;
     /// Items::Find, -1 - такого предмета нет
     int index = -1;
+    /// лезвие или головка, всегда одна: результат берёт её качество и форму (ItemKeys::SHARPNESS, TOUGHNESS, FORM)
+    bool isWorkingPart = false;
+    /// качество результата, если у самой рабочей части его нет, %
+    int64 sharpness = 100;
+    int64 toughness = 100;
 }
 
 class Recipe
@@ -51,10 +56,14 @@ class Recipe
             return false;
 
         const Vector<ItemStack> before = inventory.slots;
-        for (uint i = 0; i < ingredients.size(); ++i)
-            inventory.Remove(ingredients[i].item, ingredients[i].count);
+        ItemData data = GetQuality();
+        for (uint i = 0; i < ingredients.size(); ++i) {
+            if (ingredients[i].isWorkingPart)
+                TakeWorkingPart(inventory, ingredients[i].item, data);
+            else
+                inventory.Remove(ingredients[i].item, ingredients[i].count);
+        }
 
-        ItemData data;
         if (isFresh)
             data.SetInteger(ItemKeys::MOISTURE, Drying::FULL);
         if (inventory.Add(result, count, data) > 0) {
@@ -67,6 +76,37 @@ class Recipe
             inventory.Wear(uint(toolSlot), 1);
 
         return true;
+    }
+
+    /// Качество результата до того, как известна сама рабочая часть
+    ItemData GetQuality() const
+    {
+        ItemData data;
+        for (uint i = 0; i < ingredients.size(); ++i) {
+            if (ingredients[i].sharpness != 100)
+                data.SetInteger(ItemKeys::SHARPNESS, ingredients[i].sharpness);
+            if (ingredients[i].toughness != 100)
+                data.SetInteger(ItemKeys::TOUGHNESS, ingredients[i].toughness);
+        }
+        return data;
+    }
+
+    /// Первая по порядку ячеек: из нескольких лезвий на нож пойдет то, что игрок положил раньше
+    private void TakeWorkingPart(Inventory& inventory, const String&in item, ItemData& data) const
+    {
+        for (uint i = 0; i < inventory.slots.size(); ++i) {
+            if (!(inventory.slots[i].item == item) || inventory.slots[i].IsEmpty())
+                continue;
+
+            if (inventory.slots[i].data.Has(ItemKeys::SHARPNESS))
+                data.SetInteger(ItemKeys::SHARPNESS, inventory.slots[i].data.GetInteger(ItemKeys::SHARPNESS));
+            if (inventory.slots[i].data.Has(ItemKeys::TOUGHNESS))
+                data.SetInteger(ItemKeys::TOUGHNESS, inventory.slots[i].data.GetInteger(ItemKeys::TOUGHNESS));
+            if (inventory.slots[i].data.Has(ItemKeys::FORM))
+                data.SetText(ItemKeys::FORM, inventory.slots[i].data.GetText(ItemKeys::FORM));
+            inventory.Take(i, 1);
+            return;
+        }
     }
 
     /// "4 камня, 3 палки", с инструментом - "2 палки  —  инструмент: нож"
@@ -129,7 +169,12 @@ namespace Recipes
                 RecipeIngredient ingredient;
                 ingredient.item = String(ingredientEntry.Get("item").GetString());
                 ingredient.index = Items::Find(ingredient.item);
-                if (ingredientEntry.Has("count"))
+                ingredient.isWorkingPart = ingredientEntry.Has("workingPart") && ingredientEntry.Get("workingPart").GetBool();
+                if (ingredientEntry.Has("sharpness"))
+                    ingredient.sharpness = ingredientEntry.Get("sharpness").GetInt();
+                if (ingredientEntry.Has("toughness"))
+                    ingredient.toughness = ingredientEntry.Get("toughness").GetInt();
+                if (ingredientEntry.Has("count") && !ingredient.isWorkingPart)
                     ingredient.count = ReadCount(ingredientEntry);
                 recipe.ingredients.pushBack(ingredient);
             }

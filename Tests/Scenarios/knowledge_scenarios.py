@@ -37,18 +37,16 @@ def ItemsRecallRecipes(session):
     Give(session, host, "stick 4")
     session.Expect(Journal(host)[1] == ["campfire", "digging_stick"], f"wrong recipes of a stone and a stick: {Journal(host)}")
     Give(session, host, "flint 2")
-    session.Expect("flint_flake" in Journal(host)[1], f"no flake: {Journal(host)}")
+    session.Expect(Journal(host)[1] == ["campfire", "digging_stick"], f"flint alone gave recipes: {Journal(host)}")
+    Give(session, host, "flint_axe_head", "fiber 4")
+    session.Expect("stone_axe" in Journal(host)[1], f"no axe: {Journal(host)}")
     session.Screenshot("host", "recalled")
 
-    session.Step("flint is identified by what is made of it")
+    session.Step("flint is not identified in the hands")
     session.Expect("use.flint" not in Journal(host)[0], "flint is identified at once")
     host.Console("journal open flint")
     host.WaitFrames(5)
     session.Screenshot("host", "unidentified")
-    host.Console("craft flint_flake")
-    session.Eventually(lambda: "use.flint" in Journal(host)[0], timeout=10, message="flint is not identified")
-    host.WaitFrames(5)
-    session.Screenshot("host", "identified")
 
     session.Step("J and Tab close the journal")
     host.Key("J")
@@ -58,6 +56,19 @@ def ItemsRecallRecipes(session):
     host.WaitFrames(5)
     host.Key("Tab")
     host.WaitFrames(5)
+
+    session.Step("the first flake identifies flint")
+    host.Key("_3")
+    host.Key("R")
+    host.WaitSeconds(0.3)
+    for i in range(20):
+        host.Console(f"knap turn {i * 37} {i * 23}")
+        if "last flake" in host.Console("knap strike 0.95"):
+            break
+    session.Eventually(lambda: "use.flint" in Journal(host)[0], timeout=10, message="flint is not identified")
+    host.Key("E")
+    host.WaitFrames(5)
+    session.Screenshot("host", "identified")
 
     session.Step("berries are identified by the taste")
     Give(session, host, "berries 3")

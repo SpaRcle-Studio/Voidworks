@@ -42,6 +42,28 @@
         "no_tool": "no",
         "tip": "Double click to craft, with Shift - all"
     },
+    "knapping": {
+        "use": "<b>[R]</b> Knap {item}",
+        "controls": "<alpha=0.7><b>[LMB]</b> strike   <b>[RMB]</b> turn   <b>[E]</b> {finish, select, take{take it} drop{throw away} other{finish}}</alpha>",
+        "start": "Strike pieces off along the edge: any flake will do for a knife",
+        "early": "Strike off more: flakes make knives",
+        "target_edge": "<color=#9BD86A>{item}: swing and release on green</color>",
+        "will_target": "<color=#9BD86A>Release!</color>",
+        "will_flake": "A flake. Too {lack, select, small{short} thinner{thick} narrower{wide} other{blunt}} for a blade",
+        "will_lump": "A useless piece: too {lack, select, small{small} thinner{thick} narrower{wide} other{blunt}}",
+        "will_nothing": "Still too weak",
+        "will_snap": "<color=#E8604C>The stone will snap in two</color>",
+        "looks_like": "<color=#9BD86A>Looks like: {item}</color>",
+        "needs_thinner": "A lump. Too thick for an axe",
+        "needs_narrower": "A lump. Too wide for an axe",
+        "needs_edge": "A lump. It lacks a sharp edge for an axe",
+        "needs_small": "A lump. Too little is left for an axe",
+        "tap": "Too weak: hold the swing longer",
+        "weak": "Nothing came off: strike harder or find a sharper edge",
+        "blunt": "The edge is too blunt: turn the stone",
+        "snap": "It snapped in two: strike a thin stone softer",
+        "need_hammer": "You need a stone to strike with"
+    },
     "category": {
         "all": "All"
     },
@@ -59,6 +81,8 @@
         "unidentified": "Not identified: try to use it",
         "tool": "Tool: {tool}",
         "durability": "Durability: {left} / {total}",
+        "sharpness": "Sharpness: {value}%",
+        "toughness": "Toughness: {value}%",
         "food": "Food: +{value}%",
         "water": "Water: +{value}%",
         "sickness": "Raw: may make you sick",

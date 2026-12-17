@@ -37,7 +37,7 @@
             "388": "\"THE WOOD IS WET\"\n\nA stone by a fire ring. The letters are crooked, the last ones barely visible: the hand no longer obeyed. The fire was laid right, but it never caught. The woodpile was started too late.\n\nFresh wood does not burn. It has to be dried: by a live fire, under a roof, in a woodpile. Dead trees burn at once."
         },
         "unknown": {
-            "flint": "Heavy, smooth, the edges are sharper than they look. Other stones are not like this. What if it is struck?",
+            "flint": "Heavy, smooth, the edges are sharper than they look. Other stones are not like this. What if I hold it in one hand and strike its edge with another stone?",
             "clay": "Reddish, sticks to the hands and keeps any shape. Ordinary earth cannot do that. Try to mold something?",
             "berries": "Red, soft, smell sweet. Birds eat them. That does not mean anything yet.",
             "wild_carrot": "Thin, tough, smells of spice. Lacy leaves and a white umbel grew above it.",
@@ -71,7 +71,9 @@
             "bedroll": "A bedroll. There must be something between the back and the ground: it takes heat all night.",
             "torch": "A torch. Light that walks beside you. It also lights a furnace.",
             "mallet": "A mallet. Softer than a hammer, enough for wood. With it in hand one can see where the wall will be.",
-            "flint_flake": "A flake. Cuts better than it looks, but not for long. It needs a handle.",
+            "flint_flake": "A flake. Cuts better than it looks, but not for long. With a stick and some fiber it would be a knife. A rough one, but with a handle.",
+            "flint_blade": "A blade. A long flake with two sharp edges. It begs for a handle: a knife made of it lasts twice as long.",
+            "flint_axe_head": "An axe head. Heavy, with a sharp edge. The thinner, the sharper, but it breaks sooner. Now tie it to a stick.",
             "flint_knife": "A knife. The first thing with a handle. It gets easier from here.",
             "stone_axe": "An axe. Now a tree is logs.",
             "stone_pick": "A pick. A boulder does not give up at once: first in half, then again. There is a whole house of stone in it.",

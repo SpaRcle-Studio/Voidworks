@@ -21,16 +21,16 @@
             "ingredients": [ { "item": "stick", "count": 1 }, { "item": "stone", "count": 1 }, { "item": "fiber", "count": 1 } ]
         },
         {
-            "id": "flint_flake", "result": "flint_flake", "count": 1,
-            "ingredients": [ { "item": "flint", "count": 1 }, { "item": "stone", "count": 1 } ]
+            "id": "flint_knife", "result": "flint_knife", "count": 1,
+            "ingredients": [ { "item": "flint_blade", "workingPart": true }, { "item": "stick", "count": 1 }, { "item": "fiber", "count": 2 } ]
         },
         {
-            "id": "flint_knife", "result": "flint_knife", "count": 1,
-            "ingredients": [ { "item": "flint_flake", "count": 1 }, { "item": "stick", "count": 1 }, { "item": "fiber", "count": 2 } ]
+            "id": "flint_knife_rough", "result": "flint_knife", "count": 1,
+            "ingredients": [ { "item": "flint_flake", "workingPart": true, "sharpness": 80, "toughness": 40 }, { "item": "stick", "count": 1 }, { "item": "fiber", "count": 2 } ]
         },
         {
             "id": "stone_axe", "result": "stone_axe", "count": 1, "tool": "knife",
-            "ingredients": [ { "item": "flint", "count": 1 }, { "item": "stick", "count": 1 }, { "item": "fiber", "count": 3 } ]
+            "ingredients": [ { "item": "flint_axe_head", "workingPart": true }, { "item": "stick", "count": 1 }, { "item": "fiber", "count": 3 } ]
         },
         {
             "id": "stone_pick", "result": "stone_pick", "count": 1, "tool": "knife",

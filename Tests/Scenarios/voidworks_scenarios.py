@@ -312,10 +312,9 @@ def ChopWithMouse(session):
 
 @scenario(timeout=300, tags=["voidworks", "tools"], project=PROJECT, scene=PLANET)
 def ToolsAreCraftedAndWear(session):
-    """A flint flake is knapped by hand, the axe needs a knife: the flake stays and wears by one use"""
+    """The axe needs a knife: a flint flake does, it stays and wears by one use"""
     host = LaunchHost(session, Port())
-    host.Console("give flint 2")
-    host.Console("give stone 1")
+    host.Console("give flint_axe_head 1")
     host.Console("give stick 1")
     host.Console("give fiber 3")
     session.Eventually(lambda: "fiber x3" in host.Console("inventory"), timeout=10, message="no materials")
@@ -324,8 +323,8 @@ def ToolsAreCraftedAndWear(session):
     output = host.Console("craft stone_axe")
     session.Expect(output.startswith("not enough items"), f"the axe is crafted without a knife: {output}")
 
-    session.Step("knap a flake, then craft the axe with it")
-    host.Console("craft flint_flake")
+    session.Step("craft the axe with a flake")
+    host.Console("give flint_flake")
     session.Eventually(lambda: "flint_flake x1" in host.Console("inventory"), timeout=10, message="no flake")
     output = host.Console("craft stone_axe")
     session.Expect(output.startswith("crafting"), f"craft stone_axe: {output}")

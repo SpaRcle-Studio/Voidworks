@@ -105,6 +105,16 @@ class ItemDefinition
     float heldBurnTime = 0.0f;
     /// горящим в руке разжигают печь
     bool isIgniter = false;
+    /// камень, от которого откалывают куски (Knapping.as)
+    bool isKnappable = false;
+    /// Как предмет стоит в руке своего игрока относительно неё: сдвиг, м, и наклоны вокруг Y, X и Z, градусы; у чужих игроков - как в префабе
+    FVector3 holdPosition;
+    Quaternion holdRotation = Quaternion::Identity();
+    /// Выброшенный лежит на боку: высота рукояти над землёй, м (0 - стоит, как в префабе), и где на рукояти середина предмета
+    float lyingHeight = 0.0f;
+    float lyingMiddle = 0.0f;
+    /// объект префаба, который заменяет форма сколотой вещи (KnapForms.as), пусто - форма не видна
+    String formObject;
 
     bool IsEdible() const
     {
@@ -157,6 +167,14 @@ namespace Items
         if (!entry.Has(key))
             return fallback;
         return float(entry.Get(key).GetNumber());
+    }
+
+    /// Массив из трёх чисел
+    FVector3 ReadVector(JsonValueView@ list)
+    {
+        if (list is null || !list.IsValid() || list.GetCount() != 3)
+            return FVector3(0.0f, 0.0f, 0.0f);
+        return FVector3(float(list.At(0).GetNumber()), float(list.At(1).GetNumber()), float(list.At(2).GetNumber()));
     }
 
     void Load()
@@ -251,6 +269,17 @@ namespace Items
             definition.isAirDried = entry.Has("airDried") && entry.Get("airDried").GetBool();
             definition.heldBurnTime = GetFloat(entry, "heldBurnTime", 0.0f);
             definition.isIgniter = entry.Has("igniter") && entry.Get("igniter").GetBool();
+            definition.isKnappable = entry.Has("knappable") && entry.Get("knappable").GetBool();
+            definition.lyingHeight = GetFloat(entry, "lyingHeight", 0.0f);
+            definition.lyingMiddle = GetFloat(entry, "lyingMiddle", 0.0f);
+            if (entry.Has("hold")) {
+                definition.holdPosition = ReadVector(entry.Get("hold").Get("position"));
+                const FVector3 turn = ReadVector(entry.Get("hold").Get("turn"));
+                definition.holdRotation = Quaternion::AngleAxis(turn.z, FVector3(0.0f, 0.0f, 1.0f))
+                    * Quaternion::AngleAxis(turn.y, FVector3(1.0f, 0.0f, 0.0f)) * Quaternion::AngleAxis(turn.x, FVector3(0.0f, 1.0f, 0.0f));
+            }
+            if (entry.Has("form"))
+                definition.formObject = String(entry.Get("form").GetString());
 
             if (!definition.id.empty())
                 definitions.pushBack(definition);
@@ -334,7 +363,7 @@ namespace Items
         const String form = GetNameId(id) + ".count";
         if (Localization::Has(form))
             return Localization::Get(form, "count", "" + count);
-        return Localization::Get("hud.stack", "item", GetNameLink(id), "count", "" + count);
+        return Localization::Get("hud.stack", "item", GetNameLink(id), "count", "" + count, "state", "other");
     }
 
     String FormatPercent(float value)
@@ -345,6 +374,22 @@ namespace Items
     String FormatNumber(float value)
     {
         return String::FromFloat(value, Math::Abs(value - float(int(value))) < 0.05f ? 0 : 1);
+    }
+
+    /// Скорость инструмента с его остротой
+    float GetToolSpeed(const ItemDefinition@ definition, const ItemData&in data)
+    {
+        return definition.toolSpeed * float(data.GetInteger(ItemKeys::SHARPNESS, 100)) / 100.0f;
+    }
+
+    /// Сколько применений выдержит этот экземпляр, 0 - не ломается
+    uint GetDurability(const ItemDefinition@ definition, const ItemData&in data)
+    {
+        if (definition.durability == 0)
+            return 0;
+
+        const uint result = uint(float(definition.durability) * float(data.GetInteger(ItemKeys::TOUGHNESS, 100)) / 100.0f + 0.5f);
+        return result < 1 ? 1 : result;
     }
 
     /// Свойства предмета для игрока, по одному на строку: чем работает, сколько прочности, чем полезен
@@ -363,9 +408,14 @@ namespace Items
         if (!definition.tool.empty())
             lines.pushBack(Localization::Get("item_info.tool", "tool", GetToolNameLink(definition.tool)));
         if (definition.durability > 0) {
-            const int64 left = int64(definition.durability) - data.GetInteger(ItemKeys::WEAR);
-            lines.pushBack(Localization::Get("item_info.durability", "left", "" + (left < 0 ? 0 : left), "total", "" + definition.durability));
+            const int64 total = int64(GetDurability(definition, data));
+            const int64 left = total - data.GetInteger(ItemKeys::WEAR);
+            lines.pushBack(Localization::Get("item_info.durability", "left", "" + (left < 0 ? 0 : left), "total", "" + total));
         }
+        if (data.Has(ItemKeys::SHARPNESS))
+            lines.pushBack(Localization::Get("item_info.sharpness", "value", "" + data.GetInteger(ItemKeys::SHARPNESS)));
+        if (definition.durability == 0 && data.Has(ItemKeys::TOUGHNESS))
+            lines.pushBack(Localization::Get("item_info.toughness", "value", "" + data.GetInteger(ItemKeys::TOUGHNESS)));
         const String content = Cooking::DescribeContent(data);
         if (!content.empty())
             lines.pushBack(content);
@@ -571,6 +621,11 @@ namespace ItemKeys
 {
     /// сколько применений инструмента уже потрачено (Items.json: durability)
     const String WEAR = "wear";
+    /// скорость и прочность сколотой вещи, % от описания (KnapShapes.as); нет свойства - 100
+    const String SHARPNESS = "sharpness";
+    const String TOUGHNESS = "toughness";
+    /// форма сколотой вещи (KnapForms.as)
+    const String FORM = "form";
     /// влажность, 0..Drying::FULL
     const String MOISTURE = "moisture";
     /// когда остынет, игровое время в миллисекундах (Heat.as)
@@ -828,7 +883,7 @@ class Inventory
             return false;
 
         const int64 wear = slots[slot].data.GetInteger(ItemKeys::WEAR) + int64(uses);
-        if (wear < int64(definition.durability)) {
+        if (wear < int64(Items::GetDurability(definition, slots[slot].data))) {
             slots[slot].data.SetInteger(ItemKeys::WEAR, wear);
             return false;
         }

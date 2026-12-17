@@ -47,14 +47,15 @@ class HarvestDefinition
     uint splitPieces = 2;
     float splitRatio = 0.65f;
 
-    /// Сколько ударов нужно предметом held в руке (null - голыми руками) по объекту с масштабом scale; 0 - так не добыть
-    uint GetHits(const ItemDefinition@ held, float scale) const
+    /// Сколько ударов нужно предметом held в руке (null - голыми руками) со скоростью speed (PlayerInventory::GetHeldToolSpeed)
+    /// по объекту с масштабом scale; 0 - так не добыть
+    uint GetHits(const ItemDefinition@ held, float speed, float scale) const
     {
         const bool isWithTool = IsTool(held);
         if (!isWithTool && requiresTool)
             return 0;
 
-        const uint result = uint(Math::Ceiling(float(hits) * (isSized ? scale : 1.0f) / (isWithTool ? held.toolSpeed : 1.0f)));
+        const uint result = uint(Math::Ceiling(float(hits) * (isSized ? scale : 1.0f) / (isWithTool ? speed : 1.0f)));
         return result < 1 ? 1 : result;
     }
 

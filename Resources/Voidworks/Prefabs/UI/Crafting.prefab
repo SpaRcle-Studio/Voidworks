@@ -1015,6 +1015,8 @@ use numeric depth: false
 																						-s:File
 																					-v:path
 																						-s:Engine/Materials/UI/text-mesh.mat
+																		-v:richText
+																			-b:true
 																		-v:fontSize
 																			-f:12
 																		-v:horizontalAlignment

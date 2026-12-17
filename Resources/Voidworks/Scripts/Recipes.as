@@ -56,10 +56,10 @@ class Recipe
             return false;
 
         const Vector<ItemStack> before = inventory.slots;
-        ItemData data = GetQuality();
+        ItemData data = GetQuality(inventory);
         for (uint i = 0; i < ingredients.size(); ++i) {
             if (ingredients[i].isWorkingPart)
-                TakeWorkingPart(inventory, ingredients[i].item, data);
+                inventory.Take(uint(FindWorkingPart(inventory, ingredients[i].item)), 1);
             else
                 inventory.Remove(ingredients[i].item, ingredients[i].count);
         }
@@ -91,22 +91,44 @@ class Recipe
         return data;
     }
 
-    /// Первая по порядку ячеек: из нескольких лезвий на нож пойдет то, что игрок положил раньше
-    private void TakeWorkingPart(Inventory& inventory, const String&in item, ItemData& data) const
+    /// Качество с рабочими частями, которые пойдут в дело из этого инвентаря
+    ItemData GetQuality(const Inventory&in inventory) const
     {
+        ItemData data = GetQuality();
+        for (uint i = 0; i < ingredients.size(); ++i) {
+            const int slot = ingredients[i].isWorkingPart ? FindWorkingPart(inventory, ingredients[i].item) : -1;
+            if (slot >= 0)
+                CopyQuality(inventory.slots[uint(slot)].data, data);
+        }
+        return data;
+    }
+
+    /// Ячейка лучшей части: острота и крепость вместе, из равных - первая. -1 - нет
+    private int FindWorkingPart(const Inventory&in inventory, const String&in item) const
+    {
+        int result = -1;
+        int64 best = -1;
         for (uint i = 0; i < inventory.slots.size(); ++i) {
             if (!(inventory.slots[i].item == item) || inventory.slots[i].IsEmpty())
                 continue;
 
-            if (inventory.slots[i].data.Has(ItemKeys::SHARPNESS))
-                data.SetInteger(ItemKeys::SHARPNESS, inventory.slots[i].data.GetInteger(ItemKeys::SHARPNESS));
-            if (inventory.slots[i].data.Has(ItemKeys::TOUGHNESS))
-                data.SetInteger(ItemKeys::TOUGHNESS, inventory.slots[i].data.GetInteger(ItemKeys::TOUGHNESS));
-            if (inventory.slots[i].data.Has(ItemKeys::FORM))
-                data.SetText(ItemKeys::FORM, inventory.slots[i].data.GetText(ItemKeys::FORM));
-            inventory.Take(i, 1);
-            return;
+            const int64 quality = inventory.slots[i].data.GetInteger(ItemKeys::SHARPNESS, 100) + inventory.slots[i].data.GetInteger(ItemKeys::TOUGHNESS, 100);
+            if (quality > best) {
+                best = quality;
+                result = int(i);
+            }
         }
+        return result;
+    }
+
+    private void CopyQuality(const ItemData&in part, ItemData& data) const
+    {
+        if (part.Has(ItemKeys::SHARPNESS))
+            data.SetInteger(ItemKeys::SHARPNESS, part.GetInteger(ItemKeys::SHARPNESS));
+        if (part.Has(ItemKeys::TOUGHNESS))
+            data.SetInteger(ItemKeys::TOUGHNESS, part.GetInteger(ItemKeys::TOUGHNESS));
+        if (part.Has(ItemKeys::FORM))
+            data.SetText(ItemKeys::FORM, part.GetText(ItemKeys::FORM));
     }
 
     /// "4 камня, 3 палки", с инструментом - "2 палки  —  инструмент: нож"

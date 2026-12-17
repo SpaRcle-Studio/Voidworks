@@ -149,6 +149,8 @@ use numeric depth: false
 																		-s:Engine/Materials/UI/text-mesh.mat
 														-v:wordWrap
 															-b:false
+														-v:richText
+															-b:true
 														-v:fontSize
 															-f:13
 														-v:horizontalAlignment

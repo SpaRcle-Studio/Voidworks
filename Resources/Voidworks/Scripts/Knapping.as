@@ -14,7 +14,7 @@
 ///
 /// Что отойдет, видно до удара: Predict примеряет удар на форме заготовки и возвращает ее обратно. С замахом показан скол
 /// от удара этой силы, без замаха перебираются силы по одной за кадр (ScanEdge): зеленое ребро - от него можно отколоть вещь,
-/// ради которой бьют (KnapShapes::GetTarget).
+/// ради которой бьют (KnapShapes::GetTarget), или закончить вещь в руках; голубое - работа выйдет отличной (Items::GetGrade).
 ///
 /// Консоль: knap [end | aim <x> <y> | turn <x> <y> | strike <сила 0..1> | reset <номер>], без параметров - состояние; начатое
 /// консолью ничего не тратит и не дает.
@@ -31,8 +31,33 @@ namespace Knapping
     const int NOTHING = 0;
     const int LUMP = 1;
     const int FLAKE = 2;
+    /// отойдет цель (KnapShapes::GetTarget)
     const int TARGET = 3;
     const int SNAP = 4;
+    /// в руках останется готовая вещь (KnapShapes::GetHandsTarget); готовая останется вещью; перестанет ею быть
+    const int HANDS = 5;
+    const int KEEP = 6;
+    const int RUIN = 7;
+
+    /// материалы линий и ребра: обычный, удача, отличная работа (Items::GetGrade), неудача
+    const int MARK_GOOD = 0;
+    const int MARK_TARGET = 1;
+    const int MARK_BEST = 2;
+    const int MARK_BAD = 3;
+
+    String GetMarkName(int mark)
+    {
+        if (mark == MARK_TARGET)
+            return "EdgeTarget";
+        if (mark == MARK_BEST)
+            return "EdgeBest";
+        return mark == MARK_BAD ? "EdgeBad" : "EdgeGood";
+    }
+
+    bool IsSuccess(int prediction)
+    {
+        return prediction == TARGET || prediction == HANDS;
+    }
 
     const uint SCAN_STEPS = 12;
     const uint MAX_LINES = 16;
@@ -125,8 +150,10 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
 
     /// секунды полного замаха
     float chargeTime = 1.25f;
-    /// пока отходит цель, замах во столько раз медленнее: момент можно успеть поймать
+    /// пока удар удачен, замах во столько раз медленнее: момент можно успеть поймать
     float targetSlowdown = 3.0f;
+    /// секунды похвалы
+    float rewardTime = 2.5f;
     /// слабее - отбойник только касается
     float tapPower = 0.12f;
 
@@ -197,13 +224,23 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
     private FVector3 m_faceNormal;
     private FVector3 m_platformNormal;
     private float m_edgeAngle = 0.0f;
-    private String m_edgeMaterial;
-    private String m_lineMaterial;
+    /// Knapping::MARK_GOOD...
+    private int m_edgeMaterial = Knapping::MARK_GOOD;
+    private int m_lineMaterial = Knapping::MARK_GOOD;
+
+    /// похвала за отлетевшую вещь: сколько секунд ещё видна и за какое качество
+    private float m_rewardTime = 0.0f;
+    private ItemData m_rewardData;
 
     /// что отойдет от удара силой m_charge и чего не хватает до цели (KnapShapes::GetLack)
     private int m_predicted = Knapping::NOTHING;
     private String m_predictedLack;
-    /// силой m_scanPower от ребра под прицелом отходит цель; m_scanLeft - сколько сил ещё не проверено в этой точке
+    /// вещь, о которой предсказание: номер в KnapShapes, ее качество, % и Items::GetGrade
+    private int m_predictedShape = -1;
+    private int m_predictedSharpness = 100;
+    private int m_predictedToughness = 100;
+    private int m_predictedGrade = 0;
+    /// силой m_scanPower от ребра под прицелом выходит удача (Knapping::IsSuccess); m_scanLeft - сколько сил ещё не проверено в этой точке
     private bool m_isTargetEdge = false;
     private float m_scanPower = 0.0f;
     private uint m_scanStep = 0;
@@ -276,8 +313,9 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         @m_hammer = CreateConvex(m_root, "Hammer", "Voidworks/Materials/Knapping/Hammer.mat");
         BuildHammer();
 
-        m_edgeMaterial = "EdgeGood";
-        m_lineMaterial = "EdgeGood";
+        m_edgeMaterial = Knapping::MARK_GOOD;
+        m_lineMaterial = Knapping::MARK_GOOD;
+        m_rewardTime = 0.0f;
         @m_edgeMark = CreateLine("Edge", @m_edgeMarkMesh);
         ProceduralMesh@ aimMesh;
         @m_aimMark = CreateLine("Aim", @aimMesh);
@@ -318,7 +356,7 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         End();
     }
 
-    private void Give(const ConvexMesh@ mesh, const KnapMeasure&in measure, int shapeIndex) const
+    private void Give(const ConvexMesh@ mesh, const KnapMeasure&in measure, int shapeIndex)
     {
         if (m_item.empty() || PlayerItems::local is null)
             return;
@@ -328,6 +366,17 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         if (!shape.form.empty())
             data.SetText(ItemKeys::FORM, KnapForms::Write(mesh, shape.form == "edge"));
         PlayerItems::local.SendKnapped(shape.item, data);
+
+        const int grade = shape.form.empty() ? 0 : Items::GetGrade(data);
+        if (grade > 0) {
+            m_rewardTime = rewardTime;
+            m_rewardData = data;
+            m_promptState = -1;
+        }
+        if (grade > 1) {
+            Loot::AddText(Localization::Get("knapping.praise", "item", Items::GetNameLink(shape.item)));
+            Sounds::Play("recall", 0.6f);
+        }
     }
 
     void End()
@@ -367,6 +416,7 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         }
 
         UpdatePieces(dt);
+        m_rewardTime = Math::Max(m_rewardTime - dt, 0.0f);
 
         Input@ input = Input::Instance();
         if (!input.IsKeyboardCaptured()) {
@@ -519,7 +569,7 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
             Swing(m_charge);
             return;
         }
-        m_charge = Math::Min(m_charge + dt / (m_predicted == Knapping::TARGET ? chargeTime * targetSlowdown : chargeTime), 1.0f);
+        m_charge = Math::Min(m_charge + dt / (Knapping::IsSuccess(m_predicted) ? chargeTime * targetSlowdown : chargeTime), 1.0f);
     }
 
     private void MoveAim(float x, float y)
@@ -667,27 +717,65 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         bool isCut = m_mesh.Cut(-normal, -distance, Knapping::FRESH);
         if (isCut && m_mesh.GetVolume() > volume * 0.5f) {
             m_mesh.Restore();
-            isCut = m_mesh.Cut(normal, distance, Knapping::FRESH);
+            normal = -normal;
+            distance = -distance;
+            isCut = m_mesh.Cut(-normal, -distance, Knapping::FRESH);
+        }
+        if (!isCut) {
+            m_mesh.Restore();
+            return Knapping::NOTHING;
         }
 
-        int result = Knapping::NOTHING;
-        if (isCut) {
-            /// срез - последняя грань
-            const int cap = m_mesh.GetFacesCount() - 1;
-            m_outlineNormal = normal;
-            for (int edge = 0; edge < m_mesh.GetEdgesCount(cap); ++edge) {
-                m_outline.pushBack(m_mesh.GetEdgeStart(cap, edge));
-                m_outline.pushBack(m_mesh.GetEdgeEnd(cap, edge));
-            }
-
-            const int target = KnapShapes::GetTarget();
-            const KnapMeasure measure = KnapShapes::Measure(m_mesh);
-            const int shape = KnapShapes::Find(measure, true);
-            m_predictedLack = KnapShapes::GetLack(measure, target);
-            result = isSnap ? Knapping::SNAP : (shape < 0 ? Knapping::LUMP : (shape == target ? Knapping::TARGET : Knapping::FLAKE));
+        /// срез - последняя грань
+        const int cap = m_mesh.GetFacesCount() - 1;
+        m_outlineNormal = normal;
+        for (int edge = 0; edge < m_mesh.GetEdgesCount(cap); ++edge) {
+            m_outline.pushBack(m_mesh.GetEdgeStart(cap, edge));
+            m_outline.pushBack(m_mesh.GetEdgeEnd(cap, edge));
         }
+
+        const KnapMeasure piece = KnapShapes::Measure(m_mesh);
         m_mesh.Restore();
-        return result;
+        if (isSnap)
+            return Knapping::SNAP;
+
+        m_mesh.Cut(normal, distance, Knapping::FRESH);
+        const KnapMeasure rest = KnapShapes::Measure(m_mesh);
+        m_mesh.Restore();
+        return Judge(piece, rest);
+    }
+
+    /// Готовая вещь в руках важнее отходящей: удар, который ее испортит, не удача, даже если отойдет цель
+    private int Judge(const KnapMeasure&in piece, const KnapMeasure&in rest)
+    {
+        const int pieceShape = KnapShapes::Find(piece, true);
+        const int restShape = KnapShapes::Find(rest, false);
+        const bool isReady = m_isSpent && m_shapeIndex >= 0;
+
+        if (isReady && restShape != m_shapeIndex) {
+            m_predictedShape = m_shapeIndex;
+            return Knapping::RUIN;
+        }
+        if (pieceShape >= 0 && pieceShape == KnapShapes::GetTarget()) {
+            SetPredictedThing(piece, pieceShape);
+            return Knapping::TARGET;
+        }
+        if (isReady || (restShape >= 0 && restShape == KnapShapes::GetHandsTarget())) {
+            SetPredictedThing(rest, restShape);
+            return isReady ? Knapping::KEEP : Knapping::HANDS;
+        }
+
+        m_predictedLack = KnapShapes::GetLack(piece, KnapShapes::GetTarget());
+        return pieceShape < 0 ? Knapping::LUMP : Knapping::FLAKE;
+    }
+
+    private void SetPredictedThing(const KnapMeasure&in measure, int shape)
+    {
+        const ItemData data = KnapShapes::GetQuality(measure, shape);
+        m_predictedShape = shape;
+        m_predictedSharpness = int(data.GetInteger(ItemKeys::SHARPNESS, 100));
+        m_predictedToughness = int(data.GetInteger(ItemKeys::TOUGHNESS, 100));
+        m_predictedGrade = Items::GetGrade(data);
     }
 
     private void UpdatePrediction()
@@ -727,7 +815,7 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         if (!m_isTargetEdge)
             m_scanStep = (m_scanStep + 1) % Knapping::SCAN_STEPS;
         m_scanPower = Math::Lerp(needed, 1.0f, (float(m_scanStep) + 0.5f) / float(Knapping::SCAN_STEPS));
-        m_isTargetEdge = Predict(m_scanPower) == Knapping::TARGET;
+        m_isTargetEdge = Knapping::IsSuccess(Predict(m_scanPower));
         m_scanLeft = m_isTargetEdge ? 0 : m_scanLeft - 1;
         if (!m_isTargetEdge)
             m_outline.clear();
@@ -805,8 +893,12 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
     private String GetPromptState() const
     {
         if (m_isCharging || m_swing >= 0.0f) {
-            if (m_predicted == Knapping::TARGET)
+            if (Knapping::IsSuccess(m_predicted))
                 return "will_target";
+            if (m_predicted == Knapping::KEEP)
+                return "will_keep";
+            if (m_predicted == Knapping::RUIN)
+                return "will_ruin";
             if (m_predicted == Knapping::SNAP)
                 return "will_snap";
             if (m_predicted == Knapping::NOTHING)
@@ -814,10 +906,12 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
             return m_predicted == Knapping::FLAKE ? "will_flake" : "will_lump";
         }
 
+        if (m_rewardTime > 0.0f)
+            return "got";
         if (m_isSpent && m_shapeIndex >= 0)
             return "looks_like";
         if (m_isTargetEdge)
-            return "target_edge";
+            return m_predictedShape == KnapShapes::GetTarget() ? "target_edge" : "hands_edge";
         if (!m_result.empty() && !(m_result == "flake"))
             return m_result;
         if (!m_isSpent)
@@ -830,7 +924,8 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
 
     private void RefreshPrompt()
     {
-        const int state = (m_isCharging || m_swing >= 0.0f ? 1 : 0) + (GetNeededPower() > 1.0f ? 2 : 0) + (m_isTargetEdge ? 4 : 0) + m_predicted * 8;
+        const int state = (m_isCharging || m_swing >= 0.0f ? 1 : 0) + (GetNeededPower() > 1.0f ? 2 : 0) + (m_isTargetEdge ? 4 : 0) + m_predicted * 8
+            + (m_rewardTime > 0.0f ? 64 : 0) + (m_predictedShape + 1) * 128 + m_predictedSharpness * 2048 + m_predictedToughness * 2048 * 256;
         if (state == m_promptState && m_predictedLack == m_promptLack)
             return;
         m_promptState = state;
@@ -838,9 +933,36 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
 
         const String name = GetPromptState();
         const KnapShapeDefinition@ shape = m_isSpent ? KnapShapes::Get(m_shapeIndex) : null;
-        const KnapShapeDefinition@ shown = name == "looks_like" ? shape : KnapShapes::Get(KnapShapes::GetTarget());
-        m_prompt = Localization::Get("knapping." + name, "item", shown is null ? "" : Items::GetNameLink(shown.item), "lack", m_predictedLack) + "\n"
-            + Localization::Get("knapping.controls", "finish", shape !is null ? "take" : (m_isSpent ? "drop" : "leave"));
+
+        String text;
+        if (name == "got")
+            text = DescribeThing(name, null, m_rewardData);
+        else if (name == "looks_like")
+            text = DescribeThing(name, shape, KnapShapes::GetQuality(m_measure, m_shapeIndex));
+        else if (name == "will_target" || name == "will_keep") {
+            ItemData data;
+            data.SetInteger(ItemKeys::SHARPNESS, m_predictedSharpness);
+            data.SetInteger(ItemKeys::TOUGHNESS, m_predictedToughness);
+            text = DescribeThing(name, KnapShapes::Get(m_predictedShape), data);
+        }
+        else if (name == "needs_thinner")
+            text = Localization::Get("knapping." + name, "value", String::FromFloat(m_measure.thickness, 1), "limit",
+                String::FromFloat(KnapShapes::Get(KnapShapes::GetHandsTarget()).thickness.y, 1));
+        else {
+            const KnapShapeDefinition@ shown = KnapShapes::Get(m_predictedShape);
+            text = Localization::Get("knapping." + name, "item", shown is null ? "" : Items::GetNameLink(shown.item), "lack", m_predictedLack);
+        }
+
+        m_prompt = text + "\n" + Localization::Get("knapping.controls", "finish", shape !is null ? "take" : (m_isSpent ? "drop" : "leave"));
+    }
+
+    /// Текст knapping.<name> о вещи shape и ее качество
+    private String DescribeThing(const String&in name, const KnapShapeDefinition@ shape, const ItemData&in data) const
+    {
+        const String grade = "" + Items::GetGrade(data);
+        return Localization::Get("knapping." + name, "item", shape is null ? "" : Items::GetNameLink(shape.item), "grade", grade) + " "
+            + Localization::Get("knapping.quality", "sharpness", "" + data.GetInteger(ItemKeys::SHARPNESS, 100), "toughness",
+                "" + data.GetInteger(ItemKeys::TOUGHNESS, 100), "grade", grade);
     }
 
     /// ------------------------------------------ отлетевшее ------------------------------------------
@@ -952,9 +1074,8 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         if (!isShown)
             return;
 
-        const bool isTarget = m_isCharging ? m_predicted == Knapping::TARGET : m_isTargetEdge;
-        const String material = GetNeededPower() > 1.0f ? "EdgeBad" : (isTarget ? "EdgeTarget" : "EdgeGood");
-        if (!(material == m_edgeMaterial)) {
+        const int material = GetNeededPower() > 1.0f ? Knapping::MARK_BAD : GetLineMaterial();
+        if (material != m_edgeMaterial) {
             m_edgeMaterial = material;
             m_edgeMarkMesh.SetMaterial(GetMarkMaterial(material));
         }
@@ -965,9 +1086,16 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         m_aimMark.GetTransform().SetTranslation(m_hit);
     }
 
-    private Path GetMarkMaterial(const String&in name) const
+    private Path GetMarkMaterial(int mark) const
     {
-        return Path("Voidworks/Materials/Knapping/" + name + ".mat");
+        return Path("Voidworks/Materials/Knapping/" + Knapping::GetMarkName(mark) + ".mat");
+    }
+
+    private int GetLineMaterial() const
+    {
+        if (m_isCharging ? Knapping::IsSuccess(m_predicted) : m_isTargetEdge)
+            return m_predictedGrade > 1 ? Knapping::MARK_BEST : Knapping::MARK_TARGET;
+        return m_isCharging && (m_predicted == Knapping::SNAP || m_predicted == Knapping::RUIN) ? Knapping::MARK_BAD : Knapping::MARK_GOOD;
     }
 
     private void UpdateLines(bool isShown)
@@ -981,9 +1109,8 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
         if (count == 0)
             return;
 
-        const bool isTarget = m_isCharging ? m_predicted == Knapping::TARGET : m_isTargetEdge;
-        const String material = isTarget ? "EdgeTarget" : (m_isCharging && m_predicted == Knapping::SNAP ? "EdgeBad" : "EdgeGood");
-        if (!(material == m_lineMaterial)) {
+        const int material = GetLineMaterial();
+        if (material != m_lineMaterial) {
             m_lineMaterial = material;
             for (uint i = 0; i < m_lineMeshes.size(); ++i)
                 m_lineMeshes[i].SetMaterial(GetMarkMaterial(material));
@@ -1066,11 +1193,11 @@ class KnappingView : ScriptBehaviour, IConsoleCommandHandler
             + ", size " + String::FromFloat(m_measure.length, 1) + " x " + String::FromFloat(m_measure.width, 1) + " x "
             + String::FromFloat(m_measure.thickness, 1) + " cm, sharp " + String::FromFloat(m_measure.edge, 1) + " cm of "
             + String::FromFloat(m_measure.angle, 0) + " deg";
-        if (m_isCharging && m_predicted == Knapping::TARGET)
-            text += ", release now";
+        if (m_isCharging && Knapping::IsSuccess(m_predicted))
+            text += ", release now " + KnapShapes::Get(m_predictedShape).id;
         if (m_hasTarget)
             text += ", edge " + String::FromFloat(m_edgeAngle, 0) + " deg, needs " + String::FromFloat(GetNeededPower(), 2)
-                + (m_isTargetEdge ? ", target at " + String::FromFloat(m_scanPower, 3) : (m_scanLeft > 0 ? ", scanning" : ", no target piece"));
+                + (m_isTargetEdge ? ", " + KnapShapes::Get(m_predictedShape).id + " at " + String::FromFloat(m_scanPower, 3) : (m_scanLeft > 0 ? ", scanning" : ", no target piece"));
         else
             text += ", no target";
         return text;

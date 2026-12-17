@@ -361,6 +361,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return true;
     }
 
+    /// Качество вещи, которая выйдет по рецепту из того, что есть
+    ItemData GetCraftQuality(const Recipe@ recipe) const
+    {
+        return recipe.GetQuality(m_inventory);
+    }
+
     /// Форма сколотой вещи в руке (KnapForms.as), пусто - нет
     String GetHeldForm() const
     {

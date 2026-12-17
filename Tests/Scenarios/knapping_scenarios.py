@@ -80,6 +80,11 @@ def KnapBoth(session, host, rng):
     return stones
 
 
+def ExpectRichText(session, host, path):
+    """Properties of items are written with tags: without richText the player sees them as text"""
+    session.Expect(host.GetProperty(path, "m_richText", component="TextMesh") is True, f"{path} shows tags as text")
+
+
 def Craft(session, host, tool):
     output = host.Console(f"craft {tool}")
     session.Expect(output.startswith("crafting"), f"craft {tool}: {output}")
@@ -186,7 +191,8 @@ def ToolsAreMadeOfKnappedStone(session):
     session.Step("the tools take the quality and the form of their working parts")
     Give(session, host, "stick 4", "fiber 8")
     for part, tool in (("flint_blade", "flint_knife"), ("flint_axe_head", "stone_axe")):
-        quality = next(data for name, _, data in Slots(host) if name == part)
+        quality = max((data for name, _, data in Slots(host) if name == part),
+                      key=lambda data: int(data.get("sharpness", 100)) + int(data.get("toughness", 100)))
         Craft(session, host, tool)
         made = next(data for name, _, data in Slots(host) if name == tool)
         session.Expect(quality.get("form") and made == quality, f"the quality or the form of {part} is lost: {quality} -> {made}")
@@ -197,6 +203,8 @@ def ToolsAreMadeOfKnappedStone(session):
     host.Console(f"hover {[name for name, _, _ in Slots(host)].index('stone_axe')}")
     host.WaitSeconds(0.5)
     session.Screenshot("host", "tooltip")
+    ExpectRichText(session, host, "UI/ItemTooltip/Panel/Text")
+    ExpectRichText(session, host, "UI/Crafting/Panel/Details/Info")
     host.Key("Tab")
     host.WaitFrames(5)
 
@@ -291,7 +299,7 @@ def NoviceGetsKnife(session):
         if "volume" not in output:
             Start(session, host)
             continue
-        match = re.search(r"target at ([0-9.]+)", output)
+        match = re.search(r"blade at ([0-9.]+)", output)
         if not match:
             if aims % 8 == 0 and State(host, "turn 0 0")["volume"] < 60:
                 host.Key("E")
@@ -305,7 +313,7 @@ def NoviceGetsKnife(session):
             session.Screenshot("host", "green_edge")
             blades = Count(host, "flint_blade")
             host.Mouse("left", "down")
-            session.Eventually(lambda: "release now" in host.Console("knap turn 0 0"), timeout=5, interval=0.02, message="the line did not turn green")
+            session.Eventually(lambda: "release now blade" in host.Console("knap turn 0 0"), timeout=5, interval=0.02, message="the line did not turn green")
             host.Mouse("left", "up")
             session.Eventually(lambda: Count(host, "flint_blade") > blades, timeout=5, message="the release on green gave no blade")
             continue
@@ -325,3 +333,56 @@ def NoviceGetsKnife(session):
     session.Expect(knife == {"sharpness": "80", "toughness": "40"}, f"wrong quality: {knife}")
     Hold(host, "flint_knife")
     session.Screenshot("host", "rough_knife")
+
+
+@scenario(timeout=600, tags=["voidworks", "knapping"], project=PROJECT, scene=PLANET)
+def AxeIsFinishedOnGreen(session):
+    """The edge that finishes the axe head is green, the release on green leaves it in the hands, a bad strike warns before it is ruined"""
+    session.WINDOW_SIZE = (1920, 1080)
+    host = LaunchHost(session, Port())
+    host.Console("god on")
+    host.Console("language ru")
+    Give(session, host, "stone 1", "flint 16")
+    rng = random.Random(6)
+
+    session.Step("look for the edge that finishes the head")
+    stones, strikes, finished = 1, 0, False
+    Start(session, host)
+    for aims in range(400):
+        host.Console(f"knap turn {rng.uniform(-180, 180):.0f} {rng.uniform(-90, 90):.0f}")
+        host.Console(f"knap aim {rng.uniform(-0.03, 0.03):.3f} {rng.uniform(-0.02, 0.02):.3f}")
+        host.WaitFrames(16)
+        state = State(host, "turn 0 0")
+        if "axe at" in host.Console("knap turn 0 0"):
+            session.Screenshot("host", "axe_edge")
+            host.Mouse("left", "down")
+            session.Eventually(lambda: "release now axe" in host.Console("knap turn 0 0"), timeout=5, interval=0.02, message="the line did not turn green")
+            session.Screenshot("host", "axe_green")
+            host.Mouse("left", "up")
+            session.Eventually(lambda: State(host, "turn 0 0")["shape"] == "axe", timeout=5, message=f"no axe after the green: {host.Console('knap turn 0 0')}")
+            finished = True
+            break
+        if state["shape"] == "axe" or state["volume"] < 60:
+            host.Key("E")
+            host.WaitSeconds(0.3)
+            Start(session, host)
+            stones += 1
+        elif state["needed"] is not None and state["needed"] < 0.8:
+            State(host, f"strike {max(state['needed'] + 0.05, 0.5):.2f}")
+            strikes += 1
+    print(f"finished {finished}: {stones} stones, {strikes} strikes, {aims + 1} aims; {host.Console('knap turn 0 0')}")
+    session.Expect(finished, "no edge finished the axe head")
+    host.WaitSeconds(3.0)
+    session.Screenshot("host", "axe_ready")
+
+    session.Step("the line is red when the strike ruins it")
+    for _ in range(60):
+        host.Console(f"knap turn {rng.uniform(-180, 180):.0f} {rng.uniform(-90, 90):.0f}")
+        state = State(host, f"aim {rng.uniform(-0.02, 0.02):.3f} {rng.uniform(-0.015, 0.015):.3f}")
+        if state["needed"] is not None and state["needed"] < 0.6:
+            break
+    host.Mouse("left", "down")
+    host.WaitSeconds(1.6)
+    session.Screenshot("host", "axe_full_swing")
+    host.Console("knap end")
+    host.Mouse("left", "up")

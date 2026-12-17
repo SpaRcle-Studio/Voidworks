@@ -207,7 +207,7 @@ def Build():
     Material("Flint", [("specular", "Float", 0.6)],
              [("diffuse", "Voidworks/Textures/Knapping/flint.png"), ("ORM", "Voidworks/Textures/Knapping/flint_orm.png")])
     Material("Hammer", [("specular", "Float", 0.3)], [("diffuse", "Voidworks/Textures/Knapping/granite.png")])
-    for name, color in (("EdgeGood", (1.0, 0.5, 0.06)), ("EdgeBad", (1.0, 0.04, 0.02)), ("EdgeTarget", (0.12, 1.0, 0.1))):
+    for name, color in (("EdgeGood", (1.0, 0.5, 0.06)), ("EdgeBad", (1.0, 0.04, 0.02)), ("EdgeTarget", (0.12, 1.0, 0.1)), ("EdgeBest", (0.1, 0.65, 1.0))):
         Material(name, [("color", "Vec4", (0.0, 0.0, 0.0, 1.0)), ("specular", "Float", 0.0), ("emissionColor", "Vec3", color), ("emissionIntensity", "Float", 0.35)])
 
 

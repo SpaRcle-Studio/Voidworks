@@ -40,7 +40,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     float unavailableOpacity = 0.4f;
     float doubleClickTime = 0.35f;
     /// сколько свойств предмета помещается рядом с его картинкой
-    uint maxProperties = 3;
+    uint maxProperties = 4;
 
     private GameObject@ m_panel;
     private TransformRect@ m_root;
@@ -441,7 +441,8 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         m_detailsIcon.GetGameObject().SetEnabled(hasIcon);
         Menu::SetText(m_details, "Name", Localization::Get(Items::GetNameId(entry.item)));
 
-        Vector<String> properties = Items::DescribeProperties(entry.item, recipe.GetQuality());
+        Vector<String> properties = Items::DescribeProperties(entry.item,
+            PlayerItems::local is null ? recipe.GetQuality() : PlayerItems::local.GetCraftQuality(recipe));
         if (properties.size() > maxProperties)
             properties.resize(maxProperties);
         Menu::SetText(m_details, "Info", String::Join(properties, "\n"));

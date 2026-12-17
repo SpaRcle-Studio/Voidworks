@@ -376,6 +376,16 @@ namespace Items
         return String::FromFloat(value, Math::Abs(value - float(int(value))) < 0.05f ? 0 : 1);
     }
 
+    /// Насколько удачна сколотая вещь: 0 - обычная, 1 - хорошая, 2 - отличная. Острота и крепость спорят друг с другом
+    /// (KnapShapes::GetQuality), отличная вещь сочетает обе
+    int GetGrade(const ItemData&in data)
+    {
+        const float sharpness = (float(data.GetInteger(ItemKeys::SHARPNESS, 100)) - 75.0f) / 55.0f;
+        const float toughness = (float(data.GetInteger(ItemKeys::TOUGHNESS, 100)) - 60.0f) / 80.0f;
+        const float score = (sharpness + toughness) * 0.5f;
+        return score >= 0.86f ? 2 : (score >= 0.68f ? 1 : 0);
+    }
+
     /// Скорость инструмента с его остротой
     float GetToolSpeed(const ItemDefinition@ definition, const ItemData&in data)
     {
@@ -405,6 +415,9 @@ namespace Items
             return lines;
         }
 
+        const int grade = GetGrade(data);
+        if (grade > 0)
+            lines.pushBack(Localization::Get("item_info.grade", "grade", "" + grade));
         if (!definition.tool.empty())
             lines.pushBack(Localization::Get("item_info.tool", "tool", GetToolNameLink(definition.tool)));
         if (definition.durability > 0) {

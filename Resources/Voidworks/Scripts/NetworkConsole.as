@@ -416,9 +416,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
                 snapshot.edits.pushBack(m_terrainEdits[i]);
         }
 
-        SerializedValue data;
-        if (data.Store(snapshot))
-            session.SendTo(player, data);
+        Session::SendTo(session, player, snapshot);
     }
 
     /// ------------------------------------------ команды ------------------------------------------
@@ -675,8 +673,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
         ChatMessage message;
         message.text = arguments;
 
-        SerializedValue data;
-        if (!Session::IsInGame() || !data.Store(message) || !Session::client.Send(data))
+        if (!Session::IsInGame() || !Session::Send(message))
             return "not connected";
 
         return "[chat] (you) " + arguments;

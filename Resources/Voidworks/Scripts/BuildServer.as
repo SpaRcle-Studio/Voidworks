@@ -225,9 +225,7 @@ class BuildServer
         WorldNotice notice;
         notice.textId = textId;
 
-        SerializedValue data;
-        if (data.Store(notice))
-            session.SendTo(player, data);
+        Session::SendTo(session, player, notice);
     }
 
     /// ------------------------------------------ детали ------------------------------------------
@@ -452,9 +450,7 @@ class BuildServer
         SendRemoved(session, grid, removed);
         RemoveEmpty(grid);
 
-        SerializedValue data;
-        if (data.Store(collapse))
-            session.SendTo(player, data);
+        Session::SendTo(session, player, collapse);
     }
 
     private void RemoveEmpty(BuildGrid@ grid)
@@ -536,9 +532,7 @@ class BuildServer
                 snapshot.grids.pushBack(m_grids[i].record);
         }
 
-        SerializedValue data;
-        if (data.Store(snapshot))
-            session.SendTo(player, data);
+        Session::SendTo(session, player, snapshot);
         m_blocks.SendSnapshot(session, player, body, this);
     }
 }

@@ -1,11 +1,16 @@
-"""Renders inventory icons of the items of the Base mod from their prefabs: Voidworks/Textures/Items/<id>.png in the resources
-of the mod (Resources/Mods/Base/Resources)
+"""Renders layers of inventory icons (ItemIcon.as) from prefabs of the Base mod into its resources (Resources/Mods/Base/Resources)
 
-    python Tools/build_item_icons.py [--engine C:/Work/SREngine] [item ...]
+    python Tools/build_item_icons.py [--engine C:/Work/SREngine] [item or content ...]
 
-Without item names all items of Voidworks/Items/Items.json of the mod are rendered. The meshes, materials and transforms are read
-from the prefab of the item, so a new item only needs the "icon" field in Items.json. The camera is the same for all items, long
-thin ones are turned along the diagonal; VIEWS and BADGES hold the exceptions. Requires numpy and Pillow."""
+Voidworks/Textures/Items/<id>.png         an item of Voidworks/Items/Items.json
+Voidworks/Textures/Items/<id>_front.png   a vessel with "icon" in "vessel": its walls in front of the contents. The place of the contents on
+                                          the icon is printed, it has to be the same as "fill" of that "icon"
+Voidworks/Textures/Items/Contents/<id>.png  the surface of the contents of Contents.json, and its badges
+Voidworks/Textures/UI/States/<id>.png     badges of states (ItemStates.as) and the icon of an unknown item, in the resources of the game
+
+Without names everything is rendered. The meshes, materials and transforms are read from the prefab, so a new item only needs the
+"icon" field. The camera is the same for all items, long thin ones are turned along the diagonal; VIEWS and BADGES hold the
+exceptions. Requires numpy and Pillow."""
 
 import argparse
 import json
@@ -20,6 +25,8 @@ PROJECT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 GAME_RESOURCES = os.path.join(PROJECT, "Resources")
 RESOURCES = os.path.join(GAME_RESOURCES, "Mods", "Base", "Resources")
 OUTPUT = os.path.join(RESOURCES, "Voidworks", "Textures", "Items")
+CONTENTS = os.path.join(OUTPUT, "Contents")
+STATES = os.path.join(GAME_RESOURCES, "Voidworks", "Textures", "UI", "States")
 
 SIZE = 128
 SAMPLES = 4
@@ -30,6 +37,10 @@ META = "sra format\nuse tabs: true\nuse numeric depth: false\n-r:Root\n\t-v:imag
 
 # yaw and pitch of the item in degrees, roll on the screen; None - chosen by the shape
 DEFAULT_VIEW = (35.0, 28.0, None)
+# contents are drawn once for all vessels, so all of them are seen from the same height
+VESSEL_VIEW = (35.0, 38.0, 0.0)
+# half of the side of a picture of contents in radii of their surface (Contents.as: PREFAB_RADIUS)
+SURFACE_RADIUS, SURFACE_SPAN = 0.087, 1.1
 VIEWS = {
     "campfire": (25.0, 32.0, 0.0),
     "bedroll": (40.0, 35.0, 0.0),
@@ -39,17 +50,12 @@ VIEWS = {
     "note_388": (0.0, 35.0, 0.0),
     "cloth": (30.0, 45.0, 0.0),
     "cord": (30.0, 50.0, 0.0),
-    "pot_cooking": (35.0, 42.0, 0.0),
-    "pot_porridge": (35.0, 42.0, 0.0),
-    "pot_mushroom_soup": (35.0, 42.0, 0.0),
-    "pot_stew": (35.0, 42.0, 0.0),
-    "pot_compote": (35.0, 42.0, 0.0),
-    "bowl": (35.0, 34.0, 0.0),
-    "bowl_raw": (35.0, 34.0, 0.0),
-    "bowl_porridge": (35.0, 42.0, 0.0),
-    "bowl_mushroom_soup": (35.0, 42.0, 0.0),
-    "bowl_stew": (35.0, 42.0, 0.0),
-    "bowl_compote": (35.0, 42.0, 0.0),
+    "pot": VESSEL_VIEW,
+    "pot_raw": VESSEL_VIEW,
+    "bowl": VESSEL_VIEW,
+    "bowl_raw": VESSEL_VIEW,
+    "vase": VESSEL_VIEW,
+    "vase_raw": VESSEL_VIEW,
     # the gills and the skirt of mushrooms are seen from the side
     "death_cap": (35.0, 8.0, 0.0),
     "field_mushroom": (35.0, 5.0, 0.0),
@@ -58,24 +64,8 @@ VIEWS = {
     "chanterelle": (35.0, 20.0, 0.0),
 }
 
-# what is drawn over the corner of the icon to tell apart the items with the same prefab or to show what the item is for
+# what is drawn over the icon to show what the item is for. What an item is like now is a layer of its own, not a badge here
 BADGES = {
-    "flask_water": ["drop"],
-    "flask_boiled": ["drop", "steam"],
-    "pot_water": ["drop"],
-    "pot_boiled": ["drop", "steam"],
-    "pot_porridge": ["steam"],
-    "pot_mushroom_soup": ["steam"],
-    "pot_stew": ["steam"],
-    "pot_compote": ["steam"],
-    "bowl_porridge": ["steam"],
-    "bowl_mushroom_soup": ["steam"],
-    "bowl_stew": ["steam"],
-    "bowl_compote": ["steam"],
-    "jug_water": ["drop"],
-    "jug_boiled": ["drop", "steam"],
-    "vase_water": ["drop"],
-    "vase_boiled": ["drop", "steam"],
     "campfire": ["fire"],
     "torch": ["torch_fire"],
     "digging_stick": ["soil"],
@@ -312,7 +302,20 @@ def GetSpin(points, roll):
     return Turn("z", 45.0) @ numpy.diag([1.0, max(length / MAX_LENGTH, 1.0), 1.0]) @ Turn("z", -angle)
 
 
-def Render(resources, parts, view):
+class Frame:
+    """Where the rendered parts are on the image"""
+    def __init__(self, rotation, scale, center):
+        self.rotation, self.scale, self.center = rotation, scale, center
+
+    def Project(self, point):
+        """Pixels of the supersampled image and the depth"""
+        x, y, z = self.rotation @ numpy.array(point)
+        middle = SIZE * SAMPLES / 2.0
+        return (x - self.center[0]) * self.scale + middle, middle - (y - self.center[1]) * self.scale, z
+
+
+def RenderPixels(resources, parts, view, half=None):
+    """(color, depth, Frame) of the supersampled image; half - half of its side around the origin, meters, None - the parts fill it"""
     yaw, pitch, roll = view
     rotation = Turn("x", pitch) @ Turn("y", yaw)
     triangles = []
@@ -333,6 +336,8 @@ def Render(resources, parts, view):
     low, high = points.min(axis=0), points.max(axis=0)
     scale = resolution * (1.0 - 2.0 * MARGIN) / max(high[0] - low[0], high[1] - low[1])
     center = (low + high) / 2.0
+    if half is not None:
+        scale, center = resolution / (2.0 * half), numpy.zeros(3)
 
     color = numpy.zeros((resolution, resolution, 3))
     depth = numpy.full((resolution, resolution), -numpy.inf)
@@ -347,6 +352,15 @@ def Render(resources, parts, view):
         for i in range(len(screen)):
             DrawTriangle(color, depth, screen[i], normals[i], coordinates[i], tint, emission, texture, key)
 
+    return color, depth, Frame(spin @ rotation, scale, center)
+
+
+def Render(resources, parts, view, half=None):
+    color, depth, _ = RenderPixels(resources, parts, view, half)
+    return ToImage(color, depth)
+
+
+def ToImage(color, depth):
     alpha = numpy.isfinite(depth).astype(numpy.float64)
     pixels = numpy.dstack([numpy.clip(color, 0.0, 1.0) * alpha[..., None], alpha])
     pixels = pixels.reshape(SIZE, SAMPLES, SIZE, SAMPLES, 4).mean(axis=(1, 3))
@@ -392,13 +406,14 @@ def DrawTriangle(color, depth, corners, normals, coordinates, tint, emission, te
     color[top:bottom, left:right][inside] = albedo * light[:, None] + emission
 
 
-def Grade(image):
-    """Dark materials stay readable on a dark slot"""
+def Grade(image, gain=None):
+    """Dark materials stay readable on a dark slot; gain None - chosen by the image"""
     pixels = numpy.asarray(image, dtype=numpy.float64) / 255.0
     solid = pixels[..., 3] > 0.5
     luminance = pixels[..., :3] @ numpy.array([0.299, 0.587, 0.114])
     bright = numpy.percentile(luminance[solid], 90)
-    gain = min(max(0.72 / max(bright, 1e-3), 0.9), 2.2)
+    if gain is None:
+        gain = min(max(0.72 / max(bright, 1e-3), 0.9), 2.2)
     rgb = (pixels[..., :3] * gain) ** 0.88 * 0.94 + 0.05
     gray = (rgb @ numpy.array([0.299, 0.587, 0.114]))[..., None]
     rgb = gray + (rgb - gray) * 1.04
@@ -412,6 +427,42 @@ def AddOutline(image):
     result.putalpha(grown.point(lambda value: int(value * 0.85)))
     result.alpha_composite(image)
     return result
+
+
+# ------------------------------------------------ contents ------------------------------------------------
+
+def GetFront(depth, frame, height, radius):
+    """Share of every pixel where the walls are nearer than the surface at this height"""
+    resolution = depth.shape[0]
+    x, y = numpy.meshgrid(numpy.arange(resolution) + 0.5, numpy.arange(resolution) + 0.5)
+    # the plane of the surface in coordinates of the image: origin + a * U + b * V
+    origin = numpy.array(frame.Project((0.0, height, 0.0)))
+    u, v = numpy.array(frame.Project((radius, height, 0.0))) - origin, numpy.array(frame.Project((0.0, height, radius))) - origin
+    area = u[0] * v[1] - u[1] * v[0]
+    a = ((x - origin[0]) * v[1] - (y - origin[1]) * v[0]) / area
+    b = ((y - origin[1]) * u[0] - (x - origin[0]) * u[1]) / area
+    isFront = (a * a + b * b <= SURFACE_SPAN ** 2) & numpy.isfinite(depth) & (depth > origin[2] + a * u[2] + b * v[2])
+    return isFront.reshape(SIZE, SAMPLES, SIZE, SAMPLES).mean(axis=(1, 3))
+
+
+def SaveFront(image, depth, frame, fill, name):
+    """Walls of the vessel in front of its contents; prints where the contents are: the middle and the side, shares of the icon"""
+    pixels = numpy.asarray(image, dtype=numpy.float64).copy()
+    pixels[..., 3] *= GetFront(depth, frame, fill["height"], fill["radius"])
+    Save(Image.fromarray((pixels + 0.5).astype(numpy.uint8), "RGBA"), OUTPUT, name + "_front")
+
+    side = SIZE * SAMPLES
+    x, y, _ = frame.Project((0.0, fill["height"], 0.0))
+    place = [round(x / side, 3), round(1.0 - y / side, 3), round(2.0 * fill["radius"] * SURFACE_SPAN * frame.scale / side, 3)]
+    print(f'{name}: "fill": {place}')
+    return place
+
+
+def Save(image, folder, name):
+    os.makedirs(folder, exist_ok=True)
+    image.save(os.path.join(folder, name + ".png"), optimize=True)
+    with open(os.path.join(folder, name + ".png.meta"), "w", encoding="utf-8", newline="\n") as file:
+        file.write(META)
 
 
 # ------------------------------------------------ badges ------------------------------------------------
@@ -456,39 +507,80 @@ def DrawBadge(image, name):
         for x in (86, 98, 110):
             line = [((x + 3.5 * math.sin(i / 20 * 6.3)) * SAMPLES, (38 + i * 1.2) * SAMPLES) for i in range(21)]
             draw.line(line, fill=(236, 242, 248, 255), width=4 * SAMPLES, joint="curve")
+    elif name == "hot":
+        DrawShape(draw, FLAME, (24, 27), 20, (214, 58, 30, 255))
+        DrawShape(draw, FLAME, (24, 33), 12, (255, 168, 60, 255))
+    elif name == "missing":
+        draw.rounded_rectangle([22 * SAMPLES, 22 * SAMPLES, 106 * SAMPLES, 106 * SAMPLES], radius=14 * SAMPLES, fill=(104, 92, 128, 255))
+        draw.arc([47 * SAMPLES, 36 * SAMPLES, 81 * SAMPLES, 70 * SAMPLES], 175, 80, fill=(236, 232, 246, 255), width=8 * SAMPLES)
+        draw.line([66 * SAMPLES, 66 * SAMPLES, 64 * SAMPLES, 79 * SAMPLES], fill=(236, 232, 246, 255), width=8 * SAMPLES)
+        draw.ellipse([59 * SAMPLES, 84 * SAMPLES, 69 * SAMPLES, 94 * SAMPLES], fill=(236, 232, 246, 255))
     image.alpha_composite(AddOutline(layer.resize((SIZE, SIZE), Image.LANCZOS)))
+
+
+def SaveBadge(folder, name):
+    image = Image.new("RGBA", (SIZE, SIZE))
+    DrawBadge(image, name)
+    Save(image, folder, name)
+
+
+def Load(name):
+    with open(os.path.join(RESOURCES, "Voidworks", "Items", name + ".json"), encoding="utf-8") as file:
+        return json.load(file)[name.lower()]
 
 
 def Main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("items", nargs="*")
+    parser.add_argument("names", nargs="*")
     parser.add_argument("--engine", default=os.environ.get("SRENGINE_DIRECTORY", "C:/Work/SREngine"))
     arguments = parser.parse_args()
 
-    with open(os.path.join(RESOURCES, "Voidworks", "Items", "Items.json"), encoding="utf-8") as file:
-        items = json.load(file)["items"]
-    unknown = set(arguments.items) - {item["id"] for item in items}
+    items, contents = Load("Items"), Load("Contents")
+    unknown = set(arguments.names) - {entry["id"] for entry in items + contents}
     if unknown:
         parser.error(f"unknown items: {', '.join(sorted(unknown))}")
 
-    os.makedirs(OUTPUT, exist_ok=True)
     resources = Resources(arguments.engine)
+
+    def Collect(prefab):
+        return CollectMeshes(LoadSra(resources.Find(prefab))["data"], numpy.eye(4))
+
     for item in items:
         name = item["id"]
-        if arguments.items and name not in arguments.items:
+        if arguments.names and name not in arguments.names:
             continue
-        if not item.get("prefab"):
-            print(f"{name}: no prefab")
+        if not item.get("prefab") or not item.get("icon"):
+            print(f'{name}: no "prefab" or "icon" in Items.json')
             continue
 
-        root = LoadSra(resources.Find(item["prefab"]))["data"]
-        image = AddOutline(Grade(Render(resources, CollectMeshes(root, numpy.eye(4)), VIEWS.get(name, DEFAULT_VIEW))))
+        color, depth, frame = RenderPixels(resources, Collect(item["prefab"]), VIEWS.get(name, DEFAULT_VIEW))
+        image = Grade(ToImage(color, depth))
+        vessel = item.get("vessel", {})
+        if "icon" in vessel:
+            place = SaveFront(image, depth, frame, vessel["fill"], name)
+            if any(abs(a - b) > 0.002 for a, b in zip(place, vessel["icon"]["fill"])):
+                print(f'{name}: "fill" of "icon" in Items.json is {vessel["icon"]["fill"]}')
+
+        image = AddOutline(image)
         for badge in BADGES.get(name, []):
             DrawBadge(image, badge)
-        image.save(os.path.join(OUTPUT, name + ".png"), optimize=True)
-        with open(os.path.join(OUTPUT, name + ".png.meta"), "w", encoding="utf-8", newline="\n") as file:
-            file.write(META)
-        print(name + ("" if item.get("icon") else ': no "icon" in Items.json'))
+        Save(image, OUTPUT, name)
+        print(name)
+
+    for content in contents:
+        if arguments.names and content["id"] not in arguments.names:
+            continue
+        # the same picture for contents that look the same
+        name = os.path.splitext(os.path.basename(content["icon"]))[0]
+        # contents are brightened like the clay around them, not by themselves: dark water would glow
+        Save(Grade(Render(resources, Collect(content["prefab"]), VESSEL_VIEW, SURFACE_RADIUS * SURFACE_SPAN), 1.0), CONTENTS, name)
+        print(name)
+
+    if not arguments.names:
+        for name in ("drop", "steam"):
+            SaveBadge(CONTENTS, name)
+        for name in ("hot", "missing"):
+            SaveBadge(STATES, name)
 
 
 if __name__ == "__main__":

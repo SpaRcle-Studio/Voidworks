@@ -6,10 +6,11 @@ namespace Loot
     /// Выставляет LootHud каждый кадр: глобальные переменные сбрасываются при перезагрузке скриптов
     LootHud@ hud;
 
-    void Add(const String&in item, uint count)
+    /// content - что в посуде (Contents.as), пусто - ничего
+    void Add(const String&in item, const String&in content, uint count)
     {
         if (hud !is null)
-            hud.Add(item, count);
+            hud.Add(item, content, count);
         Sounds::Play("pickup", 0.4f);
     }
 
@@ -24,6 +25,7 @@ class LootLine
 {
     /// пусто - строка показывает text
     String item;
+    String content;
     String text;
     uint count = 0;
     float timeLeft = 0.0f;
@@ -54,11 +56,11 @@ class LootHud : ScriptBehaviour
             @Loot::hud = null;
     }
 
-    void Add(const String&in item, uint count)
+    void Add(const String&in item, const String&in content, uint count)
     {
         m_isDirty = true;
         for (uint i = 0; i < m_lines.size(); ++i) {
-            if (m_lines[i].item == item) {
+            if (m_lines[i].item == item && m_lines[i].content == content) {
                 m_lines[i].count += count;
                 m_lines[i].timeLeft = lifetime;
                 return;
@@ -67,6 +69,7 @@ class LootHud : ScriptBehaviour
 
         LootLine line;
         line.item = item;
+        line.content = content;
         line.count = count;
         line.timeLeft = lifetime;
         Push(line);
@@ -93,8 +96,10 @@ class LootHud : ScriptBehaviour
     {
         @Loot::hud = this;
 
-        if (!Session::IsInGame())
+        if (!Session::IsInGame() && m_lines.size() > 0) {
             m_lines.clear();
+            m_isDirty = true;
+        }
 
         const bool isCovered = PlayerItems::IsInventoryOpen();
         if (isCovered != m_isCovered) {
@@ -130,9 +135,16 @@ class LootHud : ScriptBehaviour
 
         String text;
         for (uint i = 0; !m_isCovered && i < m_lines.size(); ++i) {
-            text += (i > 0 ? "\n" : "")
-                + (m_lines[i].item.empty() ? m_lines[i].text : "+" + Items::DescribeCount(m_lines[i].item, m_lines[i].count));
+            text += (i > 0 ? "\n" : "") + (m_lines[i].item.empty() ? m_lines[i].text : "+" + Describe(m_lines[i]));
         }
         HudRows::SetText(gameObject, "List", text);
+    }
+
+    private String Describe(const LootLine&in line) const
+    {
+        if (line.content.empty())
+            return Items::DescribeCount(line.item, line.count);
+        return Localization::Get("hud.stack", "item", Items::GetFilledNameLink(line.item, Contents::GetNameLink(line.content)), "count", "" + line.count,
+            "state", ItemStates::NORMAL);
     }
 }

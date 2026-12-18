@@ -62,13 +62,10 @@ namespace WorldContent
         JsonValueView@ root = json.View();
         if (root.Has("start")) {
             JsonValueView@ place = root.Get("start");
-            start.body = ReadString(place, "body");
-            start.altitude = Items::GetFloat(place, "altitude", start.altitude);
-            start.iteration = uint(Items::GetFloat(place, "iteration", float(start.iteration)));
-            if (place.Has("direction")) {
-                JsonValueView@ direction = place.Get("direction");
-                start.direction = FVector3(float(direction.At(0).GetNumber()), float(direction.At(1).GetNumber()), float(direction.At(2).GetNumber()));
-            }
+            start.body = Json::GetText(place, "body");
+            start.altitude = Json::GetFloat(place, "altitude", start.altitude);
+            start.iteration = Json::GetUint(place, "iteration", start.iteration);
+            start.direction = Json::GetVector(place, "direction", start.direction);
         }
 
         if (root.Has("bodies")) {
@@ -77,12 +74,12 @@ namespace WorldContent
                 JsonValueView@ entry = list.At(i);
 
                 WorldBody body;
-                body.id = ReadString(entry, "id");
-                body.prefab = ReadString(entry, "prefab");
-                body.parent = ReadString(entry, "parent");
+                body.id = Json::GetText(entry, "id");
+                body.prefab = Json::GetText(entry, "prefab");
+                body.parent = Json::GetText(entry, "parent");
                 if (entry.Has("view")) {
-                    body.viewAltitude = Items::GetFloat(entry.Get("view"), "altitude", 0.0f);
-                    body.viewRadii = Items::GetFloat(entry.Get("view"), "radii", 0.0f);
+                    body.viewAltitude = Json::GetFloat(entry.Get("view"), "altitude");
+                    body.viewRadii = Json::GetFloat(entry.Get("view"), "radii");
                 }
                 bodies.pushBack(body);
             }
@@ -94,18 +91,13 @@ namespace WorldContent
                 JsonValueView@ entry = list.At(i);
 
                 WorldObject object;
-                object.id = ReadString(entry, "id");
-                object.prefab = ReadString(entry, "prefab");
-                object.parent = ReadString(entry, "parent");
-                object.layer = ReadString(entry, "layer");
+                object.id = Json::GetText(entry, "id");
+                object.prefab = Json::GetText(entry, "prefab");
+                object.parent = Json::GetText(entry, "parent");
+                object.layer = Json::GetText(entry, "layer");
                 objects.pushBack(object);
             }
         }
-    }
-
-    String ReadString(JsonValueView@ entry, const String&in key)
-    {
-        return entry.Has(key) ? String(entry.Get(key).GetString()) : "";
     }
 
     const WorldStartPlace& GetStart()
@@ -135,40 +127,6 @@ namespace WorldContent
         return result;
     }
 
-    /// Дочерний объект name из prefab. Созданный до перезагрузки скриптов узнаётся по компоненту component
-    GameObject@ GetOrInstance(GameObject@ parent, const String&in prefab, const String&in name, const String&in layer, const String&in component)
-    {
-        GameObject@ object = parent.GetOrCreateChild(name);
-        if (object !is null && object.GetComponent(component) !is null)
-            return object;
-
-        /// GetOrCreateChild создал пустой объект
-        if (object !is null)
-            object.Destroy();
-
-        @object = Instance(parent, prefab, name, layer);
-        return object;
-    }
-
-    /// Трансформ корня - из префаба. null - префаба нет
-    GameObject@ Instance(GameObject@ parent, const String&in prefab, const String&in name, const String&in layer)
-    {
-        GameObject@ object = cast<GameObject>(parent.GetScene().InstanceFromFile(Path(prefab)));
-        if (object is null) {
-            Debug::Instance().Error("WorldContent::Instance() : no prefab '" + prefab + "' of '" + name + "'");
-            return null;
-        }
-
-        object.SetName(name);
-        /// слой корня экземпляра не берется из префаба
-        if (!layer.empty())
-            object.SetLayer(layer);
-        if (!object.MoveToTree(parent)) {
-            object.Destroy();
-            return null;
-        }
-        return object;
-    }
 }
 
 /// Создаёт небесные тела и объекты мира, стоит рядом с CelestialSystem. Работает и в редакторе
@@ -216,7 +174,7 @@ class WorldView : ScriptBehaviour
         WorldContent::Load();
         Vector<CelestialBody@> spawned;
         for (uint i = 0; i < WorldContent::bodies.size(); ++i) {
-            GameObject@ object = WorldContent::Instance(parent, WorldContent::bodies[i].prefab, WorldContent::bodies[i].id, "");
+            GameObject@ object = Prefabs::Instance(parent, WorldContent::bodies[i].prefab, WorldContent::bodies[i].id, "");
             CelestialBody@ body;
             if (object !is null && !object.GetComponent(@body))
                 Debug::Instance().Error("WorldView::Spawn() : no CelestialBody in the root of '" + WorldContent::bodies[i].prefab + "'");
@@ -243,7 +201,7 @@ class WorldView : ScriptBehaviour
         for (uint i = 0; i < WorldContent::objects.size(); ++i) {
             const WorldObject@ object = WorldContent::objects[i];
             if (object.parent.empty())
-                WorldContent::Instance(parent, object.prefab, object.id, object.layer);
+                Prefabs::Instance(parent, object.prefab, object.id, object.layer);
         }
     }
 }
@@ -266,7 +224,7 @@ class WorldExtensions : ScriptBehaviour
                 @parent = ui.get();
 
             if (parent !is null)
-                WorldContent::GetOrInstance(parent, object.prefab, object.id, object.layer, "Behaviour");
+                Prefabs::GetOrInstance(parent, object.prefab, object.id, object.layer, "Behaviour");
         }
     }
 }

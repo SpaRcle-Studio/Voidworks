@@ -68,27 +68,8 @@ namespace BuildMath
 
     Quaternion GetQuaternion(int rotation)
     {
-        return QuaternionFromBasis(ToVector(Rotate(rotation, MakePoint(1, 0, 0))), ToVector(Rotate(rotation, MakePoint(0, 1, 0))),
+        return Quaternion::FromBasis(ToVector(Rotate(rotation, MakePoint(1, 0, 0))), ToVector(Rotate(rotation, MakePoint(0, 1, 0))),
             ToVector(Rotate(rotation, MakePoint(0, 0, 1))));
-    }
-
-    Quaternion QuaternionFromBasis(const FVector3&in right, const FVector3&in up, const FVector3&in forward)
-    {
-        const float trace = right.x + up.y + forward.z;
-        if (trace > 0.0f) {
-            const float s = Math::Sqrt(trace + 1.0f) * 2.0f;
-            return Quaternion((up.z - forward.y) / s, (forward.x - right.z) / s, (right.y - up.x) / s, 0.25f * s);
-        }
-        if (right.x > up.y && right.x > forward.z) {
-            const float s = Math::Sqrt(1.0f + right.x - up.y - forward.z) * 2.0f;
-            return Quaternion(0.25f * s, (up.x + right.y) / s, (forward.x + right.z) / s, (up.z - forward.y) / s);
-        }
-        if (up.y > forward.z) {
-            const float s = Math::Sqrt(1.0f + up.y - right.x - forward.z) * 2.0f;
-            return Quaternion((up.x + right.y) / s, 0.25f * s, (forward.y + up.z) / s, (forward.x - right.z) / s);
-        }
-        const float s = Math::Sqrt(1.0f + forward.z - right.x - up.y) * 2.0f;
-        return Quaternion((forward.x + right.z) / s, (forward.y + up.z) / s, 0.25f * s, (right.y - up.x) / s);
     }
 
     int Abs(int value)
@@ -280,14 +261,13 @@ namespace BuildParts
             JsonValueView@ entry = list.At(i);
 
             BuildPartDefinition@ definition = BuildPartDefinition();
-            definition.id = String(entry.Get("id").GetString());
+            definition.id = Json::GetText(entry, "id");
 
             JsonValueView@ size = entry.Get("size");
             definition.size = BuildMath::MakePoint(int(size.At(0).GetInt()), int(size.At(1).GetInt()), int(size.At(2).GetInt()));
             definition.step = entry.Has("step") ? int(entry.Get("step").GetInt()) : BuildMath::CELL;
-            definition.sink = Items::GetFloat(entry, "sink", 0.0f);
-            if (entry.Has("sound"))
-                definition.sound = String(entry.Get("sound").GetString());
+            definition.sink = Json::GetFloat(entry, "sink");
+            definition.sound = Json::GetText(entry, "sound", definition.sound);
 
             if (entry.Has("tilts")) {
                 JsonValueView@ tilts = entry.Get("tilts");
@@ -297,16 +277,16 @@ namespace BuildParts
             else
                 definition.tilts.pushBack(0);
 
-            definition.strength = Items::GetFloat(entry, "strength", definition.strength);
-            definition.lossUp = Items::GetFloat(entry, "lossUp", definition.lossUp);
-            definition.lossSide = Items::GetFloat(entry, "lossSide", definition.lossSide);
-            definition.lossHang = Items::GetFloat(entry, "lossHang", definition.lossHang);
+            definition.strength = Json::GetFloat(entry, "strength", definition.strength);
+            definition.lossUp = Json::GetFloat(entry, "lossUp", definition.lossUp);
+            definition.lossSide = Json::GetFloat(entry, "lossSide", definition.lossSide);
+            definition.lossHang = Json::GetFloat(entry, "lossHang", definition.lossHang);
 
             JsonValueView@ materials = entry.Get("materials");
             for (uint j = 0; j < materials.GetCount(); ++j) {
                 BuildMaterial material;
-                material.item = String(materials.At(j).Get("item").GetString());
-                material.count = uint(materials.At(j).Get("count").GetInt());
+                material.item = Json::GetText(materials.At(j), "item");
+                material.count = Json::GetUint(materials.At(j), "count");
                 definition.materials.pushBack(material);
                 definition.total += material.count;
             }
@@ -315,10 +295,10 @@ namespace BuildParts
             for (uint j = 0; j < visuals.GetCount(); ++j) {
                 JsonValueView@ visualEntry = visuals.At(j);
                 BuildVisual visual;
-                visual.model = "Voidworks/Models/Building/" + String(visualEntry.Get("model").GetString()) + ".obj";
-                visual.material = "Voidworks/Materials/Building/" + String(visualEntry.Get("material").GetString()) + ".mat";
-                visual.from = Items::GetFloat(visualEntry, "from", 0.0f);
-                visual.isLeaf = visualEntry.Has("isLeaf") && visualEntry.Get("isLeaf").GetBool();
+                visual.model = "Voidworks/Models/Building/" + Json::GetText(visualEntry, "model") + ".obj";
+                visual.material = "Voidworks/Materials/Building/" + Json::GetText(visualEntry, "material") + ".mat";
+                visual.from = Json::GetFloat(visualEntry, "from");
+                visual.isLeaf = Json::GetBool(visualEntry, "isLeaf");
                 visual.index = visualsCount++;
                 definition.visuals.pushBack(visual);
             }
@@ -326,18 +306,18 @@ namespace BuildParts
             LoadBoxes(entry, "boxes", definition.boxes);
             LoadBoxes(entry, "closedBoxes", definition.closedBoxes);
             LoadBoxes(entry, "openBoxes", definition.openBoxes);
-            definition.hinge = Items::GetFloat(entry, "hinge", 0.0f);
+            definition.hinge = Json::GetFloat(entry, "hinge");
             if (entry.Has("lid")) {
                 JsonValueView@ lid = entry.Get("lid");
                 definition.hasLid = true;
                 definition.lid = FVector3(0.0f, float(lid.At(0).GetNumber()), float(lid.At(1).GetNumber()));
             }
             if (entry.Has("leafAnimation"))
-                definition.leafAnimation = "Voidworks/Animations/Building/" + String(entry.Get("leafAnimation").GetString()) + ".animation";
+                definition.leafAnimation = "Voidworks/Animations/Building/" + Json::GetText(entry, "leafAnimation") + ".animation";
 
-            definition.heatLoss = Items::GetFloat(entry, "heatLoss", 0.0f);
-            definition.airLeak = Items::GetFloat(entry, "airLeak", 0.0f);
-            definition.openLeak = Items::GetFloat(entry, "openLeak", 0.0f);
+            definition.heatLoss = Json::GetFloat(entry, "heatLoss");
+            definition.airLeak = Json::GetFloat(entry, "airLeak");
+            definition.openLeak = Json::GetFloat(entry, "openLeak");
             if (entry.Has("seals")) {
                 JsonValueView@ seals = entry.Get("seals");
                 for (uint j = 0; j < seals.GetCount(); ++j) {
@@ -346,13 +326,9 @@ namespace BuildParts
                 }
             }
 
-            definition.storage = uint(Items::GetFloat(entry, "storage", 0.0f));
-            definition.isDrying = entry.Has("isDrying") && entry.Get("isDrying").GetBool();
-            if (entry.Has("accepts")) {
-                JsonValueView@ accepts = entry.Get("accepts");
-                for (uint j = 0; j < accepts.GetCount(); ++j)
-                    definition.accepts.pushBack(String(accepts.At(j).GetString()));
-            }
+            definition.storage = Json::GetUint(entry, "storage");
+            definition.isDrying = Json::GetBool(entry, "isDrying");
+            definition.accepts = Json::GetTexts(entry, "accepts");
             if (entry.Has("furnace")) {
                 @definition.furnace = FurnaceDefinition();
                 definition.furnace.Load(entry.Get("furnace"));

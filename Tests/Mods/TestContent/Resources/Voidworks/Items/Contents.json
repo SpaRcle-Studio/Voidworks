@@ -1,0 +1,8 @@
+{
+    "contents": [
+        {
+            "id": "test_milk", "kind": "water", "water": 0.5,
+            "prefab": "Voidworks/Prefabs/Items/Contents/Water.prefab", "icon": "Voidworks/Textures/Items/Contents/water.png"
+        }
+    ]
+}

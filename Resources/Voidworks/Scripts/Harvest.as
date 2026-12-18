@@ -115,35 +115,27 @@ namespace Harvest
             JsonValueView@ entry = list.At(i);
 
             HarvestDefinition definition;
-            definition.layer = String(entry.Get("layer").GetString());
-            definition.id = String(entry.Get("id").GetString());
-            const int64 hits = entry.Has("hits") ? entry.Get("hits").GetInt() : 1;
-            definition.hits = hits < 1 ? 1 : uint(hits);
-            if (entry.Has("prototype"))
-                definition.prototype = String(entry.Get("prototype").GetString());
-            if (entry.Has("replacement"))
-                definition.replacement = String(entry.Get("replacement").GetString());
-            if (entry.Has("regrowth"))
-                definition.regrowth = Math::Max(float(entry.Get("regrowth").GetNumber()), 0.0f);
-            if (entry.Has("trunkRadius"))
-                definition.trunkRadius = float(entry.Get("trunkRadius").GetNumber());
-            if (entry.Has("trunkHeight"))
-                definition.trunkHeight = float(entry.Get("trunkHeight").GetNumber());
-            definition.clearing = Items::GetFloat(entry, "clearing", 0.0f);
-            definition.isSoft = entry.Has("soft") && entry.Get("soft").GetBool();
-            if (entry.Has("tool"))
-                definition.tool = String(entry.Get("tool").GetString());
-            if (entry.Has("sound"))
-                definition.sound = String(entry.Get("sound").GetString());
-            if (entry.Has("fallSound"))
-                definition.fallSound = String(entry.Get("fallSound").GetString());
-            definition.requiresTool = entry.Has("requiresTool") && entry.Get("requiresTool").GetBool();
-            definition.isSized = entry.Has("sized") && entry.Get("sized").GetBool();
+            definition.layer = Json::GetText(entry, "layer");
+            definition.id = Json::GetText(entry, "id");
+            const uint hits = Json::GetUint(entry, "hits", 1);
+            definition.hits = hits < 1 ? 1 : hits;
+            definition.prototype = Json::GetText(entry, "prototype");
+            definition.replacement = Json::GetText(entry, "replacement");
+            definition.regrowth = Math::Max(Json::GetFloat(entry, "regrowth"), 0.0f);
+            definition.trunkRadius = Json::GetFloat(entry, "trunkRadius", definition.trunkRadius);
+            definition.trunkHeight = Json::GetFloat(entry, "trunkHeight", definition.trunkHeight);
+            definition.clearing = Json::GetFloat(entry, "clearing");
+            definition.isSoft = Json::GetBool(entry, "soft");
+            definition.tool = Json::GetText(entry, "tool");
+            definition.sound = Json::GetText(entry, "sound", definition.sound);
+            definition.fallSound = Json::GetText(entry, "fallSound");
+            definition.requiresTool = Json::GetBool(entry, "requiresTool");
+            definition.isSized = Json::GetBool(entry, "sized");
             if (entry.Has("split")) {
                 JsonValueView@ split = entry.Get("split");
-                definition.splitScale = Items::GetFloat(split, "scale", 0.0f);
-                definition.splitPieces = uint(Items::GetFloat(split, "pieces", 2.0f));
-                definition.splitRatio = Items::GetFloat(split, "ratio", definition.splitRatio);
+                definition.splitScale = Json::GetFloat(split, "scale");
+                definition.splitPieces = Json::GetUint(split, "pieces", 2);
+                definition.splitRatio = Json::GetFloat(split, "ratio", definition.splitRatio);
             }
 
             JsonValueView@ drops = entry.Get("drops");
@@ -152,10 +144,10 @@ namespace Harvest
                     JsonValueView@ dropEntry = drops.At(j);
 
                     HarvestDrop drop;
-                    drop.item = String(dropEntry.Get("item").GetString());
-                    const int64 count = dropEntry.Has("count") ? dropEntry.Get("count").GetInt() : 1;
-                    drop.count = count < 1 ? 1 : uint(count);
-                    drop.isFresh = dropEntry.Has("fresh") && dropEntry.Get("fresh").GetBool();
+                    drop.item = Json::GetText(dropEntry, "item");
+                    const uint count = Json::GetUint(dropEntry, "count", 1);
+                    drop.count = count < 1 ? 1 : count;
+                    drop.isFresh = Json::GetBool(dropEntry, "fresh");
 
                     if (Items::Exists(drop.item))
                         definition.drops.pushBack(drop);

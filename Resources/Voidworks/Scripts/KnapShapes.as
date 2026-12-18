@@ -71,16 +71,15 @@ namespace KnapShapes
             JsonValueView@ entry = list.At(i);
 
             KnapShapeDefinition definition;
-            definition.id = String(entry.Get("id").GetString());
-            definition.item = String(entry.Get("item").GetString());
-            definition.isInHands = entry.Has("inHands") && entry.Get("inHands").GetBool();
-            if (entry.Has("form"))
-                definition.form = String(entry.Get("form").GetString());
+            definition.id = Json::GetText(entry, "id");
+            definition.item = Json::GetText(entry, "item");
+            definition.isInHands = Json::GetBool(entry, "inHands");
+            definition.form = Json::GetText(entry, "form");
             definition.length = ReadPair(entry, "length", definition.length);
             definition.width = ReadPair(entry, "width", definition.width);
             definition.thickness = ReadPair(entry, "thickness", definition.thickness);
-            definition.ratio = Items::GetFloat(entry, "ratio", definition.ratio);
-            definition.edge = Items::GetFloat(entry, "edge", definition.edge);
+            definition.ratio = Json::GetFloat(entry, "ratio", definition.ratio);
+            definition.edge = Json::GetFloat(entry, "edge", definition.edge);
             definition.angle = ReadPair(entry, "angle", definition.angle);
             definition.sharpness = ReadPair(entry, "sharpness", definition.sharpness);
             definition.toughness = ReadPair(entry, "toughness", definition.toughness);

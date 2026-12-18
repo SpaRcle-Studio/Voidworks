@@ -33,6 +33,8 @@ class BlockHud : ScriptBehaviour
     private GameObject@ m_storage;
     private GameObject@ m_furnace;
     private SlotsView m_storageSlots;
+    private bool m_isArranged = false;
+    private uint m_arrangedCount = 0;
     /// ячейка 0 - топка, остальные - камера
     private SlotsView m_furnaceSlots;
     private Vector<BlockGauge@> m_gauges;
@@ -52,6 +54,7 @@ class BlockHud : ScriptBehaviour
         /// хендлы на нативные объекты после перезагрузки скриптов null - разметка находится заново по именам
         @m_storage = null;
         m_isShown = false;
+        m_isArranged = false;
     }
 
     void OnDestroy()
@@ -130,14 +133,13 @@ class BlockHud : ScriptBehaviour
     private void ShowStorage(const BlockRecord@ record)
     {
         const uint count = record.content.slots.size();
-        if (m_storageSlots.GetCount() != count) {
-            m_storageSlots.Clear();
-            GameObject@ parent = m_storage.GetOrCreateChild("Slots");
-            for (uint i = 0; i < count; ++i)
-                m_storageSlots.Add(parent, "Slot " + i, Slots::GetPosition(i, columns, (count + columns - 1) / columns));
+        if (!m_isArranged || m_arrangedCount != count) {
+            m_isArranged = true;
+            m_arrangedCount = count;
+            m_storageSlots.Arrange(m_storage.GetOrCreateChild("Slots"), count, columns);
         }
 
-        for (uint i = 0; i < m_storageSlots.GetCount(); ++i)
+        for (uint i = 0; i < count && i < m_storageSlots.GetCount(); ++i)
             m_storageSlots.ShowStack(i, int(Blocks::FIRST_SLOT + i), record.content.slots[i], false);
     }
 
@@ -145,12 +147,12 @@ class BlockHud : ScriptBehaviour
 
     private void ShowFurnace(const BlockRecord@ record, const FurnaceDefinition@ definition)
     {
-        if (m_furnaceSlots.GetCount() != definition.chamber + 1) {
-            m_furnaceSlots.Clear();
+        if (m_furnaceSlots.GetCount() == 0)
             m_furnaceSlots.Add(m_furnace, "Fire", FVector2(fireX, slotsY));
-            for (uint i = 0; i < definition.chamber; ++i)
-                m_furnaceSlots.Add(m_furnace, "Slot " + i, FVector2(chamberX + Slots::STEP * float(i), slotsY));
-        }
+        for (uint i = m_furnaceSlots.GetCount(); i > 0 && i <= definition.chamber; ++i)
+            m_furnaceSlots.Add(m_furnace, "Slot " + (i - 1), FVector2(chamberX + Slots::STEP * float(i - 1), slotsY));
+        for (uint i = 1; i < m_furnaceSlots.GetCount(); ++i)
+            m_furnaceSlots.Get(i).SetShown(i <= definition.chamber);
 
         const FurnaceState state = record.furnace;
         ShowGauge(0, Localization::Get("block.degrees", "value", "" + int(state.fire + 0.5f)), state.fire / maxTemperature);
@@ -159,16 +161,17 @@ class BlockHud : ScriptBehaviour
         const FurnaceDraft draft = definition.drafts[state.draft < definition.drafts.size() ? state.draft : 0];
         ShowGauge(2, Localization::Get("block.minutes", "value", "" + int(state.fuel / draft.rate / 60.0f + 0.5f)), state.fuel / definition.capacity);
 
-        m_furnaceSlots.Show(0, "", "", 1.0f, state.isLit);
+        if (m_furnaceSlots.GetCount() > 0)
+            m_furnaceSlots.Get(0).Show("", Items::NO_DATA, "", 1.0f, state.isLit);
         for (uint i = 0; i < definition.chamber && i + 1 < m_furnaceSlots.GetCount(); ++i) {
-            const ItemStack stack = record.content.slots[i];
-            const ProcessDefinition@ process = stack.IsEmpty() ? null : Processes::Find(stack.item);
+            const ItemStack stack = record.GetStack(i);
+            const ProcessDefinition@ process = Processes::Find(stack);
+            String note;
             if (process !is null && record.progress[i] > 0.0f)
-                m_furnaceSlots.Show(i + 1, stack.item, "" + int(record.progress[i] / process.time * 100.0f) + "%", 1.0f, false);
+                note = "" + int(record.progress[i] / process.time * 100.0f) + "%";
             else if (!stack.IsEmpty() && record.temperatures[i] > Heat::HOT)
-                m_furnaceSlots.Show(i + 1, stack.item, Localization::Get("block.degrees", "value", "" + int(record.temperatures[i])), 1.0f, false);
-            else
-                m_furnaceSlots.ShowStack(i + 1, int(Blocks::FIRST_SLOT + i), record.content.slots[i], false);
+                note = Localization::Get("block.degrees", "value", "" + int(record.temperatures[i]));
+            m_furnaceSlots.ShowStack(i + 1, int(Blocks::FIRST_SLOT + i), stack, false, note);
         }
 
         for (uint i = 0; i < m_draftMarks.size(); ++i) {
@@ -184,11 +187,12 @@ class BlockHud : ScriptBehaviour
     {
         const FurnaceState state = record.furnace;
         for (uint i = 0; i < record.content.slots.size(); ++i) {
-            const ProcessDefinition@ process = record.content.slots[i].IsEmpty() ? null : Processes::Find(record.content.slots[i].item);
+            const ItemStack stack = record.content.slots[i];
+            const ProcessDefinition@ process = Processes::Find(stack);
             if (process is null)
                 continue;
 
-            const String item = Items::GetNameLink(process.input);
+            const String item = Items::GetNameLink(stack.item, stack.data);
             if (!process.wetOutput.empty() && Drying::GetMoisture(record.content.slots[i].data) > Heat::CRACK_MOISTURE)
                 return Localization::Get("furnace.wet_clay", "item", item, "max", "" + int(Heat::CRACK_TEMPERATURE));
             const float gap = record.GetHeatGap(i);
@@ -199,7 +203,7 @@ class BlockHud : ScriptBehaviour
                 return Localization::Get("furnace.too_cold", "item", item, "min", "" + int(process.minTemperature), "limit", "" + int(limit),
                     "advice", isDraftEnough ? "draft" : "fuel");
             }
-            if (gap > 0.0f &&record.temperatures[i] < process.minTemperature * 0.8f)
+            if (gap > 0.0f && record.temperatures[i] < process.minTemperature * 0.8f)
                 return Localization::Get(gap > 1.0f ? "furnace.cracking" : "furnace.crooked_clay", "item", item,
                     "gap", "" + int(Math::Max(state.fire - record.temperatures[i], 0.0f)), "max", "" + int(PotteryQuality::GetHeatGap(record.content.slots[i].data)));
             if (process.maxTemperature > 0.0f && state.fire > process.maxTemperature)
@@ -209,8 +213,7 @@ class BlockHud : ScriptBehaviour
             if (state.isLit || state.fire >= process.minTemperature) {
                 const bool isRange = process.maxTemperature > 0.0f;
                 const String heat = "" + int(process.minTemperature) + (isRange ? "–" + int(process.maxTemperature) : "");
-                const String output = Cooking::IsRaw(process.input) ? Cooking::GetMeal(process.input, record.content.slots[i].data) : process.output;
-                return Localization::Get(isRange ? "furnace.process" : "furnace.process_from", "item", item, "result", Items::GetNameLink(output),
+                return Localization::Get(isRange ? "furnace.process" : "furnace.process_from", "item", item, "result", Processes::GetResultLink(process, stack),
                     "heat", heat, "left", Furnaces::FormatTime(process.time - record.progress[i]));
             }
         }

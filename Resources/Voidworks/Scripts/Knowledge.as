@@ -8,9 +8,9 @@
 
 class KnowledgeEntry
 {
-    /// Knowledge::ITEM, USE или NOTE
+    /// Knowledge::ITEM, CONTENT, USE или NOTE
     String kind;
-    /// предмет или запись
+    /// предмет, содержимое посуды (Contents.as) или запись
     String id;
     /// игровое время (GameClock) и номер персонажа, который это узнал
     double time = 0.0;
@@ -27,6 +27,7 @@ class KnowledgeUpdate : NetworkMessage
 namespace Knowledge
 {
     const String ITEM = "item";
+    const String CONTENT = "content";
     const String USE = "use";
     const String NOTE = "note";
 

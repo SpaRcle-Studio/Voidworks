@@ -63,25 +63,23 @@ namespace Sites
             JsonValueView@ entry = list.At(i);
 
             SiteDefinition site;
-            site.id = String(entry.Get("id").GetString());
-            site.body = String(entry.Get("body").GetString());
-            JsonValueView@ direction = entry.Get("direction");
-            site.direction = FVector3(float(direction.At(0).GetNumber()), float(direction.At(1).GetNumber()), float(direction.At(2).GetNumber())).Normalized();
+            site.id = Json::GetText(entry, "id");
+            site.body = Json::GetText(entry, "body");
+            site.direction = Json::GetVector(entry, "direction").Normalized();
 
             JsonValueView@ objects = entry.Get("objects");
             for (uint j = 0; j < objects.GetCount(); ++j) {
                 JsonValueView@ objectEntry = objects.At(j);
 
                 SiteObject object;
-                object.item = String(objectEntry.Get("item").GetString());
-                object.count = uint(Items::GetFloat(objectEntry, "count", 1.0f));
-                if (objectEntry.Has("note"))
-                    object.note = String(objectEntry.Get("note").GetString());
-                object.isDropped = objectEntry.Has("dropped") && objectEntry.Get("dropped").GetBool();
-                object.isFresh = objectEntry.Has("fresh") && objectEntry.Get("fresh").GetBool();
-                object.x = Items::GetFloat(objectEntry, "x", 0.0f);
-                object.z = Items::GetFloat(objectEntry, "z", 0.0f);
-                object.yaw = Items::GetFloat(objectEntry, "yaw", 0.0f);
+                object.item = Json::GetText(objectEntry, "item");
+                object.count = Json::GetUint(objectEntry, "count", 1);
+                object.note = Json::GetText(objectEntry, "note");
+                object.isDropped = Json::GetBool(objectEntry, "dropped");
+                object.isFresh = Json::GetBool(objectEntry, "fresh");
+                object.x = Json::GetFloat(objectEntry, "x");
+                object.z = Json::GetFloat(objectEntry, "z");
+                object.yaw = Json::GetFloat(objectEntry, "yaw");
                 site.objects.pushBack(object);
             }
             definitions.pushBack(site);
@@ -150,9 +148,7 @@ class SitesServer
         SitePlaced placed;
         placed.id = measured.id;
 
-        SerializedValue data;
-        if (data.Store(placed))
-            session.SendTo(player, data);
+        Session::SendTo(session, player, placed);
         return true;
     }
 
@@ -269,9 +265,7 @@ class SitesView : ScriptBehaviour, IConsoleCommandHandler
             measured.ups.pushBack(normal);
         }
 
-        SerializedValue data;
-        if (data.Store(measured))
-            Session::client.Send(data);
+        Session::Send(measured);
     }
 
     bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)

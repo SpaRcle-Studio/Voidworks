@@ -50,12 +50,9 @@ namespace Ground
 
             GroundMaterial material;
             material.id = uint(entry.Get("id").GetInt());
-            if (entry.Has("name"))
-                material.name = String(entry.Get("name").GetString());
-            const int64 hardness = entry.Has("hardness") ? entry.Get("hardness").GetInt() : 0;
-            material.hardness = hardness < 0 ? 0 : uint(hardness);
-            if (entry.Has("sound"))
-                material.sound = String(entry.Get("sound").GetString());
+            material.name = Json::GetText(entry, "name");
+            material.hardness = Json::GetUint(entry, "hardness");
+            material.sound = Json::GetText(entry, "sound", material.sound);
 
             JsonValueView@ drops = entry.Get("drops");
             if (drops !is null && drops.IsValid()) {
@@ -63,8 +60,8 @@ namespace Ground
                     JsonValueView@ dropEntry = drops.At(j);
 
                     GroundDrop drop;
-                    drop.item = String(dropEntry.Get("item").GetString());
-                    drop.volume = Items::GetFloat(dropEntry, "volume", 1.0f);
+                    drop.item = Json::GetText(dropEntry, "item");
+                    drop.volume = Json::GetFloat(dropEntry, "volume", 1.0f);
 
                     if (Items::Exists(drop.item) && drop.volume > 0.0f)
                         material.drops.pushBack(drop);

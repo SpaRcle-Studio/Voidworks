@@ -1,7 +1,7 @@
 {
     "processes": [
         { "id": "charcoal", "input": "log", "output": "charcoal", "count": 2, "minTemperature": 280, "maxTemperature": 620, "time": 240, "endurance": 40 },
-        { "id": "flask_boiled", "input": "flask_water", "output": "flask_boiled", "minTemperature": 100, "time": 45 },
+        { "id": "boil_flask", "input": "flask", "content": "water", "minTemperature": 100, "time": 45 },
         {
             "id": "pot", "input": "pot_raw", "output": "pot", "minTemperature": 600, "maxTemperature": 1000, "time": 300, "endurance": 40,
             "wetOutput": "shards", "burntOutput": "shards"
@@ -18,8 +18,7 @@
             "id": "vase", "input": "vase_raw", "output": "vase", "minTemperature": 600, "maxTemperature": 1000, "time": 420, "endurance": 40,
             "wetOutput": "shards", "burntOutput": "shards"
         },
-        { "id": "jug_boiled", "input": "jug_water", "output": "jug_boiled", "minTemperature": 100, "time": 90 },
-        { "id": "pot_boiled", "input": "pot_water", "output": "pot_boiled", "minTemperature": 100, "time": 90 },
-        { "id": "meal", "input": "pot_cooking", "output": "pot_stew", "minTemperature": 100, "time": 150 }
+        { "id": "boil", "content": "water", "minTemperature": 100, "time": 90 },
+        { "id": "cook", "content": "raw_food", "minTemperature": 100, "time": 150 }
     ]
 }

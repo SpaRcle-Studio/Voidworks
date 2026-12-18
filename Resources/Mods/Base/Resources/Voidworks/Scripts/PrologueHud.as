@@ -49,18 +49,6 @@ class PrologueHud : ScriptBehaviour
         m_skipHint.Apply();
     }
 
-    void Clear()
-    {
-        m_black.value = 0.0f;
-        m_flash.value = 0.0f;
-        m_journalTime.value = 0.0f;
-        m_journalText.value = 0.0f;
-        m_speech.value = 0.0f;
-        m_telemetry.value = 0.0f;
-        m_title.value = 0.0f;
-        m_skipHint.value = 0.0f;
-    }
-
     void SetBlack(float value)
     {
         m_black.value = value;

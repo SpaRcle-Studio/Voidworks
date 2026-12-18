@@ -311,8 +311,7 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
         if (bodyHandle !is null)
             request.body = bodyHandle.GetGameObject().GetName();
 
-        SerializedValue data;
-        if (!data.Store(request) || !Session::client.Send(data))
+        if (!Session::Send(request))
             return;
 
         Clear();
@@ -687,9 +686,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
                 isGroundReady = false;
         }
 
-        SerializedValue data;
-        if ((report.grounded.size() > 0 || report.hanging.size() > 0) && data.Store(report))
-            Session::client.Send(data);
+        if (report.grounded.size() > 0 || report.hanging.size() > 0)
+            Session::Send(report);
         return isGroundReady;
     }
 
@@ -748,9 +746,8 @@ class StructuresView : ScriptBehaviour, IConsoleCommandHandler
             m_falling.positions.erase(i - 1);
         }
 
-        SerializedValue data;
-        if (command.drops.items.size() > 0 && data.Store(command))
-            Session::client.Send(data);
+        if (command.drops.items.size() > 0)
+            Session::Send(command);
     }
 
     /// ------------------------------------------ вид ------------------------------------------

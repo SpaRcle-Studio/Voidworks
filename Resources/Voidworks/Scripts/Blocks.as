@@ -54,26 +54,25 @@ class FurnaceDefinition
 
     void Load(JsonValueView@ entry)
     {
-        capacity = Items::GetFloat(entry, "capacity", capacity);
-        chamber = uint(Items::GetFloat(entry, "chamber", float(chamber)));
-        fireTime = Items::GetFloat(entry, "fireTime", fireTime);
-        wallHeating = Items::GetFloat(entry, "wallHeating", wallHeating);
-        wallCooling = Items::GetFloat(entry, "wallCooling", wallCooling);
-        heat = Items::GetFloat(entry, "heat", heat);
-        heatRadius = Items::GetFloat(entry, "heatRadius", heatRadius);
-        heatTemperature = Items::GetFloat(entry, "heatTemperature", heatTemperature);
-        striker = String(entry.Get("striker").GetString());
-        tinder = String(entry.Get("tinder").GetString());
-        if (entry.Has("effect"))
-            effect = String(entry.Get("effect").GetString());
+        capacity = Json::GetFloat(entry, "capacity", capacity);
+        chamber = Json::GetUint(entry, "chamber", chamber);
+        fireTime = Json::GetFloat(entry, "fireTime", fireTime);
+        wallHeating = Json::GetFloat(entry, "wallHeating", wallHeating);
+        wallCooling = Json::GetFloat(entry, "wallCooling", wallCooling);
+        heat = Json::GetFloat(entry, "heat", heat);
+        heatRadius = Json::GetFloat(entry, "heatRadius", heatRadius);
+        heatTemperature = Json::GetFloat(entry, "heatTemperature", heatTemperature);
+        striker = Json::GetText(entry, "striker");
+        tinder = Json::GetText(entry, "tinder");
+        effect = Json::GetText(entry, "effect");
 
         JsonValueView@ list = entry.Get("drafts");
         for (uint i = 0; i < list.GetCount(); ++i) {
             FurnaceDraft draft;
-            draft.rate = Items::GetFloat(list.At(i), "rate", draft.rate);
-            draft.heat = Items::GetFloat(list.At(i), "heat", draft.heat);
-            draft.need = Items::GetFloat(list.At(i), "need", draft.need);
-            draft.leak = Items::GetFloat(list.At(i), "leak", draft.leak);
+            draft.rate = Json::GetFloat(list.At(i), "rate", draft.rate);
+            draft.heat = Json::GetFloat(list.At(i), "heat", draft.heat);
+            draft.need = Json::GetFloat(list.At(i), "need", draft.need);
+            draft.leak = Json::GetFloat(list.At(i), "leak", draft.leak);
             drafts.pushBack(draft);
         }
     }
@@ -83,7 +82,10 @@ class FurnaceDefinition
 
 class ProcessDefinition
 {
+    /// Предмет и то, чем он становится. С content - посуда с таким содержимым (пустой input - любая): она остаётся собой, а
+    /// содержимое варится (Cooking::Heat)
     String input;
+    String content;
     String output;
     uint count = 1;
     /// чем становится сырой глиняный предмет, нагретый раньше, чем высох (Heat::CRACK_TEMPERATURE); пусто - не трескается
@@ -119,34 +121,50 @@ namespace Processes
             JsonValueView@ entry = list.At(i);
 
             ProcessDefinition@ definition = ProcessDefinition();
-            definition.input = String(entry.Get("input").GetString());
-            definition.output = String(entry.Get("output").GetString());
-            if (entry.Has("wetOutput"))
-                definition.wetOutput = String(entry.Get("wetOutput").GetString());
-            if (entry.Has("burntOutput"))
-                definition.burntOutput = String(entry.Get("burntOutput").GetString());
-            definition.count = uint(Items::GetFloat(entry, "count", 1.0f));
-            definition.minTemperature = Items::GetFloat(entry, "minTemperature", definition.minTemperature);
-            definition.maxTemperature = Items::GetFloat(entry, "maxTemperature", definition.maxTemperature);
-            definition.time = Items::GetFloat(entry, "time", definition.time);
-            definition.endurance = Items::GetFloat(entry, "endurance", definition.endurance);
+            definition.input = Json::GetText(entry, "input");
+            definition.content = Json::GetText(entry, "content");
+            definition.output = Json::GetText(entry, "output");
+            definition.wetOutput = Json::GetText(entry, "wetOutput");
+            definition.burntOutput = Json::GetText(entry, "burntOutput");
+            definition.count = Json::GetUint(entry, "count", definition.count);
+            definition.minTemperature = Json::GetFloat(entry, "minTemperature", definition.minTemperature);
+            definition.maxTemperature = Json::GetFloat(entry, "maxTemperature", definition.maxTemperature);
+            definition.time = Json::GetFloat(entry, "time", definition.time);
+            definition.endurance = Json::GetFloat(entry, "endurance", definition.endurance);
 
-            if (Items::Exists(definition.input) && Items::Exists(definition.output))
+            const bool isValid = definition.content.empty() ? Items::Exists(definition.input) && Items::Exists(definition.output)
+                : Contents::Get(definition.content) !is null && (definition.input.empty() || Items::Exists(definition.input));
+            if (isValid)
                 definitions.pushBack(definition);
         }
     }
 
-    /// null - предмет в камере не меняется
-    ProcessDefinition@ Find(const String&in item)
+    /// Первый подходящий. null - предмет в камере не меняется
+    ProcessDefinition@ Find(const String&in item, const ItemData&in data)
     {
         if (!isLoaded)
             Load();
 
+        const String content = data.GetText(ItemKeys::CONTENT);
         for (uint i = 0; i < definitions.size(); ++i) {
-            if (definitions[i].input == item)
+            if (definitions[i].content == content && (definitions[i].input == item || (definitions[i].input.empty() && !content.empty())))
                 return definitions[i];
         }
         return null;
+    }
+
+    ProcessDefinition@ Find(const ItemStack&in stack)
+    {
+        return stack.IsEmpty() ? null : Find(stack.item, stack.data);
+    }
+
+    /// Что выйдет из stack, значением подстановки
+    String GetResultLink(const ProcessDefinition@ process, const ItemStack&in stack)
+    {
+        if (process.content.empty())
+            return Items::GetNameLink(process.output);
+        const ContentDefinition@ heated = Cooking::GetHeated(stack.data);
+        return Items::GetFilledNameLink(stack.item, Contents::GetNameLink(heated is null ? process.content : heated.id));
     }
 }
 
@@ -234,20 +252,11 @@ class BlockRecord
         return stack;
     }
 
-    bool IsEmpty() const
-    {
-        for (uint i = 0; i < content.slots.size(); ++i) {
-            if (!content.slots[i].IsEmpty())
-                return false;
-        }
-        return true;
-    }
-
     /// ------------------------------------------ перекладывание ------------------------------------------
 
-    private bool CanAccept(const BuildPartDefinition@ definition, const String&in item) const
+    private bool CanAccept(const BuildPartDefinition@ definition, const String&in item, const ItemData&in data) const
     {
-        return definition.furnace is null ? definition.IsAccepted(item) : Processes::Find(item) !is null;
+        return definition.furnace is null ? definition.IsAccepted(item) : Processes::Find(item, data) !is null;
     }
 
     private uint GetLimit(const BuildPartDefinition@ definition, const String&in item) const
@@ -279,7 +288,7 @@ class BlockRecord
         ItemData data;
         if (!isBroken) {
             data = content.slots[slot].data;
-            data.KeepOwn(true);
+            data.KeepOwn();
         }
         const float temperature = temperatures[slot];
         Put(slot, item, count, data);
@@ -327,7 +336,7 @@ class BlockRecord
         const uint target = isToBlock ? to - Blocks::FIRST_SLOT : to;
         if ((isToBlock ? !content.IsValidSlot(target) : !inventory.IsValidSlot(target)) || (isFromBlock == isToBlock && source == target))
             return false;
-        if (isToBlock && !CanAccept(definition, stack.item))
+        if (isToBlock && !CanAccept(definition, stack.item, stack.data))
             return false;
 
         const ItemStack present = isToBlock ? GetStack(target) : inventory.slots[target];
@@ -358,7 +367,7 @@ class BlockRecord
         /// обмен: обе стопки целиком и обе помещаются
         if (count < stack.count || count > limit)
             return false;
-        if (isFromBlock && (!CanAccept(definition, present.item) || present.count > GetLimit(definition, present.item)))
+        if (isFromBlock && (!CanAccept(definition, present.item, present.data) || present.count > GetLimit(definition, present.item)))
             return false;
 
         if (isToBlock)
@@ -375,7 +384,7 @@ class BlockRecord
     /// Сколько поместилось
     private uint AddToBlock(const BuildPartDefinition@ definition, const String&in item, uint count, const ItemData&in data)
     {
-        if (!CanAccept(definition, item))
+        if (!CanAccept(definition, item, data))
             return 0;
 
         const uint limit = GetLimit(definition, item);
@@ -487,7 +496,7 @@ class BlockRecord
     /// 0 - это не она или стенки ровные
     float GetHeatGap(uint slot) const
     {
-        const ProcessDefinition@ process = content.slots[slot].IsEmpty() ? null : Processes::Find(content.slots[slot].item);
+        const ProcessDefinition@ process = Processes::Find(content.slots[slot]);
         if (process is null || process.wetOutput.empty() || !PotteryQuality::IsFragile(content.slots[slot].data))
             return 0.0f;
         return Math::Max(furnace.fire - temperatures[slot], 0.0f) / PotteryQuality::GetHeatGap(content.slots[slot].data);
@@ -499,7 +508,7 @@ class BlockRecord
         const float temperature = temperatures[slot] + (furnace.fire - temperatures[slot]) * Furnaces::Approach(dt, Furnaces::ITEM_HEATING);
         temperatures[slot] = temperature;
 
-        const ProcessDefinition@ process = Processes::Find(content.slots[slot].item);
+        const ProcessDefinition@ process = Processes::Find(content.slots[slot]);
         if (process !is null && !process.wetOutput.empty() && temperature > Heat::CRACK_TEMPERATURE
             && Drying::GetMoisture(content.slots[slot].data) > Heat::CRACK_MOISTURE) {
             Turn(slot, process.wetOutput, 1, true);
@@ -529,8 +538,8 @@ class BlockRecord
         if (progress[slot] < process.time)
             return;
 
-        if (Cooking::IsRaw(content.slots[slot].item)) {
-            Cooking::Cook(content.slots[slot]);
+        if (!process.content.empty()) {
+            Cooking::Heat(content.slots[slot].data);
             progress[slot] = 0.0f;
             overheat[slot] = 0.0f;
         }

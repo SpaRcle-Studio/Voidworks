@@ -78,6 +78,12 @@ class InventoryHand
         return m_item;
     }
 
+    /// Ячейка, из которой взято; null - рука пуста
+    const ItemStack@ GetSource() const
+    {
+        return GetStack(m_slot);
+    }
+
     /// Сколько останется в руке, если отпустить кнопку сейчас
     uint GetCount() const
     {

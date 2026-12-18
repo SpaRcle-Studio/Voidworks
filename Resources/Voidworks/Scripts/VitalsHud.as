@@ -15,7 +15,6 @@ class VitalsHudRow
     TextMesh@ label;
     TextMesh@ value;
     Sprite@ track;
-    Sprite@ trail;
     Sprite@ fill;
     TransformRect@ trailRect;
     TransformRect@ fillRect;
@@ -309,16 +308,9 @@ class VitalsHud : ScriptBehaviour
         }
 
         if (object is null) {
-            @object = cast<GameObject>(gameObject.GetScene().InstanceFromFile(Path(rowPrefab)));
+            @object = Prefabs::Instance(m_panel, rowPrefab, name, "UI");
             if (object is null)
                 return null;
-
-            object.SetName(name);
-            object.SetLayer("UI");
-            if (!object.MoveToTree(m_panel)) {
-                object.Destroy();
-                return null;
-            }
         }
 
         TransformRect@ rect = cast<TransformRect>(object.GetTransform());
@@ -346,7 +338,6 @@ class VitalsHud : ScriptBehaviour
 
         VitalsHudRow@ row = VitalsHudRow();
         trackObject.GetComponent(@row.track);
-        trailObject.GetComponent(@row.trail);
         fillObject.GetComponent(@row.fill);
         @row.trailRect = cast<TransformRect>(trailObject.GetTransform());
         @row.fillRect = cast<TransformRect>(fillObject.GetTransform());

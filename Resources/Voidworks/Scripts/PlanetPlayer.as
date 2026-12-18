@@ -120,51 +120,6 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         return a / length;
     }
 
-    /// Поворот вектора вокруг единичной оси на угол в градусах (Родриг)
-    private FVector3 RotateAround(const FVector3&in v, const FVector3&in axis, float degrees)
-    {
-        const float angle = degrees * 0.0174532925f;
-        const float c = Math::Cos(angle);
-        const float s = Math::Sin(angle);
-        return v * c + axis.Cross(v) * s + axis * (axis.Dot(v) * (1.0f - c));
-    }
-
-    /// Кватернион из ортонормированного базиса: локальные X = right, Y = up, Z = forward
-    private Quaternion QuaternionFromBasis(const FVector3&in right, const FVector3&in up, const FVector3&in forward)
-    {
-        Quaternion q;
-        const float trace = right.x + up.y + forward.z;
-        if (trace > 0.0f) {
-            const float s = Math::Sqrt(trace + 1.0f) * 2.0f;
-            q.w = 0.25f * s;
-            q.x = (up.z - forward.y) / s;
-            q.y = (forward.x - right.z) / s;
-            q.z = (right.y - up.x) / s;
-        }
-        else if (right.x > up.y && right.x > forward.z) {
-            const float s = Math::Sqrt(1.0f + right.x - up.y - forward.z) * 2.0f;
-            q.w = (up.z - forward.y) / s;
-            q.x = 0.25f * s;
-            q.y = (up.x + right.y) / s;
-            q.z = (forward.x + right.z) / s;
-        }
-        else if (up.y > forward.z) {
-            const float s = Math::Sqrt(1.0f + up.y - right.x - forward.z) * 2.0f;
-            q.w = (forward.x - right.z) / s;
-            q.x = (up.x + right.y) / s;
-            q.y = 0.25f * s;
-            q.z = (forward.y + up.z) / s;
-        }
-        else {
-            const float s = Math::Sqrt(1.0f + forward.z - right.x - up.y) * 2.0f;
-            q.w = (right.y - up.x) / s;
-            q.x = (forward.x + right.z) / s;
-            q.y = (forward.y + up.z) / s;
-            q.z = 0.25f * s;
-        }
-        return q;
-    }
-
     /// ------------------------------------------ жизненный цикл ------------------------------------------
 
     void Awake()
@@ -274,7 +229,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         const float height = Math::Clamp(view.Dot(m_up), -1.0f, 1.0f);
         m_forward = Norm(view - m_up * height, m_forward);
         const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
-        gameObject.GetTransform().SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
+        gameObject.GetTransform().SetQuaternion(Quaternion::FromBasis(right, m_up, m_forward));
         m_pitch = -Math::Asin(height) * 57.2957795f;
         /// в полёте тангаж берётся из поворота камеры (UpdateUp)
         camera.get().GetTransform().SetRotationXYZ(m_pitch, 0.0f, 0.0f);
@@ -290,7 +245,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 pole = FVector3(0.0f, 1.0f, 0.0f);
         m_forward = Norm(pole - m_up * pole.Dot(m_up), FVector3(0.0f, 0.0f, 1.0f));
         const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
-        transform.SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
+        transform.SetQuaternion(Quaternion::FromBasis(right, m_up, m_forward));
         m_pitch = 0.0f;
     }
 
@@ -330,7 +285,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         PlaceAt(position, up);
         m_forward = Norm(forward - m_up * forward.Dot(m_up), m_forward);
         const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
-        gameObject.GetTransform().SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
+        gameObject.GetTransform().SetQuaternion(Quaternion::FromBasis(right, m_up, m_forward));
         m_pitch = pitch;
 
         m_isPassenger = false;
@@ -471,7 +426,7 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
         PlaceAt(position, m_restoredState.up);
         m_forward = Norm(m_restoredState.forward - m_up * m_restoredState.forward.Dot(m_up), m_forward);
         const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
-        gameObject.GetTransform().SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
+        gameObject.GetTransform().SetQuaternion(Quaternion::FromBasis(right, m_up, m_forward));
         m_pitch = m_restoredState.pitch;
 
         m_restoreTime += dt;
@@ -502,38 +457,8 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
     /// Первое попадание луча не в сетевой объект: на точке появления могут стоять другие игроки
     bool FindGround(const FVector3&in origin, const FVector3&in direction, float length, FVector3&out ground)
     {
-        FVector3 start = origin;
-        float remaining = length;
-
-        for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
-            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, LayerMask());
-            if (result is null || !result.hasValue())
-                return false;
-
-            RayCastHit@ hit = result.get();
-            if (!IsNetworkObject(hit.GetSceneObject())) {
-                ground = hit.position;
-                return true;
-            }
-
-            const float skip = hit.distance + 0.05f;
-            start = start + direction * skip;
-            remaining -= skip;
-        }
-
-        return false;
-    }
-
-    private bool IsNetworkObject(SceneObject@ object)
-    {
-        if (object is null)
-            return false;
-
-        if (object.GetComponent("NetworkObject") !is null)
-            return true;
-
-        SceneObject@ root = object.GetRoot();
-        return root !is null && root.GetComponent("NetworkObject") !is null;
+        FVector3 normal;
+        return WorldRay::Cast(origin, direction, length, ground, normal);
     }
 
     private FVector3 GetGravity(const FVector3&in position)
@@ -735,10 +660,10 @@ class PlanetPlayer : ScriptBehaviour, IConsoleCommandHandler
             mouseDrag.y = 0.0f;
         }
         const float sensitivity = mouseSensitivity * GameSettings::Get().mouseSensitivity;
-        m_forward = Norm(RotateAround(m_forward, m_up, mouseDrag.x * sensitivity), m_forward);
+        m_forward = Norm(Geometry::RotateAround(m_forward, m_up, mouseDrag.x * sensitivity), m_forward);
 
         const FVector3 right = Norm(m_up.Cross(m_forward), FVector3(1.0f, 0.0f, 0.0f));
-        transform.SetQuaternion(QuaternionFromBasis(right, m_up, m_forward));
+        transform.SetQuaternion(Quaternion::FromBasis(right, m_up, m_forward));
 
         m_pitch += mouseDrag.y * sensitivity;
         if (m_pitch < -89.0f) m_pitch = -89.0f;

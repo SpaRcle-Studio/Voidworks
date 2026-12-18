@@ -64,13 +64,6 @@ namespace Prologue
         const float length = value.Length();
         return length < 0.000001f ? fallback : value / length;
     }
-
-    FVector3 RotateAround(const FVector3&in value, const FVector3&in axis, float degrees)
-    {
-        const float angle = degrees / DEGREES;
-        const float c = Math::Cos(angle);
-        return value * c + axis.Cross(value) * Math::Sin(angle) + axis * (axis.Dot(value) * (1.0f - c));
-    }
 }
 
 class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
@@ -270,9 +263,7 @@ class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
     private void RequestIteration()
     {
         IterationRequest request;
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
     private void SetPhase(int phase)
@@ -631,7 +622,7 @@ class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
         /// окно поворачивается к базе, потом к Земле
         const float toBase = Prologue::Ramp(flight, 0.2f, 2.6f);
         const FVector3 baseDirection = Prologue::Norm(origin + along * (railStart * 0.4f) - offset, -along);
-        FVector3 forward = Prologue::RotateAround(railForward, up, 180.0f * toBase);
+        FVector3 forward = Geometry::RotateAround(railForward, up, 180.0f * toBase);
         forward = Prologue::Norm(forward + (baseDirection - forward) * (toBase * toBase), forward);
 
         CelestialBody@ earth = m_system.FindBodyByName(earthBody);
@@ -640,7 +631,7 @@ class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
         const float turnStart = launchDuration - launchDelay - exitTime - 2.9f;
         const float toEarth = Prologue::Ramp(flight, turnStart, turnStart + 5.0f);
         if (toEarth > 0.0f) {
-            const FVector3 turned = Prologue::RotateAround(baseDirection, up, 180.0f * toEarth);
+            const FVector3 turned = Geometry::RotateAround(baseDirection, up, 180.0f * toEarth);
             forward = Prologue::Norm(turned + (earthDirection - turned) * (toEarth * toEarth), turned);
         }
         SetPose(offset, forward, up);
@@ -702,11 +693,11 @@ class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
         const FVector3 axis = Prologue::Norm(m_cruiseOutward.Cross(endOutward), m_cruiseUp);
         const float angle = Math::Acos(Math::Clamp(m_cruiseOutward.Dot(endOutward), -1.0f, 1.0f)) * Prologue::DEGREES;
         const float turn = Prologue::Ramp(t, 0.2f, 1.0f);
-        const FVector3 outward = Prologue::RotateAround(m_cruiseOutward, axis, angle * turn);
+        const FVector3 outward = Geometry::RotateAround(m_cruiseOutward, axis, angle * turn);
 
-        const FVector3 carriedUp = Prologue::RotateAround(m_cruiseUp, axis, angle);
+        const FVector3 carriedUp = Geometry::RotateAround(m_cruiseUp, axis, angle);
         const float twist = Math::Atan2(carriedUp.Cross(endUp).Dot(endOutward), carriedUp.Dot(endUp)) * Prologue::DEGREES;
-        const FVector3 up = Prologue::RotateAround(Prologue::RotateAround(m_cruiseUp, axis, angle * turn), outward, twist * turn);
+        const FVector3 up = Geometry::RotateAround(Geometry::RotateAround(m_cruiseUp, axis, angle * turn), outward, twist * turn);
         SetPose(outward * distance, -outward, up);
 
         m_shake = 0.0f;
@@ -816,7 +807,7 @@ class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
     private FVector3 GetHeading(const FVector3&in up, float degrees) const
     {
         const FVector3 north = Prologue::Norm(FVector3(0.0f, 1.0f, 0.0f) - up * up.y, FVector3(0.0f, 0.0f, 1.0f));
-        return Prologue::RotateAround(north, up, degrees);
+        return Geometry::RotateAround(north, up, degrees);
     }
 
     /// left - доля спуска, которая осталась
@@ -846,7 +837,7 @@ class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
         const float roll = 3.5f * Math::Sin(m_time * 0.63f + 1.0f) * calm;
 
         const FVector3 forward = level * Math::Cos(tilt) - up * Math::Sin(tilt);
-        const FVector3 tilted = Prologue::RotateAround(up * Math::Cos(tilt) + level * Math::Sin(tilt), forward, roll);
+        const FVector3 tilted = Geometry::RotateAround(up * Math::Cos(tilt) + level * Math::Sin(tilt), forward, roll);
         SetPose(up * (radius + m_groundAltitude + height + Capsule::CENTER_HEIGHT - Capsule::EMBED), forward, tilted);
     }
 
@@ -1073,7 +1064,7 @@ class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
         if (m_isFull) {
             const FVector3 center = m_system.GetReferenceCenter();
             for (int i = 0; i < 3; ++i) {
-                const FVector3 side = Prologue::RotateAround(m_forward, m_up, 38.0f + float(i) * 22.0f);
+                const FVector3 side = Geometry::RotateAround(m_forward, m_up, 38.0f + float(i) * 22.0f);
                 FVector3 ground;
                 if (!m_player.FindGround(center + m_position + side * (3.2f + float(i % 2) * 0.9f) + m_up * 1.5f, -m_up, 6.0f, ground))
                     continue;
@@ -1087,9 +1078,7 @@ class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
             }
         }
 
-        SerializedValue data;
-        if (data.Store(landed))
-            Session::client.Send(data);
+        Session::Send(landed);
         m_isLandingSent = true;
     }
 
@@ -1143,7 +1132,7 @@ class PrologueDirector : ScriptBehaviour, IArrival, IConsoleCommandHandler
         if (m_time < 4.2f)
             return;
 
-        const FVector3 forward = Prologue::RotateAround(m_forward, m_up, m_yaw);
+        const FVector3 forward = Geometry::RotateAround(m_forward, m_up, m_yaw);
         const FVector3 position = m_system.GetReferenceCenter() + m_position;
         const FVector3 up = m_up;
         const float pitch = m_pitch;

@@ -11,11 +11,6 @@ namespace Tooltip
         if (view !is null && target !is null)
             view.Show(target, title, text);
     }
-
-    void ShowItem(TransformRect@ target, const String&in item, const ItemData&in data)
-    {
-        Show(target, Localization::Get(Items::GetNameId(item)), String::Join(Items::DescribeProperties(item, data), "\n"));
-    }
 }
 
 class ItemTooltip : ScriptBehaviour

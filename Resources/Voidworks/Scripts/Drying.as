@@ -44,11 +44,16 @@ namespace Drying
         return data;
     }
 
-    /// false - предмет и так сухой
+    void MakeFresh(ItemData& data)
+    {
+        data.SetInteger(ItemKeys::MOISTURE, FULL);
+    }
+
+    /// false - предмет и так сухой или его описания нет: состояние неизвестного предмета не меняется
     bool Dry(const String&in item, ItemData& data, float seconds)
     {
         const int64 moisture = data.IsEmpty() ? 0 : data.GetInteger(ItemKeys::MOISTURE);
-        if (moisture <= 0)
+        if (moisture <= 0 || !Items::Exists(item))
             return false;
 
         ItemDefinition@ definition = Items::Get(item);

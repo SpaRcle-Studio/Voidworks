@@ -66,13 +66,13 @@ def PotIsCookedOnCampfire(session):
     session.WINDOW_SIZE = (1600, 900)
     host = LaunchHost(session, Port())
     host.Console("time 11")
-    Give(session, host, "pot_water", "rye_grain 4", "bolete 3", "campfire")
+    Give(session, host, "pot:water", "rye_grain 4", "bolete 3", "campfire")
 
     session.Step("food is dragged onto the pot")
     host.Key("Tab")
     host.WaitSeconds(0.5)
     DragStack(host, 1, 0)
-    session.Eventually(lambda: host.Console("inventory").startswith("pot_cooking x1 content rye_grain rye_grain rye_grain rye_grain"), timeout=10,
+    session.Eventually(lambda: host.Console("inventory").startswith("pot:raw_food x1 pieces rye_grain rye_grain rye_grain rye_grain"), timeout=10,
                        message=f"the grain is not in the pot: {host.Console('inventory')}")
     DragStack(host, 2, 0)
     session.Eventually(lambda: "bolete x1" in host.Console("inventory"), timeout=10, message=f"a pot holds six pieces: {host.Console('inventory')}")
@@ -81,8 +81,8 @@ def PotIsCookedOnCampfire(session):
     host.Key("Tab")
 
     session.Step("it can be taken back")
-    Use(session, host, "pot_cooking", "rye_grain x4")
-    session.Expect("pot_water" in host.Console("inventory") and "bolete x3" in host.Console("inventory"), f"something is lost: {host.Console('inventory')}")
+    Use(session, host, "pot:raw_food", "rye_grain x4")
+    session.Expect("pot:water" in host.Console("inventory") and "bolete x3" in host.Console("inventory"), f"something is lost: {host.Console('inventory')}")
 
     session.Step("porridge on the campfire")
     host.Key("Tab")
@@ -93,22 +93,22 @@ def PotIsCookedOnCampfire(session):
     DragStack(host, slots.index("bolete"), 0)
     host.WaitSeconds(0.5)
     host.Key("Tab")
-    PutFire(session, host, "pot_cooking")
+    PutFire(session, host, "pot:raw_food")
     session.Screenshot("host", "fire")
     host.Key("R")
-    session.Eventually(lambda: host.Console("inventory").startswith("pot_porridge"), timeout=10, message=f"not porridge: {host.Console('inventory')}")
+    session.Eventually(lambda: host.Console("inventory").startswith("pot:porridge"), timeout=10, message=f"not porridge: {host.Console('inventory')}")
 
     session.Step("three servings, the pot remains")
     host.Console("vitals hunger 20")
     host.Console("vitals warmth 50")
-    Use(session, host, "pot_porridge", "servings 2")
+    Use(session, host, "pot:porridge", "servings 2")
     # 4 x 12 + 2 x 11, ten percent more for two kinds, a third of it
     session.Eventually(lambda: 43 <= Vital(host, "hunger") <= 47, timeout=5, message=f"wrong food: {host.Console('vitals')}")
     session.Expect(Vital(host, "warmth") >= 58, f"porridge does not warm: {host.Console('vitals')}")
     session.Expect("use.bolete" in host.Console("journal"), "the mushroom is not identified")
     session.Expect("sick" not in host.Console("vitals"), "porridge is poisonous")
-    Use(session, host, "pot_porridge", "servings 1")
-    Use(session, host, "pot_porridge", "pot x1")
+    Use(session, host, "pot:porridge", "servings 1")
+    Use(session, host, "pot:porridge", "pot x1")
 
 
 @scenario(timeout=400, tags=["voidworks", "food", "cooking", "blocks"], project=PROJECT, scene=PLANET)
@@ -123,7 +123,7 @@ def PotIsCookedInFurnace(session):
         session.Eventually(lambda: host.Console("structures").startswith("structures: 1"), timeout=10, message="no structure")
 
     session.Step("a pot of roots goes into the chamber with its food")
-    Give(session, host, "pot_water", "cattail_root 3", "wild_carrot 2", "log 2", "flint 1", "fiber 3")
+    Give(session, host, "pot:water", "cattail_root 3", "wild_carrot 2", "log 2", "flint 1", "fiber 3")
     host.Key("Tab")
     host.WaitSeconds(0.5)
     DragStack(host, 1, 0)
@@ -137,7 +137,7 @@ def PotIsCookedInFurnace(session):
     host.Console("block furnace open")
     session.Eventually(lambda: "open" in host.Console("block furnace"), timeout=10, message="the furnace did not open")
     host.Console("block furnace move 0 3000")
-    session.Eventually(lambda: "pot_cooking x1" in host.Console("block furnace"), timeout=10, message=f"not in the furnace: {host.Console('block furnace')}")
+    session.Eventually(lambda: "pot:raw_food x1" in host.Console("block furnace"), timeout=10, message=f"not in the furnace: {host.Console('block furnace')}")
     host.Console("block furnace light")
     session.Eventually(lambda: ", lit," in host.Console("block furnace"), timeout=10, message="the furnace is not lit")
     host.WaitSeconds(0.5)
@@ -145,12 +145,12 @@ def PotIsCookedInFurnace(session):
 
     session.Step("stew")
     host.Console("timescale 20")
-    session.Eventually(lambda: "pot_stew x1" in host.Console("block furnace"), timeout=60, message=f"no stew: {host.Console('block furnace')}")
+    session.Eventually(lambda: "pot:stew x1" in host.Console("block furnace"), timeout=60, message=f"no stew: {host.Console('block furnace')}")
     host.Console("timescale 1")
     host.Console("block furnace move 1000 3000")
-    session.Eventually(lambda: "pot_stew x1" in host.Console("inventory"), timeout=10, message=f"the stew is lost: {host.Console('inventory')}")
+    session.Eventually(lambda: "pot:stew x1" in host.Console("inventory"), timeout=10, message=f"the stew is lost: {host.Console('inventory')}")
     output = host.Console("inventory")
-    session.Expect("content cattail_root cattail_root cattail_root wild_carrot wild_carrot" in output and "servings 3" in output, f"wrong stew: {output}")
+    session.Expect("pieces cattail_root cattail_root cattail_root wild_carrot wild_carrot" in output and "servings" not in output, f"wrong stew: {output}")
 
 
 @scenario(timeout=400, tags=["voidworks", "food", "cooking"], project=PROJECT, scene=PLANET)
@@ -160,7 +160,7 @@ def DeathCapIsNotCookedAway(session):
     host.Console("time 11")
 
     session.Step("one death cap among boletes")
-    Give(session, host, "pot_water", "bolete 5", "death_cap 1", "campfire")
+    Give(session, host, "pot:water", "bolete 5", "death_cap 1", "campfire")
     host.Key("Tab")
     host.WaitSeconds(0.5)
     DragStack(host, 1, 0)
@@ -168,12 +168,12 @@ def DeathCapIsNotCookedAway(session):
     DragStack(host, 2, 0)
     session.Eventually(lambda: "bolete death_cap" in host.Console("inventory"), timeout=10, message=f"not in the pot: {host.Console('inventory')}")
     host.Key("Tab")
-    PutFire(session, host, "pot_cooking")
+    PutFire(session, host, "pot:raw_food")
     host.Key("R")
-    session.Eventually(lambda: host.Console("inventory").startswith("pot_mushroom_soup"), timeout=10, message=f"not soup: {host.Console('inventory')}")
+    session.Eventually(lambda: host.Console("inventory").startswith("pot:mushroom_soup"), timeout=10, message=f"not soup: {host.Console('inventory')}")
 
     session.Step("the soup kills")
-    Use(session, host, "pot_mushroom_soup", "servings 2")
+    Use(session, host, "pot:mushroom_soup", "servings 2")
     session.Eventually(lambda: "sick 2" in host.Console("vitals"), timeout=5, message=f"not poisoned: {host.Console('vitals')}")
     session.Expect("use.death_cap" in host.Console("journal"), "the death cap is not identified")
     session.Screenshot("host", "poisoned")

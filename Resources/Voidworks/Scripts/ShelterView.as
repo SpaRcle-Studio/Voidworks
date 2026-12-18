@@ -80,8 +80,6 @@ class ShelterView : IConsoleCommandHandler
     private String m_description;
     private float m_noticeTimer = 0.0f;
 
-    private LayerMask m_anyLayers;
-
     void Init(StructuresView@ structures)
     {
         @m_structures = structures;
@@ -273,24 +271,7 @@ class ShelterView : IConsoleCommandHandler
     private bool IsWindBlocked(const FVector3&in player, const FVector3&in direction) const
     {
         /// луч начинается у края капсулы игрока
-        FVector3 start = player + direction * Structures::PLAYER_EDGE;
-        float remaining = windbreakDistance;
-        for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
-            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, m_anyLayers);
-            if (result is null || !result.hasValue())
-                return false;
-
-            RayCastHit@ hit = result.get();
-            SceneObject@ object = hit.GetSceneObject();
-            SceneObject@ root = object !is null ? object.GetRoot() : null;
-            if (object is null || (object.GetComponent("NetworkObject") is null && (root is null || root.GetComponent("NetworkObject") is null)))
-                return true;
-
-            const float skip = hit.distance + 0.05f;
-            start = start + direction * skip;
-            remaining -= skip;
-        }
-        return false;
+        return WorldRay::IsHit(player + direction * Structures::PLAYER_EDGE, direction, windbreakDistance);
     }
 
     /// ------------------------------------------ тексты ------------------------------------------

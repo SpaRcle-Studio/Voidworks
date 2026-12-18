@@ -267,10 +267,10 @@ def RyeGrain():
     return Merge(Balls("grain", grains, rings=3, sides=5), Paint(pile, "ear"))
 
 
-# ------------------------------------------------ pots ------------------------------------------------
+# ------------------------------------------------ food in a vessel ------------------------------------------------
 
 def Filling(color, pieces, seed):
-    """The surface of the food in a pot and pieces in it: (color, count, size, squash)"""
+    """The surface of the food and pieces in it: (color, count, size, squash)"""
     rng = random.Random(seed)
     surface = pottery.Water()
     parts = [Paint(surface, color)]
@@ -279,18 +279,10 @@ def Filling(color, pieces, seed):
         balls = []
         for _ in range(count):
             distance, angle = 0.068 * math.sqrt((index + 0.4) / sum(p[1] for p in pieces)), index * 2.4 + seed
-            balls.append(((distance * math.cos(angle), pottery.WATER_HEIGHT + size * 0.15, distance * math.sin(angle)), size * rng.uniform(0.85, 1.15), squash))
+            balls.append(((distance * math.cos(angle), size * 0.15, distance * math.sin(angle)), size * rng.uniform(0.85, 1.15), squash))
             index += 1
         parts.append(Balls(piece, balls, rings=4, sides=7))
     return Merge(*parts)
-
-
-def InBowl(filling):
-    """The same food on the surface of a bowl"""
-    height, radius = pottery.BOWL_FILL
-    scale = radius / pottery.WATER_RADIUS
-    filling.positions = [(x * scale, height + (y - pottery.WATER_HEIGHT) * scale, z * scale) for x, y, z in filling.positions]
-    return filling
 
 
 def SavePalette():
@@ -319,14 +311,14 @@ def Build():
         ("DeathCap", "death_cap", DeathCap()), ("FlyAgaric", "fly_agaric", FlyAgaric()), ("CattailRoot", "cattail_root", CattailRoot()),
         ("WildCarrot", "wild_carrot", CarrotRoot()), ("RyeGrain", "rye_grain", RyeGrain()),
     ]
-    pots = [
-        ("PotCooking", "pot_fill_cooking", Filling("water", [("carrot", 4, 0.016, (1.0, 0.8, 0.8)), ("cream", 4, 0.015, (1.0, 0.7, 1.0)), ("grain", 5, 0.008, (1.0, 0.5, 0.5))], 1)),
-        ("PotPorridge", "pot_fill_porridge", Filling("porridge", [("cream", 12, 0.013, (1.2, 0.45, 0.9)), ("grain", 9, 0.007, (1.0, 0.6, 0.6))], 2)),
-        ("PotMushroomSoup", "pot_fill_mushroom", Filling("broth", [("bolete", 5, 0.017, (1.0, 0.45, 1.0)), ("cream", 6, 0.013, (1.0, 0.5, 0.7))], 3)),
-        ("PotStew", "pot_fill_stew", Filling("stew", [("carrot", 7, 0.015, (1.0, 0.7, 0.8)), ("leaf", 5, 0.007, (1.0, 0.4, 1.0))], 4)),
-        ("PotCompote", "pot_fill_compote", Filling("compote", [("berry", 11, 0.011, (1.0, 0.8, 1.0))], 5)),
+    contents = [
+        ("RawFood", "raw_food", Filling("water", [("carrot", 4, 0.016, (1.0, 0.8, 0.8)), ("cream", 4, 0.015, (1.0, 0.7, 1.0)), ("grain", 5, 0.008, (1.0, 0.5, 0.5))], 1)),
+        ("Porridge", "porridge", Filling("porridge", [("cream", 12, 0.013, (1.2, 0.45, 0.9)), ("grain", 9, 0.007, (1.0, 0.6, 0.6))], 2)),
+        ("MushroomSoup", "mushroom_soup", Filling("broth", [("bolete", 5, 0.017, (1.0, 0.45, 1.0)), ("cream", 6, 0.013, (1.0, 0.5, 0.7))], 3)),
+        ("Stew", "stew", Filling("stew", [("carrot", 7, 0.015, (1.0, 0.7, 0.8)), ("leaf", 5, 0.007, (1.0, 0.4, 1.0))], 4)),
+        ("Compote", "compote", Filling("compote", [("berry", 11, 0.011, (1.0, 0.8, 1.0))], 5)),
     ]
-    for _, model, mesh in items + pots:
+    for _, model, mesh in items:
         mesh.Save(model)
 
     sites.PREFABS = os.path.join(RESOURCES, "Prefabs", "Items")
@@ -334,12 +326,11 @@ def Build():
     entity = 7340032000000740000
     for index, (name, model, _) in enumerate(items):
         sites.Prefab(name, entity + index * 20, [(name, model, "Items/WildFood")])
-    for index, (name, model, _) in enumerate(pots):
-        sites.Prefab(name, entity + 400 + index * 20, [("Pot", "pot", "Pottery/FiredClay"), ("Food", model, "Items/WildFood")])
-    for index, (name, model, mesh) in enumerate(pots[1:]):
-        bowl = model.replace("pot_fill", "bowl_fill")
-        InBowl(mesh).Save(bowl)
-        sites.Prefab(name.replace("Pot", "Bowl"), entity + 500 + index * 20, [("Pot", "bowl", "Pottery/FiredClay"), ("Food", bowl, "Items/WildFood")])
+
+    pottery.SetContents()
+    for index, (name, model, mesh) in enumerate(contents):
+        mesh.Save(model)
+        sites.Prefab(name, entity + 400 + index * 20, [("Surface", model, "Items/WildFood")])
 
 
 if __name__ == "__main__":

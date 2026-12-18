@@ -177,9 +177,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
 
             Apply(edit);
 
-            SerializedValue data;
-            if (data.Store(edit))
-                Session::client.Send(data);
+            Session::Send(edit);
         }
 
         const FVector3 local = terrain.ToTerrainSpace(point);
@@ -346,6 +344,10 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         }
         m_appliedEdits.clear();
         m_waterTime = 0.0f;
+        m_yieldItems.clear();
+        m_yieldAmounts.clear();
+        m_fillCredit = 0.0f;
+        m_fillItem = "";
 
         @m_resetWater = PlanetWater::Find(m_system);
         if (m_resetWater !is null) {
@@ -492,8 +494,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         TerrainEditsRequest request;
         request.body = bodyName;
 
-        SerializedValue data;
-        if (!data.Store(request) || !Session::client.Send(data))
+        if (!Session::Send(request))
             return;
 
         m_subscribedBody = bodyName;
@@ -576,9 +577,7 @@ class TerrainDigger : ScriptBehaviour, IConsoleCommandHandler
         Apply(command);
         Structures::OnTerrainEdited(command.position, command.radius);
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
 
         Sounds::PlayNext("dig", 0.6f);
         if (isAdditive)

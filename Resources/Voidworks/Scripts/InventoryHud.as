@@ -17,6 +17,9 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
     float backpackOffset = -13.0f;
     /// высота подсказки над низом экрана во время лепки: на обычном месте она закрыла бы сосуд
     float potteryPromptHeight = 137.0f;
+    /// состояния предметов меняются и без ревизии инвентаря (горячее остывает): ячейки и подсказка сверяются раз в столько
+    /// секунд
+    float refreshInterval = 0.5f;
 
     private SlotsView m_slots;
     private InventoryHand m_hand;
@@ -25,13 +28,21 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
     private uint m_shownRevision = 0;
     private uint m_shownHand = 0;
     private bool m_areSlotsShown = false;
+    private float m_refreshTimer = 0.0f;
     private int m_testHover = -1;
 
+    /// подсказка предмета в ячейке m_tipSlot, собранная при этих ревизиях
+    private int m_tipSlot = -1;
+    private uint m_tipRevision = 0;
+    private uint m_tipBlockRevision = 0;
+    private uint m_tipTexts = 0;
+    private String m_tipTitle;
+    private String m_tipText;
+
     private UIButton@ m_sortButton;
-    private Sprite@ m_heldIcon;
+    private ItemIcon m_heldIcon;
     private TextMesh@ m_heldCount;
     private TextMesh@ m_heldName;
-    private String m_shownHeldItem;
 
     private bool m_isHotbarShown = true;
     private bool m_isBackpackShown = true;
@@ -47,8 +58,8 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
     {
         /// хендлы на нативные объекты после перезагрузки скриптов null - ячейки находятся заново по именам
         m_slots.Clear();
-        @m_heldIcon = null;
-        m_shownHeldItem = "";
+        @m_heldCount = null;
+        m_tipSlot = -1;
         m_hand.Clear();
         ConsoleCommands::Register("hover", "hover <slot>", "pretend the cursor is over an inventory slot, -1 - the real cursor", this);
     }
@@ -103,6 +114,13 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
+        m_refreshTimer -= dt;
+        const bool isRefreshed = m_refreshTimer <= 0.0f;
+        if (isRefreshed) {
+            m_refreshTimer = refreshInterval;
+            m_tipSlot = -1;
+        }
+
         if (isOpen)
             HandleMouse(inventory, outsideButton, dt);
         else
@@ -110,7 +128,7 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
         ShowHeld();
 
         const uint revision = inventory.GetRevision();
-        if (m_areSlotsShown && inventory is m_shownInventory && revision == m_shownRevision && m_hand.GetRevision() == m_shownHand)
+        if (!isRefreshed && m_areSlotsShown && inventory is m_shownInventory && revision == m_shownRevision && m_hand.GetRevision() == m_shownHand)
             return;
 
         for (uint i = 0; i < m_slots.GetCount(); ++i)
@@ -182,8 +200,20 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
         const bool isOwn = hovered < int(Blocks::FIRST_SLOT);
         SlotView@ view = isOwn ? m_slots.Get(uint(hovered)) : Blocks::hud.GetSlot(hovered);
         const ItemStack@ stack = m_hand.GetStack(hovered);
-        if (view !is null && stack !is null && stack.count > 0)
-            Tooltip::ShowItem(view.GetRect(), stack.item, stack.data);
+        if (view is null || stack is null || stack.count == 0)
+            return;
+
+        const uint blockRevision = Blocks::local is null ? 0 : Blocks::local.GetRevision();
+        if (hovered != m_tipSlot || inventory.GetRevision() != m_tipRevision || blockRevision != m_tipBlockRevision
+            || Knowledge::GetTextRevision() != m_tipTexts) {
+            m_tipSlot = hovered;
+            m_tipRevision = inventory.GetRevision();
+            m_tipBlockRevision = blockRevision;
+            m_tipTexts = Knowledge::GetTextRevision();
+            m_tipTitle = Items::GetName(stack.item, stack.data);
+            m_tipText = String::Join(ItemInfo::Describe(stack.item, stack.data), "\n");
+        }
+        Tooltip::Show(view.GetRect(), m_tipTitle, m_tipText);
     }
 
     /// Своя ячейка или ячейка открытого блока в этом состоянии, -1 - нет
@@ -200,27 +230,22 @@ class InventoryHud : ScriptBehaviour, IConsoleCommandHandler
         if (object is null)
             return;
 
-        if (m_heldIcon is null) {
-            object.GetOrCreateChild("Icon").GetComponent(@m_heldIcon);
-            @m_heldCount = Menu::FindText(object, "Count");
+        if (m_heldCount is null) {
             @m_heldName = Menu::FindText(object, "Name");
-            if (m_heldIcon is null || m_heldCount is null || m_heldName is null)
+            TextMesh@ count = Menu::FindText(object, "Count");
+            if (count is null || m_heldName is null || !m_heldIcon.Initialize(object))
                 return;
+            @m_heldCount = count;
         }
 
         m_isHeldShown = SetShown(object, m_hand.HasStack(), m_isHeldShown);
-        if (!m_hand.HasStack())
+        if (!m_hand.HasStack() || m_hand.GetRevision() == m_shownHand)
             return;
 
-        if (!(m_shownHeldItem == m_hand.GetItem())) {
-            m_shownHeldItem = m_hand.GetItem();
-            ItemDefinition@ definition = Items::Get(m_shownHeldItem);
-            const bool hasIcon = definition !is null && !definition.icon.empty() && m_heldIcon.SetTexturePath(Path(definition.icon));
-            m_heldIcon.GetGameObject().SetEnabled(hasIcon);
-            m_heldName.SetTextId(hasIcon ? "" : Items::GetShortNameId(m_shownHeldItem));
-        }
-        if (m_hand.GetRevision() != m_shownHand)
-            m_heldCount.text = Slots::DescribeCount(m_hand.GetCount());
+        const ItemStack@ source = m_hand.GetSource();
+        const bool hasIcon = source is null ? m_heldIcon.Show(m_hand.GetItem()) : m_heldIcon.Show(m_hand.GetItem(), source.data);
+        m_heldName.SetTextId(hasIcon ? "" : Items::GetShortNameId(m_hand.GetItem()));
+        m_heldCount.text = Slots::DescribeCount(m_hand.GetCount());
     }
 
     bool OnConsoleCommand(const String&in command, const String&in arguments, String&out output)

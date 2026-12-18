@@ -156,8 +156,6 @@ class WorldSounds : ScriptBehaviour, IConsoleCommandHandler
     private float m_swimTimer = 0.0f;
     private bool m_wasInWater = false;
     private String m_ground;
-    /// нативный объект: временный LayerMask() создавался бы в куче на каждый шаг
-    private LayerMask m_anyLayers;
     private bool m_isReady = false;
 
     void Awake()
@@ -440,34 +438,20 @@ class WorldSounds : ScriptBehaviour, IConsoleCommandHandler
     {
         Transform@ transform = gameObject.GetTransform();
         const FVector3 down = transform.TransformDirection(FVector3(0.0f, -1.0f, 0.0f));
-        FVector3 start = transform.GetGlobalTranslation();
-        float remaining = 3.0f;
+        FVector3 position;
+        FVector3 normal;
+        SceneObject@ object;
+        if (!WorldRay::Cast(transform.GetGlobalTranslation(), down, 3.0f, position, normal, object))
+            return "grass";
 
-        for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
-            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, down, remaining, m_anyLayers);
-            if (result is null || !result.hasValue())
-                return "grass";
-
-            RayCastHit@ hit = result.get();
-            SceneObject@ object = hit.GetSceneObject();
-            SceneObject@ root = object is null ? null : object.GetRoot();
-            if (object !is null && (object.GetComponent("NetworkObject") !is null || (root !is null && root.GetComponent("NetworkObject") !is null))) {
-                const float skip = hit.distance + 0.05f;
-                start = start + down * skip;
-                remaining -= skip;
-                continue;
-            }
-
-            Structure@ structure = Structures::local is null ? null : Structures::local.FindByObject(object);
-            if (structure !is null) {
-                BuildShape@ shape = structure.grid.FindPartAt(structure.ToGrid(Structures::local.GetBodyOrigin(), hit.position + down * 0.01f));
-                return shape is null ? "wood" : shape.definition.sound;
-            }
-
-            Terrain@ terrain = TerrainEdits::GetTerrain();
-            return terrain is null ? "stone" : GetSound(terrain, hit.position);
+        Structure@ structure = Structures::local is null ? null : Structures::local.FindByObject(object);
+        if (structure !is null) {
+            BuildShape@ shape = structure.grid.FindPartAt(structure.ToGrid(Structures::local.GetBodyOrigin(), position + down * 0.01f));
+            return shape is null ? "wood" : shape.definition.sound;
         }
-        return "grass";
+
+        Terrain@ terrain = TerrainEdits::GetTerrain();
+        return terrain is null ? "stone" : GetSound(terrain, position);
     }
 
     private String GetSound(Terrain@ terrain, const FVector3&in position) const

@@ -39,12 +39,11 @@ namespace PrologueTexts
             JsonValueView@ entry = list.At(i);
 
             PrologueLine line;
-            line.at = Items::GetFloat(entry, "at", 0.0f);
-            line.duration = Items::GetFloat(entry, "duration", 0.0f);
-            line.pause = Items::GetFloat(entry, "pause", 1.0f);
-            if (entry.Has("time"))
-                line.time = String(entry.Get("time").GetString());
-            line.textId = String(entry.Get("text").GetString());
+            line.at = Json::GetFloat(entry, "at");
+            line.duration = Json::GetFloat(entry, "duration");
+            line.pause = Json::GetFloat(entry, "pause", 1.0f);
+            line.time = Json::GetText(entry, "time");
+            line.textId = Json::GetText(entry, "text");
             lines.pushBack(line);
         }
         return lines;

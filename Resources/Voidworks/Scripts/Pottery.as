@@ -270,7 +270,7 @@ class PotteryView : ScriptBehaviour, IConsoleCommandHandler
         if (!m_item.empty() && PlayerItems::local !is null && m_shapeIndex >= 0) {
             const PotteryShapeDefinition@ shape = PotteryShapes::Get(m_shapeIndex);
             ItemData data;
-            data.SetInteger(ItemKeys::MOISTURE, Drying::FULL);
+            Drying::MakeFresh(data);
             data.SetText(ItemKeys::FORM, PotteryForms::Write(m_wall));
             data.SetInteger(ItemKeys::EVENNESS, int64(m_measure.evenness));
             data.SetInteger(ItemKeys::CAPACITY, int64(m_measure.capacity * 1000.0f));
@@ -595,7 +595,7 @@ class PotteryView : ScriptBehaviour, IConsoleCommandHandler
         if (wasSmoothing && !m_isSmoothing)
             Recognize();
         if (m_isSmoothing) {
-            if (input.GetMouseDown(MouseCode::MouseRight))
+            if (!wasSmoothing)
                 m_fingerHeight = GetRimHeight() * 0.5f;
             Smooth(drag);
             return;

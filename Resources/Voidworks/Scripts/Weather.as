@@ -362,7 +362,7 @@ class Weather : ScriptBehaviour, IConsoleCommandHandler
     {
         if (prefab.empty())
             return null;
-        return WorldContent::GetOrInstance(gameObject, prefab, name, "Particles", "ParticleSystem");
+        return Prefabs::GetOrInstance(gameObject, prefab, name, "Particles", "ParticleSystem");
     }
 
     private void RebuildSystems()

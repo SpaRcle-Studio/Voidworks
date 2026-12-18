@@ -103,11 +103,6 @@ class RoomScan
         AddCell(cell, -1);
     }
 
-    bool IsFinished() const
-    {
-        return m_isFinished;
-    }
-
     /// null - помещения нет
     Room@ GetRoom() const
     {

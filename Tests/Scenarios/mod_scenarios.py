@@ -1,11 +1,13 @@
 """Mods: the mods of Tests/Mods add and change content, the core works without any mod."""
 
 import os
+import re
 import shutil
+import time
 
 from srengine_automation import scenario
 
-from voidworks_common import PLANET, PROJECT, Port, WaitSpawned
+from voidworks_common import PLANET, PROJECT, DragStack, Port, SkipPrologue, WaitSpawned
 
 TEST_MODS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Mods"))
 
@@ -60,6 +62,92 @@ def ModsAddAndOverrideContent(session):
     body = host.Object("World Content/Phobos/Phobos Surface")
     session.Expect(body["enabled"], f"the surface of the new body is off: {body}")
     session.Screenshot("host", "phobos")
+
+
+@scenario(timeout=500, tags=["voidworks", "mods", "save"], project=PROJECT, scene=PLANET)
+def ItemsOfRemovedModAreKept(session):
+    """An item and contents without a description keep their id and state, do nothing and work again when the mod is back"""
+    session.WINDOW_SIZE = (1920, 1080)
+    name = f"Mods {int(time.time())}"
+    arguments = ["--extra-mods", TEST_MODS]
+
+    def LoadWorld(engine):
+        worlds = re.findall(r"^(\w+)  -  (.*)$", engine.Console("world_list"), re.MULTILINE)
+        engine.Console(f"world_load {next(slot for slot, description in worlds if name in description)}")
+        WaitSpawned(engine)
+
+    def Save(engine):
+        engine.Console("world_save")
+        engine.WaitFlag("world.saved", timeout=30)
+
+    modded = session.Launch("modded", arguments=arguments)
+    modded.Console(f"world_new {name}")
+    SkipPrologue(modded)
+    modded.Console("god on")
+    modded.Console("give test_gem 3 fresh")
+    modded.Console("give pot:test_milk")
+    WaitInventory(session, modded, "test_gem x3 moisture 1000000, pot:test_milk x1")
+    Save(modded)
+    modded.Stop()
+
+    plain = session.Launch("plain")
+    try:
+        LoadWorld(plain)
+        session.Step("they are shown as unknown ones with their state")
+        plain.Console("language ru")
+        WaitInventory(session, plain, "test_gem x3 moisture 1000000, pot:test_milk x1")
+        plain.Key("Tab")
+        plain.Console("hover 0")
+        plain.WaitSeconds(1.0)
+        session.Screenshot("plain", "item")
+        plain.Console("hover 1")
+        plain.WaitSeconds(1.0)
+        session.Screenshot("plain", "contents")
+
+        session.Step("they are moved like any others")
+        DragStack(plain, 0, 2)
+        WaitInventory(session, plain, "pot:test_milk x1, test_gem x3 moisture 1000000")
+        DragStack(plain, 2, 0)
+        WaitInventory(session, plain, "test_gem x3 moisture 1000000, pot:test_milk x1")
+        plain.Key("Tab")
+
+        session.Step("they do nothing")
+        plain.Console("use test_gem")
+        plain.Console("use pot:test_milk")
+        plain.WaitSeconds(1.0)
+        WaitInventory(session, plain, "test_gem x3 moisture 1000000, pot:test_milk x1")
+
+        session.Step("one is dropped, seen and picked up")
+        plain.Drag(0, 300, frames=4)
+        plain.Key("_1")
+        plain.WaitSeconds(0.3)
+        plain.Key("Q")
+        session.Eventually(lambda: "test_gem x2" in plain.Console("inventory"), timeout=10, message=f"not dropped: {plain.Console('inventory')}")
+        plain.WaitSeconds(0.7)
+        session.Screenshot("plain", "dropped")
+        for _ in range(8):
+            plain.Key("E")
+            plain.WaitSeconds(0.5)
+            if "test_gem x3" in plain.Console("inventory"):
+                break
+            plain.Drag(0, 25, frames=3)
+        WaitInventory(session, plain, "test_gem x3 moisture 1000000")
+        Save(plain)
+        plain.Stop()
+
+        session.Step("the mod is back")
+        again = session.Launch("again", arguments=arguments)
+        LoadWorld(again)
+        WaitInventory(session, again, "test_gem x3 moisture 1000000, pot:test_milk x1")
+        again.Console("god off")
+        again.Console("vitals thirst 20")
+        again.Console("use pot:test_milk")
+        WaitInventory(session, again, "pot x1")
+    finally:
+        cleaner = session.Launch("cleaner")
+        for slot, description in re.findall(r"^(\w+)  -  (.*)$", cleaner.Console("world_list"), re.MULTILINE):
+            if name in description:
+                cleaner.Console(f"world_delete {slot}")
 
 
 @scenario(timeout=300, tags=["voidworks", "mods", "editor"], project=PROJECT)

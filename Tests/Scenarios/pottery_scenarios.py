@@ -162,6 +162,7 @@ def PotIsDriedAndFired(session):
     host.Console("block furnace move 1000 3000")
     session.Eventually(lambda: sum(item == "pot" for item, _ in Pots(host)) == 2, timeout=10, message=f"the pot is lost: {host.Console('inventory')}")
     host.WaitSeconds(2.5)
+    session.Screenshot("host", "hot")
     burnt = Health(host)
     session.Expect(burnt < 100, "the hot pot does not burn")
     host.Console("god on")
@@ -201,11 +202,11 @@ def PotIsDriedAndFired(session):
     for _ in range(8):
         host.Key("R")
         host.WaitSeconds(0.4)
-        if "pot_water" in host.Console("inventory"):
+        if "pot:water" in host.Console("inventory"):
             break
         host.Drag(0, 30, frames=3)
     item, filled = Pots(host)[0]
-    session.Expect(item == "pot_water" and Own(filled) == Own(made[1]), f"the water is not in the same pot: {made[1]} -> {item} {filled}")
+    session.Expect(item == "pot:water" and Own(filled) == Own(made[1]), f"the water is not in the same pot: {made[1]} -> {item} {filled}")
     session.Screenshot("host", "water")
 
     session.Step("a small pot holds less food and gives fewer servings")
@@ -228,13 +229,14 @@ def PotIsDriedAndFired(session):
     host.Key("_2")
     host.WaitSeconds(0.5)
     host.Key("R")
-    session.Eventually(lambda: "pot_porridge" in host.Console("inventory"), timeout=10, message=f"not porridge: {host.Console('inventory')}")
+    session.Eventually(lambda: "pot:porridge" in host.Console("inventory"), timeout=10, message=f"not porridge: {host.Console('inventory')}")
     host.WaitSeconds(0.5)
     session.Screenshot("host", "porridge")
     item, cooked = Pots(host)[0]
-    session.Expect(cooked["servings"] == "2" and Own(cooked) == Own(made[1]), f"wrong porridge: {item} {cooked}")
+    session.Expect("servings" not in cooked and Own(cooked) == Own(made[1]), f"wrong porridge: {item} {cooked}")
+    # two servings instead of three
     for left in (1, 0):
-        host.Console("use pot_porridge")
+        host.Console("use pot:porridge")
         session.Eventually(lambda: Pots(host)[0][1].get("servings", "0") == str(left), timeout=10, message=f"not eaten: {host.Console('inventory')}")
     session.Expect(Pots(host)[0] == ("pot", Own(made[1])), f"not the same pot is empty: {Pots(host)[0]}")
 

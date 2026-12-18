@@ -1,5 +1,5 @@
 /// Предмет в руке: вид выбранного в панели предмета (Items.json: holdable) с его эффектом - дочерний объект anchor
-/// в его начале координат. У своего игрока предмет берется из PlayerInventory того же объекта, item и form реплицируются
+/// в его начале координат. У своего игрока предмет берется из PlayerInventory того же объекта, item, form и content реплицируются
 /// остальным; у чужого (RemotePlayer.prefab, без PlayerInventory) они приходят по сети.
 
 class HeldItem : ScriptBehaviour
@@ -9,9 +9,11 @@ class HeldItem : ScriptBehaviour
     /// предмет горит (факел не под водой): с эффектом огня
     [replicated]
     bool isLit = true;
-    /// форма сделанной руками вещи (ItemForms), пусто - вид из префаба
+    /// форма сделанной руками вещи, пусто - вид из префаба, и содержимое посуды, пусто - нет (ItemVisuals.as)
     [replicated]
     String form;
+    [replicated]
+    String content;
 
     /// объект "рука" без масштаба: вид предмета не масштабируется; пусто - дочерний объект Hand
     EntityRef<GameObject> anchor;
@@ -20,9 +22,10 @@ class HeldItem : ScriptBehaviour
     private GameObject@ m_visual;
     private String m_visualItem;
     private String m_visualForm;
+    private String m_visualContent;
     private bool m_isVisualLit = false;
-    /// PlayerInventory::GetRevision, при которой взята form: копия строки аллоцирует
-    private uint m_formRevision = 0;
+    /// PlayerInventory::GetRevision, при которой взяты form и content: копия строки аллоцирует
+    private uint m_dataRevision = 0;
 
     void Awake()
     {
@@ -42,9 +45,10 @@ class HeldItem : ScriptBehaviour
             const bool isChanged = held is null ? !item.empty() : !(item == held.id);
             if (isChanged)
                 item = held is null ? "" : held.id;
-            if (isChanged || m_formRevision != m_inventory.GetRevision()) {
-                m_formRevision = m_inventory.GetRevision();
+            if (isChanged || m_dataRevision != m_inventory.GetRevision()) {
+                m_dataRevision = m_inventory.GetRevision();
                 form = m_inventory.GetHeldForm();
+                content = m_inventory.GetHeldContent();
             }
             isLit = m_inventory.IsHeldLit();
         }
@@ -55,12 +59,13 @@ class HeldItem : ScriptBehaviour
             m_visualItem = "";
         }
 
-        if (item == m_visualItem && isLit == m_isVisualLit && form == m_visualForm)
+        if (item == m_visualItem && isLit == m_isVisualLit && form == m_visualForm && content == m_visualContent)
             return;
 
         DestroyVisual();
         m_visualItem = item;
         m_visualForm = form;
+        m_visualContent = content;
         m_isVisualLit = isLit;
         if (item.empty())
             return;
@@ -71,7 +76,7 @@ class HeldItem : ScriptBehaviour
             return;
 
         m_visual.SetName(GetVisualName());
-        ItemForms::Apply(m_visual, item, form);
+        ItemVisuals::Apply(m_visual, item, form, content);
 
         Transform@ visualTransform = m_visual.GetTransform();
         visualTransform.SetTranslation(FVector3::Zero());

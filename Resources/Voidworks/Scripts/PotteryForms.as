@@ -1,20 +1,5 @@
 /// Вылепленный сосуд как предмет: форма строкой в метаданных (ItemKeys::FORM), ровность и объём (ItemKeys::EVENNESS,
 /// CAPACITY). Они остаются с сосудом, когда его обжигают, наполняют, варят в нём и опустошают (ItemData::KeepOwn).
-///
-/// Items.json, vessel: wall - объект префаба, вместо которого встаёт вылепленная стенка, material - её материал,
-/// fill - объект с водой или едой: он поднимается и растягивается по форме сосуда. capacity - объём, мл, для которого в
-/// описании предмета указаны порции, глотки и ячейки.
-
-class VesselDefinition
-{
-    String wall;
-    String fill;
-    String material;
-    float capacity = 4500.0f;
-    /// поверхность воды или еды в модели (Tools/build_pottery_models.py): высота и радиус, м
-    float fillHeight = 0.165f;
-    float fillRadius = 0.087f;
-}
 
 namespace PotteryForms
 {
@@ -81,8 +66,9 @@ namespace PotteryForms
         }
     }
 
-    /// object - экземпляр префаба предмета. Испорченная form - вид остаётся из префаба
-    void Apply(GameObject@ object, const VesselDefinition&in vessel, const String&in form)
+    /// object - экземпляр префаба предмета. Испорченная form - вид остаётся из префаба. fillHeight и fillRadius - докуда
+    /// налито в сосуд этой формы, м
+    void Apply(GameObject@ object, const VesselDefinition&in vessel, const String&in form, float& fillHeight, float& fillRadius)
     {
         if (!IsValid(form))
             return;
@@ -95,41 +81,10 @@ namespace PotteryForms
         wall.Build();
 
         object.GetOrCreateChild(vessel.wall).Destroy();
-        if (!vessel.fill.empty())
-            Fit(object.GetOrCreateChild(vessel.fill), vessel, wall);
-    }
 
-    void Fit(GameObject@ fill, const VesselDefinition&in vessel, const PotteryWall@ wall)
-    {
         const float share = float(wall.GetRingsCount()) * FILL_SHARE;
+        fillHeight = wall.GetBottomThickness() + share * wall.ringHeight;
         /// край поверхности прячется в толще стенки
-        const float radius = wall.GetRingRadius(int(share)) - 0.002f;
-        const float scale = radius / vessel.fillRadius;
-        const float height = wall.GetBottomThickness() + share * wall.ringHeight;
-
-        Transform@ transform = fill.GetTransform();
-        transform.SetScale(FVector3(scale, scale, scale));
-        transform.SetTranslation(FVector3(0.0f, height - vessel.fillHeight * scale, 0.0f));
-    }
-}
-
-/// Форма, которую предмету дали руки: сколотый камень (KnapForms.as) или вылепленная глина. Из неё собирается его вид в руке
-/// и на земле
-namespace ItemForms
-{
-    /// object - экземпляр префаба предмета id. Пустая form - вид остаётся из префаба
-    void Apply(GameObject@ object, const String&in id, const String&in form)
-    {
-        if (form.empty())
-            return;
-
-        ItemDefinition@ definition = Items::Get(id);
-        if (object is null || definition is null)
-            return;
-
-        if (!definition.vessel.wall.empty())
-            PotteryForms::Apply(object, definition.vessel, form);
-        else if (!definition.formObject.empty())
-            KnapForms::Apply(object, definition.formObject, form);
+        fillRadius = wall.GetRingRadius(int(share)) - 0.002f;
     }
 }

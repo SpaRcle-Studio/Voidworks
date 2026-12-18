@@ -192,8 +192,6 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private float m_noticeTimer = 0.0f;
 
     private PlanetPlayer@ m_player;
-    /// нативный объект: временный LayerMask() создавался бы в куче на каждый луч
-    private LayerMask m_anyLayers;
 
     void Awake()
     {
@@ -266,11 +264,6 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         return "unknown";
     }
 
-    float GetFeltTemperature() const
-    {
-        return m_feltTemperature;
-    }
-
     /// Что сейчас происходит с персонажем, пусто - ничего заметного
     String GetStatus() const
     {
@@ -318,11 +311,6 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         Add(Vitals::THIRST, consumed.water);
         Add(Vitals::WARMTH, consumed.warmth);
         TryGetSick(consumed.sicknessChance, consumed.sicknessTime > 0.0f ? consumed.sicknessTime : sicknessDuration, isFood);
-    }
-
-    bool IsSick() const
-    {
-        return m_sickness > 0.0f;
     }
 
     private void TryGetSick(float chance, float duration, bool isFood)
@@ -442,7 +430,8 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private void HandleInput()
     {
         Input@ input = Input::Instance();
-        if (input.IsKeyboardCaptured() || Menu::IsOpen())
+        /// E заканчивает и ручную работу
+        if (input.IsKeyboardCaptured() || Menu::IsOpen() || PlayerControl::IsHandwork())
             return;
 
         if (input.GetKeyDown(KeyCode::E) && CanDrink())
@@ -554,28 +543,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
     private bool IsSheltered(const FVector3&in position)
     {
         const FVector3 up = gameObject.GetTransform().TransformDirection(FVector3(0.0f, 1.0f, 0.0f));
-        FVector3 start = position + up * 1.2f;
-        float remaining = shelterHeight;
-
-        for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
-            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, up, remaining, m_anyLayers);
-            if (result is null || !result.hasValue())
-                return false;
-
-            RayCastHit@ hit = result.get();
-            SceneObject@ object = hit.GetSceneObject();
-            SceneObject@ root = object !is null ? object.GetRoot() : null;
-            const bool isNetworkObject = object !is null
-                && (object.GetComponent("NetworkObject") !is null || (root !is null && root.GetComponent("NetworkObject") !is null));
-            if (!isNetworkObject)
-                return true;
-
-            const float skip = hit.distance + 0.05f;
-            start = start + up * skip;
-            remaining -= skip;
-        }
-
-        return false;
+        return WorldRay::IsHit(position + up * 1.2f, up, shelterHeight);
     }
 
     private void UpdateNeeds(float dt)
@@ -663,9 +631,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         SleepState state;
         state.isSleeping = isSleeping;
 
-        SerializedValue data;
-        if (data.Store(state))
-            Session::client.Send(data);
+        Session::Send(state);
     }
 
     void Notify(const String&in text)

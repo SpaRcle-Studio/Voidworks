@@ -10,7 +10,7 @@
 /// нет террейна), горящий в воде не ставится. Факел в руке под водой не горит, а погружение горящего гасит его насовсем.
 /// R с предметом, который кипятится (фляга воды), на горящий огонь с boilFuel - кипячение за счёт его топлива.
 /// Пока игрок спит или мертв (PlayerVitals), действий нет.
-/// Консоль: give <предмет> [число].
+/// Консоль: give <предмет>[:содержимое] [число].
 
 namespace PlayerItems
 {
@@ -170,7 +170,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         /// описания после перезагрузки скриптов загружаются заново: индексы прежнего экземпляра могли устареть
         RefreshDefinitions();
 
-        ConsoleCommands::Register("give", "give <item> [count [fresh]]", "put items into the inventory", this);
+        ConsoleCommands::Register("give", "give <item>[:content] [count [fresh]]", "put items into the inventory, pot:water - a filled vessel", this);
         ConsoleCommands::Register("craft", "craft <recipe>", "craft an item from the inventory", this);
         ConsoleCommands::Register("use", "use <item>", "use an item from the inventory: eat, place, fill", this);
         ConsoleCommands::Register("inventory", "inventory", "items in the inventory", this);
@@ -276,14 +276,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
     private String DescribeStack(const String&in message, const WorldItem@ item) const
     {
-        return Localization::Get(message, "item", Items::GetNameLink(item.item), "count", "" + item.count, "state",
-            GetStateId(item.data));
-    }
-
-    /// Состояние предмета в подписи (Game.json: hud.stack)
-    private String GetStateId(const ItemData&in data) const
-    {
-        return Heat::IsHot(data) ? "hot" : (Drying::IsWet(data) ? "wet" : "normal");
+        return Localization::Get(message, "item", Items::GetNameLink(item.item, item.data), "count", "" + item.count, "state",
+            ItemStates::GetId(item.data));
     }
 
     /// Площадки предметов, под которыми не растёт трава; player - относительно центра тела. Лежащим площадка нужна, чтобы
@@ -340,9 +334,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         m_inventory.Wear(m_selected, uses);
         OnSlotsChanged();
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
     }
 
     /// Убирает count штук item сразу у себя и командой серверу. Все или ничего: false - столько нет
@@ -357,9 +349,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         command.item = item;
         command.count = count;
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
         return true;
     }
 
@@ -373,6 +363,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     String GetHeldForm() const
     {
         return GetHeldDefinition() is null ? "" : m_inventory.slots[m_selected].data.GetText(ItemKeys::FORM);
+    }
+
+    /// Что в посуде в руке (Contents.as), пусто - ничего
+    String GetHeldContent() const
+    {
+        return GetHeldDefinition() is null ? "" : m_inventory.slots[m_selected].data.GetText(ItemKeys::CONTENT);
     }
 
     /// Во сколько раз меньше ударов нужно инструментом в руке
@@ -393,9 +389,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         HandworkSpendCommand command;
         command.item = item;
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
         return true;
     }
 
@@ -419,9 +413,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         command.item = item;
         command.data = itemData;
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
     }
 
     /// Выкопанное - серверу в рюкзак; не поместившееся ляжет в мировую точку position
@@ -437,9 +429,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         command.items = items;
         command.counts = counts;
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
     }
 
     /// При себе есть предмет, который обжигает (Heat.as)
@@ -488,7 +478,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return m_prompt.text;
         }
 
-        if (m_prompt.Update(PlayerItems::PROMPT_PICK_UP, item.id, item.count, (Drying::IsWet(item.data) ? 1 : 0) + (Heat::IsHot(item.data) ? 2 : 0), -1))
+        if (m_prompt.Update(PlayerItems::PROMPT_PICK_UP, item.id, item.count, int(ItemStates::GetMask(item.data)), int(m_worldRevision)))
             m_prompt.text = DescribeStack("hud.pick_up", item);
         return m_prompt.text;
     }
@@ -498,31 +488,41 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return m_target >= 0;
     }
 
+    /// E сейчас - предмету под прицелом: подобрать, прочитать, открыть
+    bool TakesUseKey() const
+    {
+        if (m_target < 0)
+            return false;
+        const ItemDefinition@ definition = GetWorldDefinition(uint(m_target));
+        return definition is null || !m_worldItems[uint(m_target)].isPlaced || (!definition.IsBurnable() && (!definition.isFixed || definition.isReadable));
+    }
+
     /// Вазон (Vessels.as): что в нём и что сделает посуда в выбранной ячейке
     private void UpdateVesselPrompt(const WorldItem@ item, ItemDefinition@ definition)
     {
-        const bool isWater = Vessels::IsWater(definition);
-        const uint sips = isWater ? Vessels::GetSips(definition, item.data) : 0;
-        if (!m_prompt.Update(PlayerItems::PROMPT_VESSEL, item.id, sips, int(m_revision * 4096 + m_worldRevision % 4096), m_worldDefinitions[uint(m_target)]))
+        const bool isWater = Vessels::IsWater(item.data);
+        const uint sips = isWater ? Vessels::GetLeft(definition, item.data) : 0;
+        if (!m_prompt.Update(PlayerItems::PROMPT_VESSEL, item.id, sips, int(m_revision), int(m_worldRevision)))
             return;
 
         const int pouring = GetPouring(item);
-        ItemDefinition@ held = GetSelectedDefinition();
-        const String heldName = held is null ? "" : Items::GetNameLink(held.id);
+        const String heldName = GetSelectedDefinition() is null ? "" : GetSelectedName();
         const String message = isWater ? (pouring > 0 ? "hud.vessel_water_in" : (pouring < 0 ? "hud.vessel_water_out" : "hud.vessel_water"))
             : (pouring > 0 ? "hud.storage_pour_in" : "hud.storage");
-        m_prompt.text = Localization::Get(message, "item", Items::GetNameLink(definition.id), "count", "" + sips, "held", heldName);
+        m_prompt.text = Localization::Get(message, "item", Items::GetNameLink(item.item, item.data), "count", "" + sips, "held", heldName);
+    }
+
+    /// Предмет выбранной ячейки с тем, что в нём, значением подстановки. Ячейка не пуста
+    private String GetSelectedName() const
+    {
+        return Items::GetNameLink(m_inventory.slots[m_selected].item, m_inventory.slots[m_selected].data);
     }
 
     /// Куда польётся вода, если использовать выбранную посуду на вазоне item: 1 - в него, -1 - из него, 0 - никуда
     private int GetPouring(const WorldItem@ item) const
     {
-        if (!m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty())
+        if (!m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty() || !item.content.IsEmpty())
             return 0;
-        for (uint i = 0; i < item.content.slots.size(); ++i) {
-            if (!item.content.slots[i].IsEmpty())
-                return 0;
-        }
 
         ItemStack held = m_inventory.slots[m_selected];
         ItemStack vessel;
@@ -541,9 +541,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         request.slot = m_selected;
         request.isDrinking = isDrinking;
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
     /// Поставленное хранилище id; null - такого нет. Содержимое - в record
@@ -605,12 +603,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         const double now = GameClock::Instance().GetTime();
         const float level = Items::GetFuelLevel(item, definition, now);
         ItemDefinition@ fuel = definition.burnsAway ? null : GetSelectedFuel();
-        ItemDefinition@ boiled = fuel is null && definition.boilFuel > 0.0f ? GetSelectedBoilable() : null;
-        const bool canBoil = boiled !is null && Items::IsBurning(item, now) && item.burnUntil - now >= double(definition.boilFuel);
+        const bool isBoilable = fuel is null && definition.boilFuel > 0.0f && IsSelectedBoilable();
+        const bool canBoil = isBoilable && Items::IsBurning(item, now) && item.burnUntil - now >= double(definition.boilFuel);
 
         const uint flags = uint((m_isTargetFlooded ? 1 : 0) + (canBoil ? 2 : 0));
         const int percent = level > 0.0f ? int(level * 100.0f + 0.5f) : -1;
-        if (!m_prompt.Update(PlayerItems::PROMPT_FIRE, item.id, flags, percent, m_selectedDefinition))
+        if (!m_prompt.Update(PlayerItems::PROMPT_FIRE, item.id, flags, percent, int(m_revision)))
             return;
 
         const String name = Items::GetNameLink(definition.id);
@@ -619,13 +617,15 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        const String text = Localization::Get(level > 0.0f ? "hud.fire" : "hud.fire_out", "item", name, "percent", FormatPercent(level));
+        const String text = Localization::Get(level > 0.0f ? "hud.fire" : "hud.fire_out", "item", name, "percent", ItemInfo::FormatPercent(level));
         if (fuel !is null)
             m_prompt.text = Localization::Get("hud.fire_add", "fuel", Items::GetNameLink(fuel.id), "state", text);
-        else if (canBoil)
-            m_prompt.text = Localization::Get(Cooking::IsRaw(boiled.id) ? "hud.fire_cook" : "hud.fire_boil", "item", Items::GetNameLink(boiled.id),
+        else if (canBoil) {
+            const ItemData data = m_inventory.slots[m_selected].data;
+            m_prompt.text = Localization::Get(Cooking::IsRaw(data) ? "hud.fire_cook" : "hud.fire_boil", "item", Contents::GetNameLink(data),
                 "state", text);
-        else if (boiled !is null)
+        }
+        else if (isBoilable)
             m_prompt.text = Localization::Get("hud.fire_weak", "state", text);
         else
             m_prompt.text = text;
@@ -645,7 +645,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     private void OnSlotsChanged()
     {
         ++m_revision;
-        m_selectedDefinition = !m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty() ? -1
+        m_selectedDefinition = !m_inventory.IsValidSlot(m_selected) || m_inventory.slots[m_selected].IsEmpty() ? Items::NONE
             : Items::Find(m_inventory.slots[m_selected].item);
     }
 
@@ -657,16 +657,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         OnSlotsChanged();
     }
 
-    /// null - выбранный в панели предмет не кипятится
-    private ItemDefinition@ GetSelectedBoilable() const
+    /// Содержимое выбранной в панели посуды кипятят или варят
+    private bool IsSelectedBoilable() const
     {
-        ItemDefinition@ definition = GetSelectedDefinition();
-        return definition !is null && (!definition.boiledItem.empty() || Cooking::IsRaw(definition.id)) ? definition : null;
-    }
-
-    private String FormatPercent(float level) const
-    {
-        return "" + int(level * 100.0f + 0.5f);
+        return GetSelectedDefinition() !is null && Cooking::GetHeated(m_inventory.slots[m_selected].data) !is null;
     }
 
     /// null - выбранный в панели предмет не топливо
@@ -715,9 +709,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         command.change = m_change;
         m_moves.clear();
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
     }
 
     /// Предмет в руке (HeldItem.as): выбранный в панели, если его можно держать; пусто - руки свободны
@@ -765,45 +757,27 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     /// Подсказка использования выбранного предмета, пусто - его нельзя использовать
     const String& GetUsePrompt()
     {
-        ItemDefinition@ definition = m_isOpen ? null : GetSelectedDefinition();
-        int kind = -1;
+        const ItemDefinition@ definition = m_isOpen ? null : GetSelectedDefinition();
         int percent = 0;
-        if (definition !is null && Vessels::CanFill(definition, m_inventory.slots[m_selected].data) && GetWaterDistance() >= 0.0f)
-            kind = PlayerItems::PROMPT_FILL;
-        else if (definition !is null && Cooking::IsRaw(definition.id))
-            kind = PlayerItems::PROMPT_EMPTY_POT;
-        else if (definition !is null && definition.isKnappable)
-            kind = PlayerItems::PROMPT_KNAP;
-        else if (definition !is null && definition.isMoldable)
-            kind = PlayerItems::PROMPT_MOLD;
-        else if (definition !is null && definition.IsEdible())
-            kind = definition.food > 0.0f ? PlayerItems::PROMPT_EAT : PlayerItems::PROMPT_DRINK;
-        else if (definition !is null && definition.isPlaceable) {
-            if (definition.IsBurnable() && IsDropPointFlooded())
-                kind = PlayerItems::PROMPT_IN_WATER;
-            else if (definition.heldBurnTime > 0.0f && GetHeldDefinition() is definition) {
-                kind = PlayerItems::PROMPT_PLACE_LIT;
-                percent = int(GetHeldFuelLevel(definition) * 100.0f + 0.5f);
-            }
-            else
-                kind = PlayerItems::PROMPT_PLACE;
-        }
-
+        const int kind = definition is null ? -1 : GetUseKind(definition, percent);
         if (kind < 0) {
             m_usePrompt.Clear();
             return m_usePrompt.text;
         }
 
-        if (!m_usePrompt.Update(kind, 0, 0, percent, m_selectedDefinition))
+        if (!m_usePrompt.Update(kind, 0, 0, percent, int(m_revision)))
             return m_usePrompt.text;
 
-        const String name = Items::GetNameLink(definition.id);
+        const String name = GetSelectedName();
+        const ItemData data = m_inventory.slots[m_selected].data;
+        /// едят и пьют содержимое, а не посуду
+        const String meal = Contents::IsEmpty(data) ? name : Contents::GetNameLink(data);
         if (kind == PlayerItems::PROMPT_FILL)
-            m_usePrompt.text = Localization::Get("hud.use_fill", "item", name);
+            m_usePrompt.text = Localization::Get("hud.use_fill", "item", Items::GetNameLink(definition.id));
         else if (kind == PlayerItems::PROMPT_EAT)
-            m_usePrompt.text = Localization::Get("hud.use_eat", "item", name);
+            m_usePrompt.text = Localization::Get("hud.use_eat", "item", meal);
         else if (kind == PlayerItems::PROMPT_DRINK)
-            m_usePrompt.text = Localization::Get("hud.use_drink", "item", name);
+            m_usePrompt.text = Localization::Get("hud.use_drink", "item", meal);
         else if (kind == PlayerItems::PROMPT_EMPTY_POT)
             m_usePrompt.text = Localization::Get("hud.use_empty_pot");
         else if (kind == PlayerItems::PROMPT_KNAP)
@@ -819,6 +793,35 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return m_usePrompt.text;
     }
 
+    /// Что сделает R с выбранным предметом (PlayerItems::PROMPT_FILL и другие), -1 - ничего. percent - сколько осталось
+    /// гореть факелу в руке
+    private int GetUseKind(const ItemDefinition@ definition, int& percent)
+    {
+        const ItemStack@ stack = m_inventory.slots[m_selected];
+        if (Vessels::CanFill(definition, stack.data) && GetWaterDistance() >= 0.0f)
+            return PlayerItems::PROMPT_FILL;
+        if (Cooking::IsRaw(stack.data))
+            return PlayerItems::PROMPT_EMPTY_POT;
+        if (definition.isKnappable)
+            return PlayerItems::PROMPT_KNAP;
+        if (definition.isMoldable)
+            return PlayerItems::PROMPT_MOLD;
+        if (definition.isPlaceable) {
+            if (definition.IsBurnable() && IsDropPointFlooded())
+                return PlayerItems::PROMPT_IN_WATER;
+            if (definition.heldBurnTime > 0.0f && GetHeldDefinition() is definition) {
+                percent = int(GetHeldFuelLevel(definition) * 100.0f + 0.5f);
+                return PlayerItems::PROMPT_PLACE_LIT;
+            }
+            return PlayerItems::PROMPT_PLACE;
+        }
+
+        const ItemConsumed serving = Cooking::GetServing(stack.item, stack.data);
+        if (serving.food > 0.0f)
+            return PlayerItems::PROMPT_EAT;
+        return serving.water > 0.0f ? PlayerItems::PROMPT_DRINK : -1;
+    }
+
     /// Точка, куда лег бы предмет, под водой
     private bool IsDropPointFlooded()
     {
@@ -831,7 +834,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     }
 
     /// Доля несгоревшего у предмета в руке: прогорает m_burningItem, сменился - начнет с полного
-    private float GetHeldFuelLevel(ItemDefinition@ definition) const
+    private float GetHeldFuelLevel(const ItemDefinition@ definition) const
     {
         if (!(definition.id == m_burningItem))
             return 1.0f;
@@ -851,7 +854,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         if (definition.isKnappable) {
-            if (CountItem("stone") > 0)
+            if (HasKnapper())
                 Knapping::Begin(definition.id);
             else if (Vitals::local !is null)
                 Vitals::local.Notify(Localization::Get("knapping.need_hammer"));
@@ -867,9 +870,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             ItemFillRequest fill;
             fill.slot = slot;
 
-            SerializedValue fillData;
-            if (fillData.Store(fill))
-                Session::client.Send(fillData);
+            Session::Send(fill);
             return;
         }
 
@@ -879,18 +880,27 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        if (!definition.IsEdible() && !Cooking::IsRaw(definition.id))
+        if (!Cooking::IsEdible(m_inventory.slots[slot].item, m_inventory.slots[slot].data) && !Cooking::IsRaw(m_inventory.slots[slot].data))
             return;
 
         ItemUseRequest request;
         request.slot = slot;
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
-    /// Сколько штук каждого предмета в инвентаре, по индексам Items::Find
+    /// Есть чем откалывать куски от камня (Items.json: knapper)
+    private bool HasKnapper() const
+    {
+        for (uint i = 0; i < m_inventory.slots.size(); ++i) {
+            const ItemDefinition@ definition = Items::Get(m_inventory.slots[i].item);
+            if (definition !is null && definition.isKnapper)
+                return true;
+        }
+        return false;
+    }
+
+    /// Сколько штук каждого предмета в инвентаре, по индексам Items::Find; посуда с содержимым не в счёт
     void CollectCounts(Vector<uint>& counts) const
     {
         counts.clear();
@@ -898,8 +908,8 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             counts.pushBack(0);
 
         for (uint i = 0; i < m_inventory.slots.size(); ++i) {
-            const int index = m_inventory.slots[i].IsEmpty() ? -1 : Items::Find(m_inventory.slots[i].item);
-            if (index >= 0)
+            const int index = Items::Find(m_inventory.slots[i].item);
+            if (index >= 0 && Contents::IsEmpty(m_inventory.slots[i].data))
                 counts[uint(index)] += m_inventory.slots[i].count;
         }
     }
@@ -913,9 +923,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         request.recipe = recipe;
         request.count = count;
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
     /// Весь инвентарь ложится на землю вокруг игрока (смерть). Точки - по спирали, каждая опущена лучом на поверхность
@@ -962,9 +970,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             request.ups.pushBack(up);
         }
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
     /// Сколько градусов добавляют греющие поставленные предметы (Items.json: heat, heatRadius) в точке
@@ -1034,7 +1040,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         return bonus;
     }
 
-    /// Items::IsWorking для m_worldItems[index] с его описанием
+    /// Поставленный предмет действует (греет, ускоряет сон): негорючий - всегда, горючий - пока горит
     private bool IsWorking(uint index, const ItemDefinition@ definition, double now) const
     {
         const WorldItem@ item = m_worldItems[index];
@@ -1062,9 +1068,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         request.up = up;
         request.isPlaced = isPlaced;
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
     /// ------------------------------------------ обновление ------------------------------------------
@@ -1118,7 +1122,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         const bool isTargetVessel = target !is null && m_worldItems[uint(m_target)].isPlaced && Vessels::IsStanding(target);
         if (input.GetKeyDown(KeyCode::E) && isTargetVessel && !input.GetKey(KeyCode::LShift)) {
-            if (Vessels::IsWater(target))
+            if (Vessels::IsWater(m_worldItems[uint(m_target)].data))
                 RequestVessel(m_worldItems[uint(m_target)].id, true);
             else if (Blocks::local !is null)
                 Blocks::local.Open(Blocks::WORLD_GRID, m_worldItems[uint(m_target)].id);
@@ -1138,7 +1142,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
                 return;
             if (canFeedTarget && !target.burnsAway && GetSelectedFuel() !is null)
                 RequestFuel(m_worldItems[uint(m_target)].id, m_selected);
-            else if (canFeedTarget && target.boilFuel > 0.0f && GetSelectedBoilable() !is null)
+            else if (canFeedTarget && target.boilFuel > 0.0f && IsSelectedBoilable())
                 RequestBoil(m_worldItems[uint(m_target)].id, m_selected);
             else if (isTargetVessel && GetPouring(m_worldItems[uint(m_target)]) != 0)
                 RequestVessel(m_worldItems[uint(m_target)].id, false);
@@ -1159,9 +1163,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             request.item = GetHeldItem();
             request.count = 1;
 
-            SerializedValue data;
-            if (data.Store(request))
-                Session::client.Send(data);
+            Session::Send(request);
 
             m_heldBurned = 0.0f;
             if (Vitals::local !is null)
@@ -1192,9 +1194,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             ItemExtinguishRequest request;
             request.id = m_worldItems[i].id;
 
-            SerializedValue data;
-            if (data.Store(request))
-                Session::client.Send(data);
+            Session::Send(request);
         }
     }
 
@@ -1204,9 +1204,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         request.id = id;
         request.slot = slot;
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
     /// Предмет в руке сгорает за heldBurnTime игрового времени: сгоревшие штуки убирает сервер.
@@ -1237,9 +1235,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         request.item = definition.id;
         request.count = count;
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
     private void RequestFuel(uint id, uint slot)
@@ -1249,9 +1245,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         request.id = id;
         request.slot = slot;
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
     /// Вне игры инвентаря нет: при входе он запрашивается заново
@@ -1267,6 +1261,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         m_inventory.Reset();
         m_moves.clear();
         m_change = 0;
+        m_burningItem = "";
+        m_heldBurned = 0.0f;
+        m_lastGameTime = -1.0;
+        m_isHandUnderwater = false;
         OnSlotsChanged();
         ClearWorldItems();
         m_body = "";
@@ -1274,9 +1272,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         if (isInGame) {
             InventoryRequest request;
-            SerializedValue data;
-            if (data.Store(request))
-                Session::client.Send(data);
+            Session::Send(request);
         }
 
         return isInGame;
@@ -1331,8 +1327,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         WorldItemsRequest request;
         request.body = body;
 
-        SerializedValue data;
-        if (!data.Store(request) || !Session::client.Send(data))
+        if (!Session::Send(request))
             return;
 
         ClearWorldItems();
@@ -1371,7 +1366,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         ItemReceived@ received = cast<ItemReceived>(message);
         if (received !is null) {
-            Loot::Add(received.item, received.count);
+            Loot::Add(received.item, received.content, received.count);
             return true;
         }
 
@@ -1403,23 +1398,22 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        /// число и топливо; вид, если огонь разгорелся, пересоздаст UpdateVisualStates. Погасший в воде факел лежит,
-        /// а не стоит: у лежащего свой вид
+        /// Вид, если огонь разгорелся, пересоздаст UpdateVisualStates. Погасший в воде факел лежит, а не стоит: у лежащего
+        /// свой вид, как и у посуды с другим содержимым
         if (item.count > 0) {
-            const bool isPlacedChanged = m_worldItems[uint(index)].isPlaced != item.isPlaced || !(m_worldItems[uint(index)].item == item.item);
-            if (isPlacedChanged)
+            const bool isVisualChanged = m_worldItems[uint(index)].isPlaced != item.isPlaced
+                || !(m_worldItems[uint(index)].data.GetText(ItemKeys::CONTENT) == item.data.GetText(ItemKeys::CONTENT));
+            if (isVisualChanged)
                 DestroyVisual(uint(index));
 
-            m_worldItems[uint(index)].item = item.item;
             m_worldItems[uint(index)].content = item.content;
-            m_worldDefinitions[uint(index)] = Items::Find(item.item);
             m_worldItems[uint(index)].count = item.count;
             m_worldItems[uint(index)].burnUntil = item.burnUntil;
             m_worldItems[uint(index)].data = item.data;
             ++m_worldRevision;
             m_worldItems[uint(index)].isPlaced = item.isPlaced;
 
-            if (isPlacedChanged)
+            if (isVisualChanged)
                 SpawnVisual(uint(index), GameClock::Instance().GetTime());
             if (Blocks::local !is null)
                 Blocks::local.OnStorageChanged(item.id);
@@ -1470,9 +1464,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         NoteReadRequest request;
         request.id = item.id;
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
         if (Journal::hud !is null)
             Journal::hud.OpenNote(item.note);
     }
@@ -1482,9 +1474,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         ItemPickupRequest request;
         request.id = id;
 
-        SerializedValue data;
-        if (data.Store(request))
-            Session::client.Send(data);
+        Session::Send(request);
     }
 
     /// Предмет за стеной или в земле не выбирается: дальше поверхности под прицелом - только на pickRadius
@@ -1574,41 +1564,12 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
     /// Первое попадание не в сетевой объект: свой и чужие персонажи - сетевые объекты
     bool CastSurface(const FVector3&in origin, const FVector3&in direction, float length, FVector3&out position, FVector3&out normal)
     {
-        FVector3 start = origin;
-        float remaining = length;
-
-        for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
-            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, m_anyLayers);
-            if (result is null || !result.hasValue())
-                return false;
-
-            RayCastHit@ hit = result.get();
-            if (!IsNetworkObject(hit.GetSceneObject())) {
-                position = hit.position;
-                normal = hit.normal.Normalized();
-                if (normal.Length() < 0.5f)
-                    normal = -direction;
-                return true;
-            }
-
-            const float skip = hit.distance + 0.05f;
-            start = start + direction * skip;
-            remaining -= skip;
-        }
-
-        return false;
-    }
-
-    private bool IsNetworkObject(SceneObject@ object)
-    {
-        if (object is null)
+        if (!WorldRay::Cast(origin, direction, length, position, normal))
             return false;
 
-        if (object.GetComponent("NetworkObject") !is null)
-            return true;
-
-        SceneObject@ root = object.GetRoot();
-        return root !is null && root.GetComponent("NetworkObject") !is null;
+        if (normal.Length() < 0.5f)
+            normal = -direction;
+        return true;
     }
 
     /// ------------------------------------------ вид предметов мира ------------------------------------------
@@ -1698,7 +1659,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         object.SetName(GetVisualName(item.id));
-        ItemForms::Apply(object, item.item, item.data.GetText(ItemKeys::FORM));
+        ItemVisuals::Apply(object, item.item, item.data.GetText(ItemKeys::FORM), item.data.GetText(ItemKeys::CONTENT));
 
         Transform@ transform = object.GetTransform();
         transform.SetTranslation(item.position);
@@ -1741,13 +1702,13 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
                 if (m_inventory.slots[i].IsEmpty())
                     continue;
 
-                output += (output.empty() ? "" : ", ") + m_inventory.slots[i].item + " x" + m_inventory.slots[i].count;
+                output += (output.empty() ? "" : ", ") + Contents::GetStackId(m_inventory.slots[i]) + " x" + m_inventory.slots[i].count;
 
                 const Vector<ItemProperty> properties = m_inventory.slots[i].data.properties;
                 for (uint j = 0; j < properties.size(); ++j) {
                     if (properties[j].key == ItemKeys::FORM)
                         output += " form #" + String::ToHex(properties[j].text.Fnv1a64(), 16);
-                    else
+                    else if (!(properties[j].key == ItemKeys::CONTENT))
                         output += " " + properties[j].key + " " + (properties[j].text.empty() ? "" + properties[j].integer : properties[j].text);
                 }
             }
@@ -1758,7 +1719,7 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         if (command == "use") {
             for (uint i = 0; i < m_inventory.slots.size(); ++i) {
-                if (!m_inventory.slots[i].IsEmpty() && m_inventory.slots[i].item == arguments.ToLower()) {
+                if (!m_inventory.slots[i].IsEmpty() && Contents::GetStackId(m_inventory.slots[i]) == arguments.ToLower()) {
                     Use(i);
                     output = "used " + arguments;
                     return true;
@@ -1774,11 +1735,17 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
         Vector<String> words = arguments.SplitWords();
         const bool isFresh = words.size() == 3 && words[2] == "fresh";
         if (words.size() == 0 || (words.size() > 2 && !isFresh)) {
-            output = "usage: give <item> [count [fresh]]; items: " + Items::GetIds();
+            output = "usage: give <item>[:content] [count [fresh]]; items: " + Items::GetIds() + "; contents: " + Contents::GetIds();
             return true;
         }
 
-        const String item = words[0].ToLower();
+        const Vector<String> names = words[0].ToLower().Split(":");
+        const String item = names[0];
+        const String content = names.size() > 1 ? names[1] : "";
+        if (!content.empty() && Vessels::GetFull(Items::Get(item), Items::NO_DATA, Contents::Get(content)) == 0) {
+            output = "'" + item + "' can't hold '" + content + "'; contents: " + Contents::GetIds();
+            return true;
+        }
         if (!Items::Exists(item)) {
             output = "unknown item '" + words[0] + "'; items: " + Items::GetIds();
             return true;
@@ -1800,16 +1767,10 @@ class PlayerInventory : ScriptBehaviour, IConsoleCommandHandler
 
         ItemGiveCommand give;
         give.item = item;
+        give.content = content;
         give.count = count;
         give.isFresh = isFresh;
-
-        SerializedValue data;
-        if (!data.Store(give) || !Session::client.Send(data)) {
-            output = "not connected";
-            return true;
-        }
-
-        output = "given " + count + " " + item;
+        output = Session::Send(give) ? "given " + count + " " + words[0] : "not connected";
         return true;
     }
 

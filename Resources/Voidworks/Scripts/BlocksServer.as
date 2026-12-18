@@ -153,7 +153,7 @@ class BlocksServer
         BlockRecord@ record = m_records[uint(index)];
         if (definition.furnace !is null)
             record.Advance(definition.furnace, GameClock::Instance().GetTime());
-        if (!record.IsEmpty() || record.furnace.isLit)
+        if (!record.content.IsEmpty() || record.furnace.isLit)
             return false;
 
         m_records.erase(uint(index));
@@ -185,7 +185,7 @@ class BlocksServer
         for (uint i = 0; i < m_records.size(); ++i) {
             BlockRecord@ record = m_records[i];
             BuildPartDefinition@ definition = building.FindBlock(record.grid, record.part);
-            if (definition is null || !definition.isDrying || record.IsEmpty())
+            if (definition is null || !definition.isDrying || record.content.IsEmpty())
                 continue;
 
             const float speed = IsNearFire(record, building) ? Drying::FURNACE_SPEED : (building.IsRoofed(record.grid, record.part) ? 1.0f : Drying::OPEN_SPEED);
@@ -203,8 +203,16 @@ class BlocksServer
     private bool IsNearFire(const BlockRecord@ record, BuildServer@ building)
     {
         for (uint i = 0; i < m_records.size(); ++i) {
-            if (m_records[i].grid == record.grid && m_records[i].furnace.isLit
-                && building.GetDistance(record.grid, record.part, m_records[i].part) <= Drying::FURNACE_DISTANCE)
+            if (m_records[i].grid != record.grid || !m_records[i].furnace.isLit
+                || building.GetDistance(record.grid, record.part, m_records[i].part) > Drying::FURNACE_DISTANCE)
+                continue;
+
+            /// isLit - на момент прошлого обращения к печи: огонь мог с тех пор догореть
+            const BuildPartDefinition@ definition = building.FindBlock(m_records[i].grid, m_records[i].part);
+            if (definition is null || definition.furnace is null)
+                continue;
+            m_records[i].Advance(definition.furnace, GameClock::Instance().GetTime());
+            if (m_records[i].furnace.isLit)
                 return true;
         }
         return false;
@@ -245,9 +253,7 @@ class BlocksServer
             snapshot.records.pushBack(m_records[i]);
         }
 
-        SerializedValue data;
-        if (data.Store(snapshot))
-            session.SendTo(player, data);
+        Session::SendTo(session, player, snapshot);
     }
 
     /// ------------------------------------------ открытые блоки ------------------------------------------

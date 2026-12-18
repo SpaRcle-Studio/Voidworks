@@ -32,8 +32,7 @@
     "journal": {
         "thought": {
             "clay": "This could be shaped into dishes",
-            "pot": "A pot holds water. Time to fill it",
-            "pot_water": "Water, fire... something edible would go well in here",
+            "pot": "Water, fire... and something edible",
             "bowl": "Now to ladle something from the pot",
             "jug": "Water will not run away from this one",
             "vase": "Stand it by the house and fill it up"
@@ -56,6 +55,15 @@
             "fly_agaric": "The prettiest mushroom under the pines. Nobody touched it except the slugs.",
             "death_cap": "A greenish cap, a skirt on the stem, a sack below. The gills are white. It grew under a broadleaf tree. Smells of almost nothing."
         },
+        "content": {
+            "water": "Water straight from the lake. It looks clean. Iterations have already died from such water.",
+            "boiled_water": "Boiled water. Warm, smells of smoke. It can be drunk without thinking.",
+            "raw_food": "Water and everything that was found. Now it needs the fire.",
+            "porridge": "Porridge. It lasts until evening. The dullest dish in the world, and I am ready to eat it every day.",
+            "mushroom_soup": "Mushroom soup. Smells of the forest. Tasty, if the mushrooms were the right ones.",
+            "stew": "Stew. The more different things there are in it, the more filling it is.",
+            "compote": "Berry brew. Sweet and hot. Almost a holiday."
+        },
         "item": {
             "stone": "A stone. Heavy, keeps heat, does not burn. This is what goes around a fire.",
             "flint": "Flint. It flakes into sharp edges and gives a spark. Everything once started with it.",
@@ -68,12 +76,8 @@
             "fiber": "Plant fiber. One strand breaks, many hold. It binds things and catches a spark.",
             "berries": "Berries. Edible: tested on myself. Berries alone are not a meal.",
             "flask": "A flask carved from wood. Empty, it weighs nothing and is worth nothing.",
-            "flask_water": "Water straight from the lake. It looks clean. Iterations have already died from such water.",
-            "flask_boiled": "Boiled water. Warm, smells of smoke. It can be drunk without thinking.",
             "pot_raw": "A pot, but only the shape of it so far. Let it dry, then into the furnace: long and hot, from 600°. A wet one will crack, and a crooked one too if it goes straight into the heat.",
             "pot": "A pot. The first thing made by the fire and not by the hands. It holds water and does not mind the heat.",
-            "pot_water": "A pot of water. Almost enough for a day, but drinking it raw is as dangerous as ever. Water, fire... something edible would go well in here.",
-            "pot_boiled": "A pot of boiled water. A whole day without a thought of thirst.",
             "shards": "Shards. It was a pot. There was water left in the clay, and the fire found it before it was gone.",
             "campfire": "A campfire. It warms, gives light, boils water. It stands the rain, but not a flood.",
             "bedroll": "A bedroll. There must be something between the back and the ground: it takes heat all night.",
@@ -98,23 +102,10 @@
             "death_cap": "Death cap. White gills, a skirt, a sack below. One is enough for a whole pot. Remember it. You must remember it.",
             "bowl_raw": "A bowl, still soft. It dries and fires like a pot, only faster.",
             "bowl": "A bowl. One can eat from the pot, but not like a human being. A scoop, and the pot is free again.",
-            "bowl_porridge": "A bowl of porridge. Hot, heavy, mine.",
-            "bowl_mushroom_soup": "A bowl of mushroom soup. Good to be silent over.",
-            "bowl_stew": "A bowl of stew. With it an evening feels like an evening.",
-            "bowl_compote": "A bowl of berry brew. It warms the hands before the throat.",
             "jug_raw": "A jug, still soft. The narrow neck was the hardest part.",
             "jug": "A jug. The narrow neck keeps the water in: a lake to carry along, sip by sip.",
-            "jug_water": "A jug of water. A few sips, or a pot that need not be carried to the lake. Raw, of course.",
-            "jug_boiled": "A jug of boiled water. One can go far with it.",
             "vase_raw": "A vase, still soft. It dries and fires longer than all the others.",
-            "vase": "A vase. It stands on the ground and is in no hurry. Put anything into it or fill it to the brim.",
-            "vase_water": "A vase of water. A small lake of my own by the door.",
-            "vase_boiled": "A vase of boiled water. Enough for guests, too.",
-            "pot_cooking": "Water and everything that was found. Now it needs the fire.",
-            "pot_porridge": "Porridge. It lasts until evening. The dullest dish in the world, and I am ready to eat it every day.",
-            "pot_mushroom_soup": "Mushroom soup. Smells of the forest. Tasty, if the mushrooms were the right ones.",
-            "pot_stew": "Stew. The more different things there are in it, the more filling it is.",
-            "pot_compote": "Berry brew. Sweet and hot. Almost a holiday."
+            "vase": "A vase. It stands on the ground and is in no hurry. Put anything into it or fill it to the brim."
         }
     }
 }

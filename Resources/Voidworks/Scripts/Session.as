@@ -117,9 +117,20 @@ namespace Session
 
         TimeScaleCommand command;
         command.scale = scale;
+        Send(command);
+    }
 
+    /// Сообщение игрока серверу. false - не отправлено
+    bool Send(NetworkMessage@ message)
+    {
         SerializedValue data;
-        if (data.Store(command))
-            client.Send(data);
+        return client !is null && data.Store(message) && client.Send(data);
+    }
+
+    /// Сообщение сервера игроку. false - не отправлено: игрок отключился
+    bool SendTo(NetworkSession@ session, uint player, NetworkMessage@ message)
+    {
+        SerializedValue data;
+        return data.Store(message) && session.SendTo(player, data);
     }
 }

@@ -5,12 +5,8 @@
 /// показать, как его изготовить.
 /// Консоль: craft_menu [предмет] - выбрать предмет и показать состояние списка.
 
-class CraftIngredientRow
+class CraftIngredientRow : HudRow
 {
-    GameObject@ object;
-    UIButton@ button;
-    Sprite@ icon;
-    String shownItem;
     /// запись списка, которая его даёт; -1 - не изготавливается
     int entry = -1;
 }
@@ -48,9 +44,9 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     private UIInputField@ m_search;
     private UIButton@ m_onlyAvailableButton;
     private GameObject@ m_grid;
-    private UIScrollBar@ m_scrollBar;
+    private HudScroll m_scroll;
     private GameObject@ m_details;
-    private Sprite@ m_detailsIcon;
+    private ItemIcon m_detailsIcon;
     private UIButton@ m_craftButton;
     private UIButton@ m_craftAllButton;
     private UIButton@ m_previousButton;
@@ -70,8 +66,6 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     private uint m_variant = 0;
 
     private uint m_rows = 0;
-    private uint m_firstRow = 0;
-    private float m_scrollValue = 0.0f;
 
     /// -1 - еще не выставлялось
     private int m_isShown = -1;
@@ -115,7 +109,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
             m_panel.SetEnabled(isShown);
             if (isShown) {
                 m_search.SetText("");
-                m_firstRow = 0;
+                m_scroll.first = 0;
                 m_isFilterDirty = true;
             }
         }
@@ -130,14 +124,17 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
 
         if (!(m_search.GetText() == m_query)) {
             m_query = m_search.GetText();
-            m_firstRow = 0;
+            m_scroll.first = 0;
             m_isFilterDirty = true;
         }
 
+        /// после пересборки списка номера в m_visible чужие: щелчок выбрал бы не тот предмет
+        if (m_isFilterDirty)
+            ApplyFilter();
         HandleInput(inventory);
         if (m_isFilterDirty)
             ApplyFilter();
-        UpdateScroll();
+        m_isViewDirty = m_scroll.Update(GetMaxFirstRow(), m_rows, m_isViewDirty) || m_isViewDirty;
 
         if (m_isViewDirty) {
             m_isViewDirty = false;
@@ -208,8 +205,8 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         Select(entry);
         for (uint i = 0; i < m_visible.size(); ++i) {
             const uint row = i / columns;
-            if (int(m_visible[i]) == entry && (row < m_firstRow || row >= m_firstRow + m_rows))
-                m_firstRow = row;
+            if (int(m_visible[i]) == entry && (row < m_scroll.first || row >= m_scroll.first + m_rows))
+                m_scroll.first = row;
         }
     }
 
@@ -231,11 +228,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        const float scroll = input.GetMouseScroll().y;
-        if (scroll > 0.0f && m_firstRow > 0)
-            ScrollTo(m_firstRow - 1);
-        else if (scroll < 0.0f && m_firstRow < GetMaxFirstRow())
-            ScrollTo(m_firstRow + 1);
+        m_isViewDirty = m_scroll.HandleWheel(GetMaxFirstRow()) || m_isViewDirty;
 
         if (InventoryPick::hand !is null && InventoryPick::hand.HasStack())
             return;
@@ -253,7 +246,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         for (uint i = 0; i < m_categories.size(); ++i) {
             if (HudRows::IsHovered(m_categories[i].button)) {
                 m_category = m_categories[i].category;
-                m_firstRow = 0;
+                m_scroll.first = 0;
                 m_isFilterDirty = true;
                 return;
             }
@@ -261,7 +254,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
 
         if (HudRows::IsHovered(m_onlyAvailableButton)) {
             m_isOnlyAvailable = !m_isOnlyAvailable;
-            m_firstRow = 0;
+            m_scroll.first = 0;
             m_isFilterDirty = true;
             return;
         }
@@ -321,7 +314,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         if (cell < 0)
             cell = m_cells.Find(UIControlState::Pressed);
 
-        const int index = int(m_firstRow * columns) + cell;
+        const int index = int(m_scroll.first * columns) + cell;
         return cell < 0 || cell >= int(m_rows * columns) || index >= int(m_visible.size()) ? -1 : index;
     }
 
@@ -339,7 +332,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
             if (entry.IsAvailable())
                 m_tipText += "\n" + Localization::Get("craft.tip");
         }
-        Tooltip::Show(m_cells.Get(uint(cell) - m_firstRow * columns).GetRect(), m_tipTitle, m_tipText);
+        Tooltip::Show(m_cells.Get(uint(cell) - m_scroll.first * columns).GetRect(), m_tipTitle, m_tipText);
     }
 
     /// ------------------------------------------ прокрутка ------------------------------------------
@@ -348,40 +341,6 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     {
         const uint total = (m_visible.size() + columns - 1) / columns;
         return total > m_rows ? total - m_rows : 0;
-    }
-
-    private void ScrollTo(uint row)
-    {
-        m_firstRow = row;
-        m_isViewDirty = true;
-    }
-
-    /// Полосу двигают и мышью: её значение, отличное от выставленного здесь, выбирает строку
-    private void UpdateScroll()
-    {
-        const uint last = GetMaxFirstRow();
-        GameObject@ bar = m_scrollBar.GetGameObject();
-        if (bar.IsEnabled() != (last > 0))
-            bar.SetEnabled(last > 0);
-
-        if (last > 0 && Math::Abs(m_scrollBar.GetValue() - m_scrollValue) > 0.001f) {
-            m_scrollValue = m_scrollBar.GetValue();
-            const uint row = uint(m_scrollValue * float(last) + 0.5f);
-            if (row != m_firstRow)
-                ScrollTo(row);
-            return;
-        }
-
-        if (m_firstRow > last)
-            ScrollTo(last);
-        if (!m_isViewDirty || last == 0)
-            return;
-
-        if (uint(m_scrollValue * float(last) + 0.5f) != m_firstRow) {
-            m_scrollValue = float(m_firstRow) / float(last);
-            m_scrollBar.SetValue(m_scrollValue);
-        }
-        m_scrollBar.SetSize(float(m_rows) / float(last + m_rows));
     }
 
     /// Окно занимает место над рюкзаком: на высоком экране строк больше
@@ -412,7 +371,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
     {
         for (uint i = 0; i < m_cells.GetCount(); ++i) {
             SlotView@ cell = m_cells.Get(i);
-            const uint index = m_firstRow * columns + i;
+            const uint index = m_scroll.first * columns + i;
             const bool isUsed = i < m_rows * columns && index < m_visible.size();
             cell.SetShown(isUsed);
             if (!isUsed)
@@ -420,7 +379,7 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
 
             CraftEntry@ entry = m_catalog.Get(m_visible[index]);
             const uint count = Recipes::Get(entry.recipes[entry.GetBestVariant()]).count;
-            cell.Show(entry.item, Slots::DescribeCount(count), 1.0f, int(m_visible[index]) == m_selected);
+            cell.Show(entry.item, Items::NO_DATA, Slots::DescribeCount(count), 1.0f, int(m_visible[index]) == m_selected);
             cell.SetOpacity(entry.IsAvailable() ? 1.0f : unavailableOpacity);
         }
     }
@@ -436,12 +395,10 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         Recipe@ recipe = Recipes::Get(entry.recipes[m_variant]);
         const uint crafts = entry.crafts[m_variant];
 
-        ItemDefinition@ definition = Items::Get(entry.item);
-        const bool hasIcon = !definition.icon.empty() && m_detailsIcon.SetTexturePath(Path(definition.icon));
-        m_detailsIcon.GetGameObject().SetEnabled(hasIcon);
+        m_detailsIcon.Show(entry.item);
         Menu::SetText(m_details, "Name", Localization::Get(Items::GetNameId(entry.item)));
 
-        Vector<String> properties = Items::DescribeProperties(entry.item,
+        Vector<String> properties = ItemInfo::Describe(entry.item,
             PlayerItems::local is null ? recipe.GetQuality() : PlayerItems::local.GetCraftQuality(recipe));
         if (properties.size() > maxProperties)
             properties.resize(maxProperties);
@@ -461,10 +418,8 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
                 Localization::Get("item_info.tool", "tool", Items::GetToolNameLink(recipe.tool)),
                 Localization::Get(hasTool ? "craft.has_tool" : "craft.no_tool"), hasTool, source);
         }
-        for (; row < m_ingredients.size(); ++row) {
-            if (m_ingredients[row].object.IsEnabled())
-                m_ingredients[row].object.SetEnabled(false);
-        }
+        for (; row < m_ingredients.size(); ++row)
+            m_ingredients[row].SetShown(false);
 
         const bool hasVariants = entry.recipes.size() > 1;
         Menu::SetEnabled(m_details, "Previous", hasVariants);
@@ -485,14 +440,8 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         row.entry = entry;
-        if (!row.object.IsEnabled())
-            row.object.SetEnabled(true);
-        if (!(row.shownItem == item)) {
-            row.shownItem = item;
-            ItemDefinition@ definition = Items::Get(item);
-            const bool hasIcon = definition !is null && !definition.icon.empty() && row.icon.SetTexturePath(Path(definition.icon));
-            row.icon.GetGameObject().SetEnabled(hasIcon);
-        }
+        row.SetShown(true);
+        row.icon.Show(item);
 
         HudRows::SetText(row.object, "Name", name);
         HudRows::SetText(row.object, "Count", (isEnough ? "<color=#9BD86A>" : "<color=#F0826E>") + count + "</color>");
@@ -504,12 +453,8 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         while (m_ingredients.size() <= index) {
             const uint created = m_ingredients.size();
             CraftIngredientRow@ row = CraftIngredientRow();
-            @row.object = HudRows::Get(m_details.GetOrCreateChild("Ingredients"), ingredientPrefab, "Row " + created,
-                FVector2(0.0f, -ingredientStep * float(created)));
-            if (row.object is null || !row.object.GetComponent(@row.button) || !row.object.GetOrCreateChild("Icon").GetComponent(@row.icon))
+            if (!row.Create(m_details.GetOrCreateChild("Ingredients"), ingredientPrefab, "Row " + created, FVector2(0.0f, -ingredientStep * float(created))))
                 return null;
-
-            row.icon.GetGameObject().SetEnabled(false);
             m_ingredients.pushBack(row);
         }
         return m_ingredients[index];
@@ -550,17 +495,18 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
         @m_grid = panel.GetOrCreateChild("Grid");
         @m_details = panel.GetOrCreateChild("Details");
         panel.GetOrCreateChild("Search").GetComponent(@m_search);
-        panel.GetOrCreateChild("ScrollBar").GetComponent(@m_scrollBar);
-        m_details.GetOrCreateChild("Icon").GetComponent(@m_detailsIcon);
+        UIScrollBar@ scrollBar;
+        panel.GetOrCreateChild("ScrollBar").GetComponent(@scrollBar);
         @m_onlyAvailableButton = Menu::FindButton(panel, "OnlyAvailable");
         @m_craftButton = Menu::FindButton(m_details, "Craft");
         @m_craftAllButton = Menu::FindButton(m_details, "CraftAll");
         @m_previousButton = Menu::FindButton(m_details, "Previous");
         @m_nextButton = Menu::FindButton(m_details, "Next");
-        if (m_root is null || m_panelRect is null || m_search is null || m_scrollBar is null || m_detailsIcon is null || m_onlyAvailableButton is null
+        if (m_root is null || m_panelRect is null || m_search is null || scrollBar is null || !m_detailsIcon.Initialize(m_details) || m_onlyAvailableButton is null
             || m_craftButton is null || m_craftAllButton is null || m_previousButton is null || m_nextButton is null)
             return false;
 
+        m_scroll.Initialize(scrollBar);
         m_cells.Clear();
         m_ingredients.clear();
         m_rows = 0;
@@ -629,68 +575,9 @@ class CraftingHud : ScriptBehaviour, IConsoleCommandHandler
 
         const CraftEntry@ entry = m_selected < 0 ? null : m_catalog.Get(uint(m_selected));
         output = entry is null ? "selected nothing" : "selected " + entry.item + ", crafts " + entry.crafts[m_variant];
-        output += "; row " + m_firstRow + " of " + GetMaxFirstRow() + "; visible " + m_visible.size() + ":";
+        output += "; row " + m_scroll.first + " of " + GetMaxFirstRow() + "; visible " + m_visible.size() + ":";
         for (uint i = 0; i < m_visible.size(); ++i)
             output += " " + m_catalog.Get(m_visible[i]).item;
         return true;
-    }
-}
-
-/// Строки списков, которые создаются из префаба детьми панели (изготовление, детали построек), и ячейки предметов
-namespace HudRows
-{
-    /// Строка, созданная прежним экземпляром скрипта, находится по имени; иначе создается из prefab
-    GameObject@ Get(GameObject@ panel, const String&in prefab, const String&in name, const FVector2&in position)
-    {
-        GameObject@ object = panel.GetOrCreateChild(name);
-        UIButton@ button;
-        if (object !is null && object.GetComponent(@button))
-            return object;
-
-        /// GetOrCreateChild создал пустой объект
-        if (object !is null)
-            object.Destroy();
-
-        @object = cast<GameObject>(panel.GetScene().InstanceFromFile(Path(prefab)));
-        if (object is null)
-            return null;
-
-        object.SetName(name);
-        object.SetLayer("UI");
-        if (!object.MoveToTree(panel)) {
-            object.Destroy();
-            return null;
-        }
-
-        TransformRect@ rect = cast<TransformRect>(object.GetTransform());
-        if (rect !is null) {
-            rect.SetAnchoredPosition(position);
-            rect.localPriority = 1;
-        }
-
-        return object;
-    }
-
-    bool IsHovered(const UIButton@ button)
-    {
-        const UIControlState state = button.GetState();
-        return state == UIControlState::Hovered || state == UIControlState::Pressed;
-    }
-
-    void SetText(GameObject@ row, const String&in name, const String&in text)
-    {
-        GameObject@ child = row.GetOrCreateChild(name);
-        TextMesh@ mesh;
-        if (child !is null && child.GetComponent(@mesh))
-            mesh.text = text;
-    }
-
-    /// Сообщение локализации: текст сам меняется вместе с языком
-    void SetTextId(GameObject@ row, const String&in name, const String&in id)
-    {
-        GameObject@ child = row.GetOrCreateChild(name);
-        TextMesh@ mesh;
-        if (child !is null && child.GetComponent(@mesh))
-            mesh.SetTextId(id);
     }
 }

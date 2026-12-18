@@ -65,7 +65,7 @@ class Recipe
         }
 
         if (isFresh)
-            data.SetInteger(ItemKeys::MOISTURE, Drying::FULL);
+            Drying::MakeFresh(data);
         if (inventory.Add(result, count, data) > 0) {
             inventory.slots = before;
             return false;
@@ -155,8 +155,8 @@ namespace Recipes
 
     uint ReadCount(JsonValueView@ entry)
     {
-        const int64 count = entry.Get("count").GetInt();
-        return count < 1 ? 1 : uint(count);
+        const uint count = Json::GetUint(entry, "count", 1);
+        return count < 1 ? 1 : count;
     }
 
     void Load()
@@ -176,27 +176,25 @@ namespace Recipes
             JsonValueView@ entry = list.At(i);
 
             Recipe recipe;
-            recipe.id = String(entry.Get("id").GetString());
-            recipe.result = String(entry.Get("result").GetString());
-            if (entry.Has("count"))
-                recipe.count = ReadCount(entry);
-            recipe.isFresh = entry.Has("fresh") && entry.Get("fresh").GetBool();
-            if (entry.Has("tool"))
-                recipe.tool = String(entry.Get("tool").GetString());
+            recipe.id = Json::GetText(entry, "id");
+            recipe.result = Json::GetText(entry, "result");
+            recipe.count = ReadCount(entry);
+            recipe.isFresh = Json::GetBool(entry, "fresh");
+            recipe.tool = Json::GetText(entry, "tool");
 
             JsonValueView@ ingredients = entry.Get("ingredients");
             for (uint j = 0; ingredients !is null && j < ingredients.GetCount(); ++j) {
                 JsonValueView@ ingredientEntry = ingredients.At(j);
 
                 RecipeIngredient ingredient;
-                ingredient.item = String(ingredientEntry.Get("item").GetString());
+                ingredient.item = Json::GetText(ingredientEntry, "item");
                 ingredient.index = Items::Find(ingredient.item);
-                ingredient.isWorkingPart = ingredientEntry.Has("workingPart") && ingredientEntry.Get("workingPart").GetBool();
+                ingredient.isWorkingPart = Json::GetBool(ingredientEntry, "workingPart");
                 if (ingredientEntry.Has("sharpness"))
                     ingredient.sharpness = ingredientEntry.Get("sharpness").GetInt();
                 if (ingredientEntry.Has("toughness"))
                     ingredient.toughness = ingredientEntry.Get("toughness").GetInt();
-                if (ingredientEntry.Has("count") && !ingredient.isWorkingPart)
+                if (!ingredient.isWorkingPart)
                     ingredient.count = ReadCount(ingredientEntry);
                 recipe.ingredients.pushBack(ingredient);
             }

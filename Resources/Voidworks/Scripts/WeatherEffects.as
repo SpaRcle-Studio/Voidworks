@@ -242,7 +242,7 @@ class WeatherEffects
         if (rain <= 0.0f && snow <= 0.0f)
             return;
 
-        const Quaternion rotation = RotationFromUp(up);
+        const Quaternion rotation = Items::GetSurfaceRotation(up, 0.0f);
         if (m_rain.IsActive())
             m_rain.Orient(rotation);
         if (m_snow.IsActive())
@@ -321,68 +321,5 @@ class WeatherEffects
         }
 
         m_globals.SetVector("climateBody", m_bodyRadius, float(m_zones.size()), m_localPrecipitation, 0.0f);
-    }
-
-    /// ------------------------------------------ математика ------------------------------------------
-
-    /// Поворот, переводящий локальную Y в up; поворот вокруг up не важен
-    private Quaternion RotationFromUp(const FVector3&in up)
-    {
-        /// опорная ось, не параллельная up
-        float ax = 0.0f;
-        float ay = 1.0f;
-        if (up.y > 0.9f || up.y < -0.9f) {
-            ax = 1.0f;
-            ay = 0.0f;
-        }
-
-        /// right = normalize(a x up), forward = right x up: базис правый, как у осей объекта
-        float rx = ay * up.z;
-        float ry = -ax * up.z;
-        float rz = ax * up.y - ay * up.x;
-        const float length = Math::Sqrt(rx * rx + ry * ry + rz * rz);
-        rx /= length;
-        ry /= length;
-        rz /= length;
-
-        const FVector3 right = FVector3(rx, ry, rz);
-        const FVector3 forward = FVector3(ry * up.z - rz * up.y, rz * up.x - rx * up.z, rx * up.y - ry * up.x);
-        return QuaternionFromBasis(right, up, forward);
-    }
-
-    /// Кватернион из ортонормированного базиса: локальные X = right, Y = up, Z = forward
-    private Quaternion QuaternionFromBasis(const FVector3&in right, const FVector3&in up, const FVector3&in forward)
-    {
-        Quaternion q;
-        const float trace = right.x + up.y + forward.z;
-        if (trace > 0.0f) {
-            const float s = Math::Sqrt(trace + 1.0f) * 2.0f;
-            q.w = 0.25f * s;
-            q.x = (up.z - forward.y) / s;
-            q.y = (forward.x - right.z) / s;
-            q.z = (right.y - up.x) / s;
-        }
-        else if (right.x > up.y && right.x > forward.z) {
-            const float s = Math::Sqrt(1.0f + right.x - up.y - forward.z) * 2.0f;
-            q.w = (up.z - forward.y) / s;
-            q.x = 0.25f * s;
-            q.y = (up.x + right.y) / s;
-            q.z = (forward.x + right.z) / s;
-        }
-        else if (up.y > forward.z) {
-            const float s = Math::Sqrt(1.0f + up.y - right.x - forward.z) * 2.0f;
-            q.w = (forward.x - right.z) / s;
-            q.x = (up.x + right.y) / s;
-            q.y = 0.25f * s;
-            q.z = (forward.y + up.z) / s;
-        }
-        else {
-            const float s = Math::Sqrt(1.0f + forward.z - right.x - up.y) * 2.0f;
-            q.w = (right.y - up.x) / s;
-            q.x = (forward.x + right.z) / s;
-            q.y = (forward.y + up.z) / s;
-            q.z = 0.25f * s;
-        }
-        return q;
     }
 }

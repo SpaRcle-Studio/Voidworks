@@ -1,5 +1,23 @@
 {
+    "item": {
+        "missing": "Неизвестный предмет",
+        "missing.acc": "неизвестный предмет",
+        "missing.gen": "неизвестного предмета",
+        "missing.gender": "m"
+    },
+    "content": {
+        "missing": "Неизвестно что",
+        "missing.acc": "неизвестно что",
+        "missing.inside": "неизвестно с чем"
+    },
+    "vessel": {
+        "filled": "{item.short} {content.inside}",
+        "filled.acc": "{item.acc} {content.inside}",
+        "filled.gen": "{item.gen} {content.inside}",
+        "filled.gender": "{item.gender}"
+    },
     "hud": {
+        "item": "{item}",
         "storage": "<b>[E]</b> {item}   <b>[Shift+E]</b> забрать",
         "storage_pour_in": "<b>[E]</b> {item}   <b>[R]</b> налить из {held.gen}   <b>[Shift+E]</b> забрать",
         "vessel_water": "<b>[E]</b> Пить: {item}, {count, plural, one{# глоток} few{# глотка} many{# глотков} other{# глотка}}   <b>[Shift+E]</b> забрать",
@@ -16,13 +34,13 @@
         "fire_in_water": "{item}: в воде",
         "fire_out": "{item} {item.gender, select, f{погасла} n{погасло} other{погас}}",
         "fire_add": "<b>[R]</b> Подбросить {fuel.acc}  —  {state}",
-        "fire_boil": "<b>[R]</b> Вскипятить {item.content}  —  {state}",
+        "fire_boil": "<b>[R]</b> Вскипятить {item.acc}  —  {state}",
         "fire_cook": "<b>[R]</b> Сварить  —  {state}",
         "fire_weak": "Огня не хватит, чтобы закипело  —  {state}",
         "use_fill": "<b>[R]</b> Наполнить {item.acc}",
         "use_eat": "<b>[R]</b> Съесть {item.acc}",
         "use_empty_pot": "<b>[R]</b> Вынуть еду из котелка",
-        "use_drink": "<b>[R]</b> Выпить {item.content}",
+        "use_drink": "<b>[R]</b> Выпить {item.acc}",
         "use_place": "<b>[R]</b> Поставить {item.acc}",
         "use_place_lit": "{@hud.use_place}  —  {percent}%",
         "use_in_water": "Нельзя поставить {item.acc} в воде",
@@ -112,6 +130,7 @@
         "note_title": "Запись {iteration}"
     },
     "item_info": {
+        "missing": "<alpha=0.6>{id}\nВернётся вместе со своим модом</alpha>",
         "sips": "Глотков: {count} из {total}",
         "pours": "Перетащи на другую посуду, чтобы налить",
         "bowl": "Перетащи на неё котелок с едой, чтобы зачерпнуть",

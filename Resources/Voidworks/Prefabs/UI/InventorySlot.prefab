@@ -355,7 +355,7 @@ use numeric depth: false
 										-v:x
 											-f:1
 								-v:localPriority
-									-i:4
+									-i:12
 			-k:i
 				-o:d
 					-v:type
@@ -417,7 +417,7 @@ use numeric depth: false
 										-v:y
 											-f:1
 								-v:localPriority
-									-i:6
+									-i:14
 		-v:layer
 			-s:UI
 		-o:transform

@@ -239,9 +239,7 @@ class TerrainObjectsServer
                 snapshot.areas.pushBack(m_areas[i]);
         }
 
-        SerializedValue data;
-        if (data.Store(snapshot))
-            session.SendTo(player, data);
+        Session::SendTo(session, player, snapshot);
     }
 
     /// Всем подписанным на тело, включая автора изменения: у него набор мог отличаться от первого присланного.

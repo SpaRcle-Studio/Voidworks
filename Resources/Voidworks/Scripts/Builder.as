@@ -94,8 +94,6 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
     private bool m_isSitePending = false;
     private float m_siteForward = 5.0f;
 
-    private LayerMask m_anyLayers;
-
     void Awake()
     {
         @Building::local = this;
@@ -344,9 +342,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
                 ++m_tilt;
             if (input.GetKeyDown(KeyCode::U)) {
                 BuildUndoCommand command;
-                SerializedValue data;
-                if (data.Store(command))
-                    Session::client.Send(data);
+                Session::Send(command);
             }
         }
 
@@ -368,6 +364,12 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         m_viewTimer -= dt;
         if (!IsViewSame(origin, direction, isActive) || m_viewTimer <= 0.0f)
             UpdateView(origin, direction, isActive);
+
+        /// предмет перед дверью или сундуком берут раньше, чем открывают их
+        if (!isActive && PlayerItems::local.TakesUseKey()) {
+            ClearPrompt();
+            return;
+        }
         UpdatePrompt(isActive);
 
         if (!isActive) {
@@ -433,28 +435,12 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
     /// false - прицел ни во что не упёрся
     private bool CastView(const FVector3&in origin, const FVector3&in direction, FVector3&out position, FVector3&out normal, Structure@&out structure)
     {
-        FVector3 start = origin;
-        float remaining = reach;
-        for (int i = 0; i < 4 && remaining > 0.0f; ++i) {
-            Optional<RayCastHit>@ result = RayCast3D::Instance().CastSingle(start, direction, remaining, m_anyLayers);
-            if (result is null || !result.hasValue())
-                return false;
+        SceneObject@ object;
+        if (!WorldRay::Cast(origin, direction, reach, position, normal, object))
+            return false;
 
-            RayCastHit@ hit = result.get();
-            SceneObject@ object = hit.GetSceneObject();
-            SceneObject@ root = object !is null ? object.GetRoot() : null;
-            if (root is null || root.GetComponent("NetworkObject") is null) {
-                position = hit.position;
-                normal = hit.normal.Normalized();
-                @structure = Structures::local.FindByObject(object);
-                return true;
-            }
-
-            const float skip = hit.distance + 0.05f;
-            start = start + direction * skip;
-            remaining -= skip;
-        }
-        return false;
+        @structure = Structures::local.FindByObject(object);
+        return true;
     }
 
     /// ------------------------------------------ деталь под прицелом ------------------------------------------
@@ -594,9 +580,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         command.isOpen = !structure.grid.record.parts[uint(index)].isOpen;
         Sounds::Play("door", 0.6f);
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
     }
 
     private void UpdateWork(Input@ input, float dt)
@@ -614,9 +598,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         command.part = m_targetPart;
         command.isDismantling = isDismantling;
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
     }
 
     /// ------------------------------------------ место новой детали ------------------------------------------
@@ -836,7 +818,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 turnedRight = (right * Math::Cos(angle) + forward * Math::Sin(angle)).Normalized();
 
         m_siteGrid = 0;
-        m_siteRotation = BuildMath::QuaternionFromBasis(turnedRight, up, turnedRight.Cross(up).Normalized());
+        m_siteRotation = Quaternion::FromBasis(turnedRight, up, turnedRight.Cross(up).Normalized());
         m_part.rotation = GetRotation(definition, 0);
 
         const IVector3 extents = definition.GetExtents(m_part.rotation);
@@ -859,9 +841,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         command.part = m_part;
         Sounds::PlayNext("hammer", 0.6f);
 
-        SerializedValue data;
-        if (data.Store(command))
-            Session::client.Send(data);
+        Session::Send(command);
     }
 
     /// ------------------------------------------ силуэт ------------------------------------------
@@ -989,8 +969,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         command.part = structure.grid.record.parts[uint(index)].id;
         command.isOpen = arguments == "open" || (!(arguments == "close") && !structure.grid.record.parts[uint(index)].isOpen);
 
-        SerializedValue data;
-        if (!data.Store(command) || !Session::client.Send(data))
+        if (!Session::Send(command))
             return "not sent";
         return "door " + command.part + (command.isOpen ? " opens" : " closes");
     }
@@ -1039,8 +1018,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         if (!command.part.isGrounded && support <= 0.0f)
             return "no support";
 
-        SerializedValue data;
-        if (!data.Store(command) || !Session::client.Send(data))
+        if (!Session::Send(command))
             return "not connected";
         return "built " + definition.id + (command.part.isGrounded ? " on the ground" : "");
     }
@@ -1078,7 +1056,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         if (!Structures::local.CastGround(origin + forward * m_siteForward + up * 5.0f, -up, 30.0f, ground, normal))
             return false;
 
-        command.rotation = BuildMath::QuaternionFromBasis(right, up, forward);
+        command.rotation = Quaternion::FromBasis(right, up, forward);
         command.position = ground - Structures::local.GetBodyOrigin() - up * 0.6f;
         return true;
     }

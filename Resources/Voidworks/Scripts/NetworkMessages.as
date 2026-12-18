@@ -1,4 +1,4 @@
-/// Сообщения игры по сети. Отправка: SerializedValue data; data.Store(message); session.Send(data).
+/// Сообщения игры по сети. Отправка: Session::Send(message) игроком, Session::SendTo(session, player, message) сервером.
 /// Прием: while (session.Receive(data)) { NetworkMessage@ message; if (data.Restore(@message)) ... }
 /// Поля сообщения сохраняются по именам: у обеих сторон должны быть одинаковые скрипты.
 
@@ -167,7 +167,7 @@ class ItemExtinguishRequest : NetworkMessage
     uint id = 0;
 }
 
-/// Вскипятить на горящем поставленном предмете мира id один предмет из ячейки slot (Items.json: boiledItem, boilFuel)
+/// Нагреть на горящем поставленном предмете мира id посуду из ячейки slot: вода вскипит, еда сварится (Cooking::Heat)
 class ItemBoilRequest : NetworkMessage
 {
     uint id = 0;
@@ -238,10 +238,12 @@ class NoteReadRequest : NetworkMessage
     uint id = 0;
 }
 
-/// Чит: положить предметы в свой инвентарь; isFresh - свежесрубленные, с полной влажностью
+/// Чит: положить предметы в свой инвентарь; content - посуду с содержимым (Contents.as), isFresh - свежесрубленные, с полной
+/// влажностью
 class ItemGiveCommand : NetworkMessage
 {
     String item;
+    String content;
     uint count = 0;
     bool isFresh = false;
 }
@@ -257,6 +259,8 @@ class ItemUseRequest : NetworkMessage
 class ItemReceived : NetworkMessage
 {
     String item;
+    /// что в посуде (Contents.as), пусто - ничего
+    String content;
     uint count = 0;
 }
 
@@ -271,7 +275,7 @@ class ItemConsumed : NetworkMessage
     float sicknessTime = 0.0f;
 }
 
-/// Наполнить у воды один предмет ячейки slot (Items.json: filledItem). Воду под прицелом проверяет игрок:
+/// Наполнить у воды посуду ячейки slot (Vessels::CanFill). Воду под прицелом проверяет игрок:
 /// у сервера нет террейна
 class ItemFillRequest : NetworkMessage
 {

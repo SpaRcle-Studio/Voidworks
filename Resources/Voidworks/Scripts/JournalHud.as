@@ -1,7 +1,7 @@
 /// Журнал игрока (Knowledge.as): занимает место окна изготовления над рюкзаком, разметка - Prefabs/UI/Journal.prefab.
 /// Слева записи от новых к старым, справа выбранная: картинка, название, когда узнал, текст и что из этого делают.
 /// Тексты - Content.json: journal.item.<предмет>, у неопознанного - journal.unknown.<предмет>, у записей прошлых итераций -
-/// journal.note.<номер>.
+/// journal.note.<номер>, у содержимого посуды - journal.content.<содержимое>.
 /// J - открыть и закрыть вместе с рюкзаком, ЛКМ - выбрать, колесо - листать.
 /// Консоль: journal - что записано; journal open [предмет] - открыть на записи.
 
@@ -14,14 +14,6 @@ namespace Journal
     {
         return hud !is null && hud.IsOpen();
     }
-}
-
-class JournalRow
-{
-    GameObject@ object;
-    UIButton@ button;
-    Sprite@ icon;
-    String shownItem;
 }
 
 class JournalHud : ScriptBehaviour, IConsoleCommandHandler
@@ -44,10 +36,10 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
     private TransformRect@ m_root;
     private TransformRect@ m_panelRect;
     private GameObject@ m_list;
-    private UIScrollBar@ m_scrollBar;
+    private HudScroll m_scroll;
     private GameObject@ m_details;
-    private Sprite@ m_detailsIcon;
-    private Vector<JournalRow@> m_rows;
+    private ItemIcon m_detailsIcon;
+    private Vector<HudRow@> m_rows;
 
     /// номера в m_knowledge.entries, от новых к старым
     private Vector<uint> m_visible;
@@ -55,8 +47,6 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
     /// OpenNote; пусто - ничего не ждёт
     private String m_awaitedNote;
     private uint m_rowsCount = 0;
-    private uint m_firstRow = 0;
-    private float m_scrollValue = 0.0f;
 
     /// -1 - еще не выставлялось
     private int m_isShown = -1;
@@ -112,7 +102,7 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
             m_isShown = state;
             m_panel.SetEnabled(m_isOpen);
             m_shownTexts = 0;
-            m_firstRow = 0;
+            m_scroll.first = 0;
             if (!m_isOpen)
                 m_knowledge.unread = 0;
         }
@@ -123,7 +113,7 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
         if (m_shownTexts != Knowledge::GetTextRevision())
             Collect();
         HandleInput();
-        UpdateScroll();
+        m_isViewDirty = m_scroll.Update(GetMaxFirstRow(), m_rowsCount, m_isViewDirty) || m_isViewDirty;
 
         if (m_isViewDirty) {
             m_isViewDirty = false;
@@ -137,6 +127,7 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
     {
         if (inventory is null || !Session::IsInGame()) {
             m_isOpen = false;
+            m_awaitedNote = "";
             return;
         }
 
@@ -172,7 +163,7 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
 
         m_visible.clear();
         for (uint i = m_knowledge.entries.size(); i > 0; --i) {
-            if (m_knowledge.entries[i - 1].kind != Knowledge::USE)
+            if (IsListed(m_knowledge.entries[i - 1]))
                 m_visible.pushBack(i - 1);
         }
 
@@ -184,23 +175,27 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
         Menu::SetText(m_panel, "Empty", m_visible.size() > 0 ? "" : Localization::Get("journal.empty"));
     }
 
+    /// Опознание предмета - не запись, а о том, чего больше нет в игре, сказать нечего
+    private bool IsListed(const KnowledgeEntry@ entry) const
+    {
+        if (entry.kind == Knowledge::ITEM)
+            return Items::Exists(entry.id);
+        if (entry.kind == Knowledge::CONTENT)
+            return Contents::Get(entry.id) !is null;
+        return entry.kind == Knowledge::NOTE;
+    }
+
     /// ------------------------------------------ мышь и прокрутка ------------------------------------------
 
     private void HandleInput()
     {
-        Input@ input = Input::Instance();
-        const float scroll = input.GetMouseScroll().y;
-        if (scroll > 0.0f && m_firstRow > 0)
-            ScrollTo(m_firstRow - 1);
-        else if (scroll < 0.0f && m_firstRow < GetMaxFirstRow())
-            ScrollTo(m_firstRow + 1);
-
-        if (!input.GetMouseDown(MouseCode::MouseLeft))
+        m_isViewDirty = m_scroll.HandleWheel(GetMaxFirstRow()) || m_isViewDirty;
+        if (!Input::Instance().GetMouseDown(MouseCode::MouseLeft))
             return;
 
         for (uint i = 0; i < m_rows.size(); ++i) {
-            if (m_firstRow + i < m_visible.size() && m_rows[i].object.IsEnabled() && HudRows::IsHovered(m_rows[i].button)) {
-                m_selected = int(m_visible[m_firstRow + i]);
+            if (m_scroll.first + i < m_visible.size() && m_rows[i].object.IsEnabled() && HudRows::IsHovered(m_rows[i].button)) {
+                m_selected = int(m_visible[m_scroll.first + i]);
                 m_isViewDirty = true;
                 return;
             }
@@ -210,40 +205,6 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
     private uint GetMaxFirstRow() const
     {
         return m_visible.size() > m_rowsCount ? m_visible.size() - m_rowsCount : 0;
-    }
-
-    private void ScrollTo(uint row)
-    {
-        m_firstRow = row;
-        m_isViewDirty = true;
-    }
-
-    /// Полосу двигают и мышью: её значение, отличное от выставленного здесь, выбирает строку
-    private void UpdateScroll()
-    {
-        const uint last = GetMaxFirstRow();
-        GameObject@ bar = m_scrollBar.GetGameObject();
-        if (bar.IsEnabled() != (last > 0))
-            bar.SetEnabled(last > 0);
-
-        if (last > 0 && Math::Abs(m_scrollBar.GetValue() - m_scrollValue) > 0.001f) {
-            m_scrollValue = m_scrollBar.GetValue();
-            const uint row = uint(m_scrollValue * float(last) + 0.5f);
-            if (row != m_firstRow)
-                ScrollTo(row);
-            return;
-        }
-
-        if (m_firstRow > last)
-            ScrollTo(last);
-        if (!m_isViewDirty || last == 0)
-            return;
-
-        if (uint(m_scrollValue * float(last) + 0.5f) != m_firstRow) {
-            m_scrollValue = float(m_firstRow) / float(last);
-            m_scrollBar.SetValue(m_scrollValue);
-        }
-        m_scrollBar.SetSize(float(m_rowsCount) / float(last + m_rowsCount));
     }
 
     /// Окно занимает место над рюкзаком: на высоком экране строк больше
@@ -269,35 +230,32 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
     {
         if (entry.kind == Knowledge::NOTE)
             return Localization::Get("journal.note_title", "iteration", entry.id);
-        return Localization::Get(Items::GetNameId(entry.id));
+        return Localization::Get(entry.kind == Knowledge::CONTENT ? "content." + entry.id : Items::GetNameId(entry.id));
     }
 
     private void ShowRows()
     {
         for (uint i = 0; i < m_rowsCount; ++i) {
-            JournalRow@ row = GetRow(i);
+            HudRow@ row = GetRow(i);
             if (row is null)
                 return;
 
-            const uint index = m_firstRow + i;
+            const uint index = m_scroll.first + i;
             const bool isUsed = index < m_visible.size();
-            if (row.object.IsEnabled() != isUsed)
-                row.object.SetEnabled(isUsed);
+            row.SetShown(isUsed);
             if (!isUsed)
                 continue;
 
             const KnowledgeEntry@ entry = m_knowledge.entries[m_visible[index]];
             const bool isSelected = int(m_visible[index]) == m_selected;
             const bool isNew = m_visible[index] + m_knowledge.unread >= m_knowledge.entries.size();
-            SetIcon(row.icon, row.shownItem, entry);
+            ShowIcon(row.icon, entry);
             HudRows::SetText(row.object, "Name", (isSelected ? "> " : "") + GetTitle(entry));
             HudRows::SetText(row.object, "Count", isNew ? "<color=#9BD86A>" + Localization::Get("journal.new") + "</color>" : "");
         }
 
-        for (uint i = m_rowsCount; i < m_rows.size(); ++i) {
-            if (m_rows[i].object.IsEnabled())
-                m_rows[i].object.SetEnabled(false);
-        }
+        for (uint i = m_rowsCount; i < m_rows.size(); ++i)
+            m_rows[i].SetShown(false);
     }
 
     private void ShowDetails()
@@ -309,14 +267,15 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
             return;
 
         const KnowledgeEntry@ entry = m_knowledge.entries[uint(m_selected)];
-        String shownItem = "-";
-        SetIcon(m_detailsIcon, shownItem, entry);
+        ShowIcon(m_detailsIcon, entry);
         Menu::SetText(m_details, "Name", GetTitle(entry));
         Menu::SetText(m_details, "Info", DescribeTime(entry));
 
         String text;
         if (entry.kind == Knowledge::NOTE)
             text = Localization::Get("journal.note." + entry.id);
+        else if (entry.kind == Knowledge::CONTENT)
+            text = Localization::Get("journal.content." + entry.id);
         else {
             const bool isIdentified = Knowledge::IsIdentified(Items::Get(entry.id));
             text = Localization::Get((isIdentified ? "journal.item." : "journal.unknown.") + entry.id);
@@ -346,45 +305,31 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
 
             for (uint j = 0; j < recipe.ingredients.size(); ++j) {
                 const String name = recipe.ingredients[j].item == item ? Localization::Get(Items::GetNameId(recipe.result)) : "";
-                if (!name.empty() && !Contains(results, name))
+                if (!name.empty() && !Texts::Contains(results, name))
                     results.pushBack(name);
             }
         }
         return String::Join(results, ", ");
     }
 
-    private bool Contains(const Vector<String>&in values, const String&in value) const
+    private void ShowIcon(ItemIcon& icon, const KnowledgeEntry@ entry) const
     {
-        for (uint i = 0; i < values.size(); ++i) {
-            if (values[i] == value)
-                return true;
-        }
-        return false;
-    }
-
-    private void SetIcon(Sprite@ icon, String&inout shownItem, const KnowledgeEntry@ entry) const
-    {
-        const String item = entry.kind == Knowledge::NOTE ? "note_" + entry.id : entry.id;
-        if (shownItem == item)
+        if (entry.kind == Knowledge::CONTENT) {
+            icon.ShowContent(entry.id);
             return;
-
-        shownItem = item;
-        ItemDefinition@ definition = Items::Get(item);
-        const bool hasIcon = definition !is null && !definition.icon.empty() && icon.SetTexturePath(Path(definition.icon));
-        icon.GetGameObject().SetEnabled(hasIcon);
+        }
+        const String item = entry.kind == Knowledge::NOTE ? "note_" + entry.id : entry.id;
+        icon.Show(Items::Exists(item) ? item : "");
     }
 
     /// Строки создаются по мере надобности; null - префаб не загрузился
-    private JournalRow@ GetRow(uint index)
+    private HudRow@ GetRow(uint index)
     {
         while (m_rows.size() <= index) {
             const uint created = m_rows.size();
-            JournalRow@ row = JournalRow();
-            @row.object = HudRows::Get(m_list, rowPrefab, "Row " + created, FVector2(0.0f, -rowStep * float(created)));
-            if (row.object is null || !row.object.GetComponent(@row.button) || !row.object.GetOrCreateChild("Icon").GetComponent(@row.icon))
+            HudRow@ row = HudRow();
+            if (!row.Create(m_list, rowPrefab, "Row " + created, FVector2(0.0f, -rowStep * float(created))))
                 return null;
-
-            row.icon.GetGameObject().SetEnabled(false);
             m_rows.pushBack(row);
         }
         return m_rows[index];
@@ -403,11 +348,12 @@ class JournalHud : ScriptBehaviour, IConsoleCommandHandler
         @m_panelRect = cast<TransformRect>(panel.GetTransform());
         @m_list = panel.GetOrCreateChild("List");
         @m_details = panel.GetOrCreateChild("Details");
-        panel.GetOrCreateChild("ScrollBar").GetComponent(@m_scrollBar);
-        m_details.GetOrCreateChild("Icon").GetComponent(@m_detailsIcon);
-        if (m_root is null || m_panelRect is null || m_scrollBar is null || m_detailsIcon is null)
+        UIScrollBar@ scrollBar;
+        panel.GetOrCreateChild("ScrollBar").GetComponent(@scrollBar);
+        if (m_root is null || m_panelRect is null || scrollBar is null || !m_detailsIcon.Initialize(m_details))
             return false;
 
+        m_scroll.Initialize(scrollBar);
         m_rowsCount = 0;
         m_isShown = -1;
         @m_panel = panel;

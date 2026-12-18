@@ -1,0 +1,38 @@
+{
+    "contents": [
+        {
+            "id": "water", "kind": "water", "water": 0.35, "sicknessChance": 0.35, "heated": "boiled_water",
+            "prefab": "Voidworks/Prefabs/Items/Contents/Water.prefab", "icon": "Voidworks/Textures/Items/Contents/water.png",
+            "badges": [ "Voidworks/Textures/Items/Contents/drop.png" ]
+        },
+        {
+            "id": "boiled_water", "kind": "water", "water": 0.35,
+            "prefab": "Voidworks/Prefabs/Items/Contents/Water.prefab", "icon": "Voidworks/Textures/Items/Contents/water.png",
+            "badges": [ "Voidworks/Textures/Items/Contents/drop.png", "Voidworks/Textures/Items/Contents/steam.png" ]
+        },
+        {
+            "id": "raw_food", "kind": "raw",
+            "prefab": "Voidworks/Prefabs/Items/Contents/RawFood.prefab", "icon": "Voidworks/Textures/Items/Contents/raw_food.png"
+        },
+        {
+            "id": "porridge", "kind": "meal", "foodKind": "grain", "share": 0.5, "food": 0.2, "water": 0.15, "warmth": 0.1,
+            "prefab": "Voidworks/Prefabs/Items/Contents/Porridge.prefab", "icon": "Voidworks/Textures/Items/Contents/porridge.png",
+            "badges": [ "Voidworks/Textures/Items/Contents/steam.png" ]
+        },
+        {
+            "id": "mushroom_soup", "kind": "meal", "foodKind": "mushroom", "share": 0.5, "food": 0.2, "water": 0.3, "warmth": 0.15,
+            "prefab": "Voidworks/Prefabs/Items/Contents/MushroomSoup.prefab", "icon": "Voidworks/Textures/Items/Contents/mushroom_soup.png",
+            "badges": [ "Voidworks/Textures/Items/Contents/steam.png" ]
+        },
+        {
+            "id": "compote", "kind": "meal", "foodKind": "berry", "share": 1, "food": 0.2, "water": 0.3, "warmth": 0.1,
+            "prefab": "Voidworks/Prefabs/Items/Contents/Compote.prefab", "icon": "Voidworks/Textures/Items/Contents/compote.png",
+            "badges": [ "Voidworks/Textures/Items/Contents/steam.png" ]
+        },
+        {
+            "id": "stew", "kind": "meal", "food": 0.2, "water": 0.3, "warmth": 0.15,
+            "prefab": "Voidworks/Prefabs/Items/Contents/Stew.prefab", "icon": "Voidworks/Textures/Items/Contents/stew.png",
+            "badges": [ "Voidworks/Textures/Items/Contents/steam.png" ]
+        }
+    ]
+}

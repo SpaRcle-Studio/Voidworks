@@ -323,9 +323,8 @@ class BlocksView : IConsoleCommandHandler
 
     private void Send(NetworkMessage@ message)
     {
-        SerializedValue data;
-        if (Session::IsInGame() && data.Store(message))
-            Session::client.Send(data);
+        if (Session::IsInGame())
+            Session::Send(message);
     }
 
     void Move(uint from, uint to, uint count)
@@ -553,10 +552,10 @@ class BlocksView : IConsoleCommandHandler
             if (record.content.slots[i].IsEmpty())
                 continue;
 
-            text += " " + record.content.slots[i].item + " x" + record.content.slots[i].count;
+            text += " " + Contents::GetStackId(record.content.slots[i]) + " x" + record.content.slots[i].count;
             const float moisture = Drying::GetMoisture(record.content.slots[i].data);
             if (moisture > 0.0f)
-                text += " wet " + Items::FormatPercent(moisture) + "%";
+                text += " wet " + ItemInfo::FormatPercent(moisture) + "%";
         }
         return text;
     }

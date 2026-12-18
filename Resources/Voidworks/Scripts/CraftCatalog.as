@@ -40,11 +40,18 @@ namespace Search
     const String UPPER = "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z А Б В Г Д Е Ж З И Й К Л М Н О П Р С Т У Ф Х Ц Ч Ш Щ Ъ Ы Ь Э Ю Я Ё ё";
     const String LOWER = "a b c d e f g h i j k l m n o p q r s t u v w x y z а б в г д е ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ы ь э ю я е е";
 
+    /// UPPER и LOWER по буквам. Глобальные переменные сбрасываются при перезагрузке скриптов: заполняются при первом обращении
+    Vector<String> upper;
+    Vector<String> lower;
+
     /// Нижний регистр латиницы и кириллицы, ё - как е. String::ToLower зависит от локали системы и портит байты UTF-8
     String Normalize(const String&in text)
     {
-        const Vector<String> upper = UPPER.Split(" ");
-        const Vector<String> lower = LOWER.Split(" ");
+        if (upper.size() == 0) {
+            upper = UPPER.Split(" ");
+            lower = LOWER.Split(" ");
+        }
+
         String result = text;
         for (uint i = 0; i < upper.size(); ++i) {
             if (result.contains(upper[i]))
@@ -186,7 +193,7 @@ class CraftCatalog
             CraftEntry@ entry = m_entries[i];
             for (uint j = 0; j < entry.recipes.size(); ++j) {
                 Recipe@ recipe = Recipes::Get(entry.recipes[j]);
-                entry.crafts[j] = recipe.tool.empty() || Contains(tools, recipe.tool) ? recipe.GetMaxCrafts(m_counts) : 0;
+                entry.crafts[j] = recipe.tool.empty() || Texts::Contains(tools, recipe.tool) ? recipe.GetMaxCrafts(m_counts) : 0;
             }
             if (entry.IsAvailable())
                 ++m_availableCount;
@@ -197,15 +204,6 @@ class CraftCatalog
     {
         for (uint i = 0; i < m_counts.size(); ++i) {
             if (m_counts[i] > 0 && Items::GetAt(int(i)).tool == tool)
-                return true;
-        }
-        return false;
-    }
-
-    private bool Contains(const Vector<String>&in values, const String&in value) const
-    {
-        for (uint i = 0; i < values.size(); ++i) {
-            if (values[i] == value)
                 return true;
         }
         return false;

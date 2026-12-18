@@ -1,11 +1,11 @@
 /// Ячейки с предметами на экране: рюкзак (InventoryHud.as), открытый блок (BlockHud.as) и список изготовления
-/// (CraftingHud.as). Ячейка - экземпляр PREFAB: картинка предмета (без неё - название), число и полоска прочности.
+/// (CraftingHud.as). Ячейка - экземпляр PREFAB: иконка предмета (ItemIcon.as, без неё - название), число и полоска прочности.
 
 /// Одна ячейка и то, что в ней показано: обновляется только изменившееся
 class SlotView
 {
     UIButton@ button;
-    private Sprite@ m_icon;
+    private ItemIcon m_icon;
     private Sprite@ m_background;
     private TextMesh@ m_name;
     private TextMesh@ m_note;
@@ -19,7 +19,7 @@ class SlotView
     private String m_shownNote;
     private bool m_isHighlightShown = false;
     private bool m_isWearShown = false;
-    private String m_shownBarMaterial = Slots::WEAR_MATERIAL;
+    private String m_shownBarMaterial;
     private float m_shownWear = -1.0f;
     private float m_shownOpacity = 1.0f;
 
@@ -34,8 +34,7 @@ class SlotView
         @m_note = Menu::FindText(slot, "Count");
         @m_highlight = slot.GetOrCreateChild("Selected");
         @m_wear = slot.GetOrCreateChild("Wear");
-        GameObject@ icon = slot.GetOrCreateChild("Icon");
-        if (m_name is null || m_note is null || m_highlight is null || m_wear is null || icon is null || !icon.GetComponent(@m_icon))
+        if (m_name is null || m_note is null || m_highlight is null || m_wear is null || !m_icon.Initialize(slot))
             return false;
 
         GameObject@ fill = m_wear.GetOrCreateChild("Fill");
@@ -44,7 +43,6 @@ class SlotView
             @m_wearRect = cast<TransformRect>(fill.GetTransform());
         }
 
-        icon.SetEnabled(false);
         m_highlight.SetEnabled(false);
         m_wear.SetEnabled(false);
         m_name.SetTextId("");
@@ -54,14 +52,12 @@ class SlotView
     }
 
     /// wear - доля оставшейся прочности, а у сырого (isMoisture) - влажность; 1 - полоски нет
-    void Show(const String&in item, const String&in note, float wear, bool isHighlighted, bool isMoisture = false)
+    void Show(const String&in item, const ItemData&in data, const String&in note, float wear, bool isHighlighted, bool isMoisture = false)
     {
+        const bool hasIcon = m_icon.Show(item, data);
         if (!(m_shownItem == item)) {
             m_shownItem = item;
-            ItemDefinition@ definition = Items::Get(item);
-            const bool hasIcon = definition !is null && !definition.icon.empty() && m_icon.SetTexturePath(Path(definition.icon));
-            m_icon.GetGameObject().SetEnabled(hasIcon);
-            m_name.SetTextId(definition is null || hasIcon ? "" : Items::GetShortNameId(item));
+            m_name.SetTextId(item.empty() || hasIcon ? "" : Items::GetShortNameId(item));
         }
 
         if (!(m_shownNote == note)) {
@@ -116,6 +112,11 @@ class SlotView
             object.SetEnabled(isShown);
     }
 
+    bool IsShown() const
+    {
+        return button.GetGameObject().IsEnabled();
+    }
+
     TransformRect@ GetRect()
     {
         return cast<TransformRect>(button.GetGameObject().GetTransform());
@@ -144,8 +145,24 @@ class SlotsView
         if (!slot.Initialize(object))
             return false;
 
+        slot.SetShown(true);
         m_slots.pushBack(slot);
         return true;
+    }
+
+    /// Ровно count ячеек сетки по columns в строке, лишние прячутся
+    void Arrange(GameObject@ parent, uint count, uint columns)
+    {
+        const uint rows = (count + columns - 1) / columns;
+        for (uint i = m_slots.size(); i < count; ++i) {
+            if (!Add(parent, "Slot " + i, FVector2(0.0f, 0.0f)))
+                return;
+        }
+        for (uint i = 0; i < m_slots.size(); ++i) {
+            m_slots[i].SetShown(i < count);
+            if (i < count)
+                m_slots[i].GetRect().SetAnchoredPosition(Slots::GetPosition(i, columns, rows));
+        }
     }
 
     /// null - нет такой ячейки
@@ -161,20 +178,14 @@ class SlotsView
     int Find(UIControlState state) const
     {
         for (uint i = 0; i < m_slots.size(); ++i) {
-            if (m_slots[i].button.GetState() == state)
+            if (m_slots[i].button.GetState() == state && m_slots[i].IsShown())
                 return int(i);
         }
         return -1;
     }
 
-    /// note - в углу ячейки: число или ход обработки; wear - доля оставшейся прочности
-    void Show(uint slot, const String&in item, const String&in note, float wear, bool isHighlighted)
-    {
-        m_slots[slot].Show(item, note, wear, isHighlighted);
-    }
-
-    /// Стопка ячейки slot (Blocks::FIRST_SLOT + i у блока) с учётом взятого мышью
-    void ShowStack(uint index, int slot, const ItemStack@ stack, bool isHighlighted)
+    /// Стопка ячейки slot (Blocks::FIRST_SLOT + i у блока) с учётом взятого мышью. note пусто - число или сколько налито
+    void ShowStack(uint index, int slot, const ItemStack@ stack, bool isHighlighted, const String&in note = "")
     {
         String item;
         uint count = 0;
@@ -185,14 +196,20 @@ class SlotsView
             item = stack.item;
             count = stack.count;
         }
+        isHighlighted = isHighlighted || (hand !is null && hand.IsDraggedOver(slot));
 
+        /// в пустую ячейку под курсором ляжет взятое
         const bool isOwn = stack !is null && count > 0 && stack.item == item;
-        const float moisture = isOwn ? Drying::GetMoisture(stack.data) : 0.0f;
-        const bool isMoist = moisture > 0.0f;
-        const String fill = isOwn ? Cooking::DescribeFill(item, stack.data) : "";
-        m_slots[index].Show(item, fill.empty() ? Slots::DescribeCount(count) : fill,
-            isMoist ? Math::Min(moisture, 0.999f) : (isOwn ? Slots::GetWear(item, stack.data) : 1.0f),
-            isHighlighted || (hand !is null && hand.IsDraggedOver(slot)), isMoist);
+        const ItemStack@ shown = isOwn ? stack : (count > 0 && hand !is null ? hand.GetSource() : null);
+        if (shown is null) {
+            m_slots[index].Show(item, Items::NO_DATA, note.empty() ? Slots::DescribeCount(count) : note, 1.0f, isHighlighted);
+            return;
+        }
+
+        const float moisture = Drying::GetMoisture(shown.data);
+        const String fill = note.empty() ? Cooking::DescribeFill(item, shown.data) : note;
+        m_slots[index].Show(item, shown.data, fill.empty() ? Slots::DescribeCount(count) : fill,
+            moisture > 0.0f ? Math::Min(moisture, 0.999f) : Slots::GetWear(item, shown.data), isHighlighted, moisture > 0.0f);
     }
 }
 

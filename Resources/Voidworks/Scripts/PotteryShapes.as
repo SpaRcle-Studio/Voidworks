@@ -107,9 +107,9 @@ namespace PotteryShapes
             JsonValueView@ entry = list.At(i);
 
             PotteryShapeDefinition definition;
-            definition.id = String(entry.Get("id").GetString());
-            definition.item = String(entry.Get("item").GetString());
-            definition.name = entry.Has("name") ? String(entry.Get("name").GetString()) : definition.item;
+            definition.id = Json::GetText(entry, "id");
+            definition.item = Json::GetText(entry, "item");
+            definition.name = Json::GetText(entry, "name", definition.item);
             definition.height = KnapShapes::ReadPair(entry, "height", any);
             definition.capacity = KnapShapes::ReadPair(entry, "capacity", any);
             definition.mouth = KnapShapes::ReadPair(entry, "mouth", any);

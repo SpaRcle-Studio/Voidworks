@@ -286,6 +286,14 @@ class MainMenu : ScriptBehaviour
         if (m_isShown && m_screen == screen)
             return;
 
+        /// Экран закрывает и обрыв связи. Тесты работают с настройками игрока и не должны их менять
+        if (m_isShown && !Automation::Instance().IsEnabled()) {
+            if (m_screen == MenuScreen::Settings)
+                GameSettings::Save();
+            else if (m_screen == MenuScreen::Graphics)
+                GraphicsOptions::Save();
+        }
+
         m_isShown = true;
         m_screen = screen;
         SetPanelEnabled(mainPanel.get(), screen == MenuScreen::Main);
@@ -342,13 +350,7 @@ class MainMenu : ScriptBehaviour
             return;
         }
 
-        /// тесты работают с настройками игрока и не должны их менять
-        if (m_screen == MenuScreen::Settings && !Automation::Instance().IsEnabled())
-            GameSettings::Save();
-
         if (m_screen == MenuScreen::Graphics) {
-            if (!Automation::Instance().IsEnabled())
-                GraphicsOptions::Save();
             Show(MenuScreen::Settings);
             return;
         }

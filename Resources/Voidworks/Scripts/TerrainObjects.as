@@ -210,6 +210,9 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         m_isInGame = isInGame;
         m_body = "";
         m_isSubscribed = false;
+        /// номера объектов в разных мирах совпадают
+        m_damagedIds.clear();
+        m_damagedHits.clear();
 
         Terrain@ terrain = GetTerrain();
         if (terrain !is null && terrain.scatter !is null)
@@ -235,8 +238,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         TerrainObjectsRequest request;
         request.body = body;
 
-        SerializedValue data;
-        if (!data.Store(request) || !Session::client.Send(data))
+        if (!Session::Send(request))
             return;
 
         m_body = body;
@@ -341,9 +343,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         change.dropPositions = dropPositions;
         change.dropUps = dropUps;
 
-        SerializedValue data;
-        if (data.Store(change))
-            Session::client.Send(data);
+        Session::Send(change);
     }
 
     /// ------------------------------------------ добыча ------------------------------------------

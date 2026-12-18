@@ -1,5 +1,16 @@
 {
+    "item": {
+        "missing": "Unknown item"
+    },
+    "content": {
+        "missing": "Something unknown",
+        "missing.inside": "something unknown"
+    },
+    "vessel": {
+        "filled": "{item.short} of {content.inside}"
+    },
     "hud": {
+        "item": "{item}",
         "storage": "<b>[E]</b> {item}   <b>[Shift+E]</b> take it",
         "storage_pour_in": "<b>[E]</b> {item}   <b>[R]</b> pour from {held}   <b>[Shift+E]</b> take it",
         "vessel_water": "<b>[E]</b> Drink: {item}, {count, plural, one{# sip} other{# sips}}   <b>[Shift+E]</b> take it",
@@ -112,6 +123,7 @@
         "note_title": "Note {iteration}"
     },
     "item_info": {
+        "missing": "<alpha=0.6>{id}\nIt will be back with its mod</alpha>",
         "sips": "Sips: {count} of {total}",
         "pours": "Drag onto another vessel to pour",
         "bowl": "Drag a pot of food onto it to ladle",

@@ -83,9 +83,7 @@ class PlayersServer
             IterationReply reply;
             reply.iteration = records[uint(index)].iteration;
 
-            SerializedValue data;
-            if (data.Store(reply))
-                session.SendTo(connection, data);
+            Session::SendTo(session, connection, reply);
             return true;
         }
 
@@ -101,21 +99,25 @@ class PlayersServer
         update.entries = records[uint(FindRecord(connection))].knowledge;
         update.isAll = true;
 
-        SerializedValue data;
-        if (data.Store(update))
-            session.SendTo(connection, data);
+        Session::SendTo(session, connection, update);
     }
 
-    /// Новые для игрока предметы его инвентаря
+    /// Новые для игрока предметы его инвентаря и то, что в посуде
     void LearnInventory(NetworkSession@ session, uint connection)
     {
         const PlayerRecord@ record = records[uint(FindRecord(connection))];
         Vector<String> items;
+        Vector<String> contents;
         for (uint i = 0; i < record.inventory.slots.size(); ++i) {
-            if (!record.inventory.slots[i].IsEmpty())
-                items.pushBack(record.inventory.slots[i].item);
+            const ItemStack@ stack = record.inventory.slots[i];
+            if (Items::Exists(stack.item))
+                items.pushBack(stack.item);
+            const ContentDefinition@ content = Contents::Of(stack.data);
+            if (content !is null)
+                contents.pushBack(content.id);
         }
         Learn(session, connection, Knowledge::ITEM, items);
+        Learn(session, connection, Knowledge::CONTENT, contents);
     }
 
     void Learn(NetworkSession@ session, uint connection, const String&in kind, const String&in id)
@@ -145,9 +147,7 @@ class PlayersServer
         if (update.entries.size() == 0)
             return;
 
-        SerializedValue data;
-        if (data.Store(update))
-            session.SendTo(connection, data);
+        Session::SendTo(session, connection, update);
     }
 
     private void AssignIteration(uint index)
@@ -229,9 +229,7 @@ class PlayersServer
         }
         reply.iteration = records[uint(index)].iteration;
 
-        SerializedValue data;
-        if (data.Store(reply))
-            session.SendTo(connection, data);
+        Session::SendTo(session, connection, reply);
     }
 
     private int FindById(const String&in id) const

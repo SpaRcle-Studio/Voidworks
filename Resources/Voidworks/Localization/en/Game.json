@@ -202,6 +202,7 @@
         "cracking": "<color=#E8604C>{item} is cracking! The gap is {gap}° of {max}°: take it out</color>",
         "unlit": "Light the fire: a flint and plant fiber, or a burning torch in the hand",
         "burning": "The more air, the hotter the fire and the faster the fuel burns",
+        "burning_open": "The more fuel, the hotter the fire. A small fire first for crooked pottery",
         "low_fuel": "The fuel is running out",
         "close_draft": "The fire is out. Close the damper to keep the heat",
         "process": "{item} -> {result}: {heat}°, {left} left",

@@ -256,6 +256,43 @@ def BuildWoodpile():
     Rods(logs, sides=8).Save("woodpile_logs")
 
 
+def Revolve(profile, segments, seed, wobble):
+    """A surface of revolution around Y: profile - (radius, height) from the axis outwards, the radius wobbles around the circle"""
+    rng = random.Random(seed)
+    scales = [1.0 + rng.uniform(-wobble, wobble) for _ in range(segments)]
+    mesh = Mesh()
+
+    def Point(index, angle):
+        radius, height = profile[index]
+        scale = scales[angle % segments]
+        turn = 2.0 * math.pi * angle / segments
+        return (radius * scale * math.cos(turn), height, radius * scale * math.sin(turn))
+
+    def Normal(index, angle):
+        before, after = profile[max(index - 1, 0)], profile[min(index + 1, len(profile) - 1)]
+        dr, dy = after[0] - before[0], after[1] - before[1]
+        turn = 2.0 * math.pi * angle / segments
+        return Normalized((-dy * math.cos(turn), dr, -dy * math.sin(turn)))
+
+    for i in range(len(profile) - 1):
+        for a in range(segments):
+            corners = [(i, a), (i, a + 1), (i + 1, a + 1), (i + 1, a)]
+            points = [Point(index, angle) for index, angle in corners]
+            normals = [Normal(index, angle) for index, angle in corners]
+            uvs = [(2.0 * math.pi * profile[index][0] * angle / segments, profile[index][0] + profile[index][1]) for index, angle in corners]
+            facing = Cross(Sub(points[2], points[0]), Sub(points[3], points[1]))
+            if sum(facing[k] * normals[0][k] for k in range(3)) < 0.0:
+                points, normals, uvs = points[::-1], normals[::-1], uvs[::-1]
+            mesh.Quad(points, uvs, normals)
+    return mesh
+
+
+def BuildFiringPit():
+    """A hollow in a bank of dug out earth, the ground is at y = -0.4: the part sinks 0.1 into it"""
+    Revolve([(0.24, -0.41), (0.3, -0.3), (0.37, -0.22), (0.44, -0.27), (0.5, -0.43)], 24, 80, 0.06).Save("firing_pit_bank")
+    Revolve([(0.0, -0.385), (0.2, -0.39), (0.27, -0.37)], 24, 81, 0.04).Save("firing_pit_ash")
+
+
 def BuildEmbers():
     """A heap of coals of the radius 0.26 on the plane y = 0: glowing ones and the burnt out ones over them"""
     rng = random.Random(60)
@@ -285,6 +322,7 @@ def Build():
     BuildChest()
     BuildFurnace()
     BuildWoodpile()
+    BuildFiringPit()
     BuildEmbers()
 
     third = 1.0 / 3.0

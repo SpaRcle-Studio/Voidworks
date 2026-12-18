@@ -22,8 +22,8 @@ def Slot(engine, item):
     return [stack.split(" x")[0] for stack in engine.Console("inventory").split(", ")].index(item)
 
 
-def Items(engine):
-    return engine.Console("block furnace").split("items:")[1].strip()
+def Items(engine, part="furnace"):
+    return engine.Console(f"block {part}").split("items:")[1].strip()
 
 
 def Moisture(engine, item):
@@ -434,3 +434,52 @@ def ColdFireIsExplained(session):
     host.Console("timescale 20")
     session.Eventually(lambda: "осталось" in Hint() and "5:00" not in Hint(), timeout=30, message=f"the timer stands: {Hint()}")
     session.Eventually(lambda: Items(host) == "pot x1", timeout=60, message=f"the pot is not fired: {host.Console('block furnace')}")
+
+
+@scenario(timeout=300, tags=["voidworks", "pottery", "blocks"], project=PROJECT, scene=PLANET)
+def PotIsFiredInPit(session):
+    """A pit in the ground fires pottery without stones: no damper, the heat comes from the amount of fuel and stays below the furnace"""
+    session.WINDOW_SIZE = (1920, 1080)
+    host = LaunchHost(session, Port())
+    host.Console("god on")
+    host.Console("language ru")
+    host.Console("build_site 3")
+    # build puts a new structure 0.6 m into the ground, the half of a cell up leaves the sink of the pit
+    Build(session, host, "firing_pit 4 8 4")
+    session.Eventually(lambda: host.Console("block firing_pit").startswith("firing_pit"), timeout=10, message="no pit")
+    for item in ("pot_raw", "log 3", "flint 1", "fiber 3"):
+        host.Console(f"give {item}")
+    session.Eventually(lambda: "fiber" in host.Console("inventory"), timeout=10, message="no fiber")
+    host.Console("block firing_pit fuel log 3")
+    host.WaitSeconds(0.5)
+    host.Console("block firing_pit open")
+    session.Eventually(lambda: "open" in host.Console("block firing_pit"), timeout=10, message="the pit did not open")
+    host.Console(f"block firing_pit move {Slot(host, 'pot_raw')} 3000")
+    host.WaitSeconds(0.3)
+    host.Console("block firing_pit light")
+    session.Eventually(lambda: ", lit," in host.Console("block firing_pit"), timeout=10, message="the pit is not lit")
+
+    def Hint():
+        return host.GetProperty("UI/Block/Furnace/Hint", "m_text", component="TextMesh")
+
+    def Fire():
+        return int(re.search(r"fire (\d+)", host.Console("block firing_pit")).group(1))
+
+    session.Step("three logs fire a pot, the heat stays below the furnace")
+    host.WaitSeconds(1.0)
+    session.Screenshot("host", "lit")
+    session.Expect("Открой заслонку" not in Hint(), f"the pit has no damper: {Hint()}")
+    hottest = 0
+    host.Console("timescale 20")
+    for _ in range(60):
+        hottest = max(hottest, Fire())
+        if Items(host, "firing_pit") == "pot x1":
+            break
+        host.WaitSeconds(1.0)
+    host.Console("timescale 1")
+    session.Expect(Items(host, "firing_pit") == "pot x1", f"the pot is not fired: {host.Console('block firing_pit')}")
+    session.Expect(600 < hottest < 800, f"wrong heat of the pit: {hottest}")
+    host.Console("block firing_pit close")
+    host.Drag(0, 250, frames=4)
+    host.WaitSeconds(0.5)
+    session.Screenshot("host", "fired")

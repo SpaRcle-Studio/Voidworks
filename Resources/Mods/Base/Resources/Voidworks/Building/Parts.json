@@ -164,6 +164,24 @@
             "storage": 12, "accepts": [ "log", "stick" ], "isDrying": true
         },
         {
+            "id": "firing_pit", "size": [ 8, 8, 8 ], "sink": 0.1, "sound": "dirt",
+            "strength": 100, "lossUp": 100, "lossSide": 100, "lossHang": 100,
+            "materials": [ { "item": "dirt", "count": 4 } ],
+            "visuals": [
+                { "model": "firing_pit_bank", "material": "Earth" },
+                { "model": "firing_pit_ash", "material": "Soot", "from": 1 }
+            ],
+            "boxes": [
+                [ -0.5, -0.5, -0.5, 0.5, -0.24, -0.3 ], [ -0.5, -0.5, 0.3, 0.5, -0.24, 0.5 ], [ -0.5, -0.5, -0.3, -0.3, -0.24, 0.3 ],
+                [ 0.3, -0.5, -0.3, 0.5, -0.24, 0.3 ], [ -0.3, -0.5, -0.3, 0.3, -0.39, 0.3 ]
+            ],
+            "furnace": {
+                "capacity": 2700, "chamber": 4, "fireTime": 25, "wallHeating": 420, "wallCooling": 1500,
+                "heat": 14, "heatRadius": 4, "heatTemperature": 400, "striker": "flint", "tinder": "fiber", "effect": "Voidworks/Prefabs/Effects/PitFire.prefab",
+                "drafts": [ { "rate": 1.5, "heat": 0.95, "need": 0.6, "leak": 1 } ]
+            }
+        },
+        {
             "id": "furnace", "size": [ 8, 8, 8 ], "sink": 0.1, "sound": "stone",
             "strength": 80, "lossUp": 5, "lossSide": 35, "lossHang": 80,
             "heatLoss": 0.3, "airLeak": 0.05,

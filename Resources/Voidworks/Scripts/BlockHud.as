@@ -39,6 +39,8 @@ class BlockHud : ScriptBehaviour
     private SlotsView m_furnaceSlots;
     private Vector<BlockGauge@> m_gauges;
     private Vector<GameObject@> m_draftMarks;
+    private Vector<GameObject@> m_draftButtons;
+    private GameObject@ m_draftLabel;
     private RectAnchors m_anchors;
 
     /// -1 - еще не выставлялось
@@ -174,7 +176,13 @@ class BlockHud : ScriptBehaviour
             m_furnaceSlots.ShowStack(i + 1, int(Blocks::FIRST_SLOT + i), stack, false, note);
         }
 
+        const bool hasDraft = definition.drafts.size() > 1;
+        if (m_draftLabel !is null && m_draftLabel.IsEnabled() != hasDraft)
+            m_draftLabel.SetEnabled(hasDraft);
         for (uint i = 0; i < m_draftMarks.size(); ++i) {
+            const bool isButtonShown = hasDraft && i < definition.drafts.size();
+            if (m_draftButtons[i] !is null && m_draftButtons[i].IsEnabled() != isButtonShown)
+                m_draftButtons[i].SetEnabled(isButtonShown);
             if (m_draftMarks[i] !is null && m_draftMarks[i].IsEnabled() != (i == state.draft))
                 m_draftMarks[i].SetEnabled(i == state.draft);
         }
@@ -218,9 +226,10 @@ class BlockHud : ScriptBehaviour
             }
         }
 
+        const bool hasDraft = definition.drafts.size() > 1;
         if (state.isLit)
-            return Localization::Get(state.fuel < definition.capacity * 0.1f ? "furnace.low_fuel" : "furnace.burning");
-        if (state.walls > 60.0f && state.draft > 0)
+            return Localization::Get(state.fuel < definition.capacity * 0.1f ? "furnace.low_fuel" : (hasDraft ? "furnace.burning" : "furnace.burning_open"));
+        if (hasDraft && state.walls > 60.0f && state.draft > 0)
             return Localization::Get("furnace.close_draft");
         return Localization::Get(state.fuel > 0.0f ? "furnace.unlit" : "furnace.empty");
     }
@@ -283,9 +292,12 @@ class BlockHud : ScriptBehaviour
         AddGauge("WallsGauge");
         AddGauge("FuelGauge");
 
+        @m_draftLabel = m_furnace.GetOrCreateChild("DraftLabel");
+        m_draftButtons.clear();
         m_draftMarks.clear();
         for (int i = 0; i < 4; ++i) {
             GameObject@ button = m_furnace.GetOrCreateChild("Draft" + i);
+            m_draftButtons.pushBack(button);
             m_draftMarks.pushBack(button !is null ? button.GetOrCreateChild("Selected") : null);
         }
         return true;

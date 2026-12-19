@@ -87,10 +87,18 @@ def Shards():
     return mesh
 
 
+def Brick():
+    """A molded brick 20 x 6 x 10 cm lying on its wide side, the edges rounded by hand"""
+    mesh = Mesh()
+    mesh.Box((-0.1, 0.0, -0.05), (0.1, 0.06, 0.05), bevel=0.008)
+    return mesh
+
+
 def Build():
     building.OUTPUT = os.path.join(RESOURCES, "Models", "Items")
     Lathe(POT, wobble=0.035, seed=1).Save("pot")
     Shards().Save("shards")
+    Brick().Save("brick")
     Lathe(BOWL, wobble=0.03, seed=3).Save("bowl")
     Lathe(JUG, wobble=0.03, seed=4).Save("jug")
     Lathe(VASE, sides=24, wobble=0.03, seed=5).Save("vase")
@@ -103,6 +111,8 @@ def Build():
         sites.Prefab(name + "Raw", 7340032000000730080 + index * 60, [("Pot", model, "Pottery/RawClay")])
         sites.Prefab(name, 7340032000000730100 + index * 60, [("Pot", model, "Pottery/FiredClay")])
     sites.Prefab("Shards", 7340032000000730060, [("Shards", "shards", "Pottery/FiredClay")])
+    sites.Prefab("BrickRaw", 7340032000000730300, [("Brick", "brick", "Pottery/RawClay")])
+    sites.Prefab("Brick", 7340032000000730320, [("Brick", "brick", "Pottery/FiredClay")])
 
     SetContents()
     Water().Save("water")

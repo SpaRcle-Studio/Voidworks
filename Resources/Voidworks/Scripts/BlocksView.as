@@ -368,6 +368,15 @@ class BlocksView : IConsoleCommandHandler
         Send(request);
     }
 
+    void RequestBoil(uint grid, uint part, uint slot)
+    {
+        FurnaceBoilRequest request;
+        request.grid = grid;
+        request.part = part;
+        request.slot = slot;
+        Send(request);
+    }
+
     /// Топливо из ячейки инвентаря в открытую печь
     void AddFuel(uint slot, uint count)
     {
@@ -480,7 +489,7 @@ class BlocksView : IConsoleCommandHandler
             return;
 
         const BuildShape@ shape = structure.grid.shapes[uint(index)];
-        view.fire.GetTransform().SetTranslation(shape.position);
+        view.fire.GetTransform().SetTranslation(shape.position + shape.orientation * view.definition.furnace.effectOffset);
         view.fire.GetTransform().SetQuaternion(shape.orientation);
 
         GameObject@ light = view.fire.GetOrCreateChild("Light");

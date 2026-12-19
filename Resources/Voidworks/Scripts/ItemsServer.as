@@ -50,7 +50,6 @@ class ItemsServer
     bool Handle(NetworkSession@ session, PlayersServer@ players, uint player, NetworkMessage@ message)
     {
         @m_players = players;
-        RemoveBurnedAway(session);
 
         if (cast<InventoryRequest>(message) !is null) {
             SetChange(player, 0);
@@ -153,24 +152,6 @@ class ItemsServer
             return true;
         }
 
-        ItemFuelRequest@ fuel = cast<ItemFuelRequest>(message);
-        if (fuel !is null) {
-            AddFuel(session, player, fuel);
-            return true;
-        }
-
-        ItemExtinguishRequest@ extinguish = cast<ItemExtinguishRequest>(message);
-        if (extinguish !is null) {
-            Extinguish(session, extinguish.id);
-            return true;
-        }
-
-        ItemBoilRequest@ boil = cast<ItemBoilRequest>(message);
-        if (boil !is null) {
-            Boil(session, player, boil);
-            return true;
-        }
-
         ToolUseCommand@ toolUse = cast<ToolUseCommand>(message);
         if (toolUse !is null) {
             UseTool(session, player, toolUse);
@@ -208,6 +189,16 @@ class ItemsServer
             const uint index = GetInventory(player);
             if (!m_players.records[index].inventory.Remove(spend.item, spend.count))
                 SendInventory(session, player, index);
+            return true;
+        }
+
+        VesselPourOutCommand@ pourOut = cast<VesselPourOutCommand>(message);
+        if (pourOut !is null) {
+            const uint index = GetInventory(player);
+            if (m_players.records[index].inventory.IsValidSlot(pourOut.slot) && Vessels::IsWater(m_players.records[index].inventory.slots[pourOut.slot].data)) {
+                m_players.records[index].inventory.slots[pourOut.slot].data.KeepOwn();
+                SendInventory(session, player, index);
+            }
             return true;
         }
 
@@ -638,8 +629,6 @@ class ItemsServer
         worldItem.up = request.up;
         worldItem.yaw = GetScatterYaw();
         worldItem.isPlaced = isPlaced;
-        if (isPlaced && definition.IsBurnable())
-            worldItem.burnUntil = GameClock::Instance().GetTime() + double(definition.burnTime);
 
         SendInventory(session, player, index);
         AddWorldItem(session, worldItem);
@@ -733,7 +722,7 @@ class ItemsServer
 
         const uint worldIndex = uint(found);
         ItemDefinition@ definition = Items::Get(m_worldItems[worldIndex].item);
-        if (m_worldItems[worldIndex].isPlaced && definition !is null && (definition.IsBurnable() || definition.isFixed))
+        if (m_worldItems[worldIndex].isPlaced && definition !is null && definition.isFixed)
             return;
         if (!m_worldItems[worldIndex].content.IsEmpty()) {
             SendNotice(session, player, "notice.storage_not_empty");
@@ -757,107 +746,30 @@ class ItemsServer
             m_worldItems.erase(worldIndex);
     }
 
-    /// Топливо продлевает горение от текущего момента (погасший разгорается снова), не дальше maxBurnTime вперед;
-    /// полный огонь топливо не берет
-    private void AddFuel(NetworkSession@ session, uint player, ItemFuelRequest@ request)
+    /// Кипячение на горящем блоке (BlocksServer.as): содержимое посуды из ячейки slot. false - кипятить нечего
+    bool HeatSlot(NetworkSession@ session, PlayersServer@ players, uint player, uint slot)
     {
-        const int found = FindWorldItem(request.id);
-        if (found < 0)
-            return;
-
-        const uint worldIndex = uint(found);
-        ItemDefinition@ target = Items::Get(m_worldItems[worldIndex].item);
-        if (!m_worldItems[worldIndex].isPlaced || target is null || !target.IsBurnable() || target.burnsAway)
-            return;
-
+        @m_players = players;
         const uint index = GetInventory(player);
-        if (!m_players.records[index].inventory.IsValidSlot(request.slot))
-            return;
-
-        ItemDefinition@ fuel = Items::Get(m_players.records[index].inventory.slots[request.slot].item);
-        if (fuel is null || fuel.fuel <= 0.0f)
-            return;
-
-        const double now = GameClock::Instance().GetTime();
-        const double previous = m_worldItems[worldIndex].burnUntil;
-        const double start = previous > now ? previous : now;
-        const double limit = now + double(target.GetMaxBurnTime());
-        const float moisture = Drying::GetMoisture(m_players.records[index].inventory.slots[request.slot].data);
-        if (previous <= now && moisture > Drying::WET) {
-            SendNotice(session, player, "notice.wet_fuel");
-            return;
-        }
-        if (start >= limit - 1.0 || m_players.records[index].inventory.Take(request.slot, 1) == 0)
-            return;
-
-        const double burnUntil = start + double(fuel.GetBurnTime(moisture));
-        m_worldItems[worldIndex].burnUntil = burnUntil < limit ? burnUntil : limit;
+        if (!m_players.records[index].inventory.IsValidSlot(slot) || !Cooking::Heat(m_players.records[index].inventory.slots[slot].data))
+            return false;
 
         SendInventory(session, player, index);
-        SendWorldItem(session, m_worldItems[worldIndex]);
+        return true;
     }
 
-    /// Погасший в воде огонь: костер остается стоять, сгорающий (факел) - лежать обычным предметом, его можно подобрать
-    private void Extinguish(NetworkSession@ session, uint id)
+    /// Лежащее у горящего огня (fires) сохнет, а глина (airDried) - и без него (Drying.as). Рассылается, только когда
+    /// изменилось показанное игрокам
+    void Dry(NetworkSession@ session, double from, double to, const Vector<FireSpot>&in fires)
     {
-        const int found = FindWorldItem(id);
-        if (found < 0)
-            return;
-
-        const uint worldIndex = uint(found);
-        const double now = GameClock::Instance().GetTime();
-        ItemDefinition@ definition = Items::Get(m_worldItems[worldIndex].item);
-        if (definition is null || !Items::IsBurning(m_worldItems[worldIndex], now))
-            return;
-
-        if (definition.burnsAway) {
-            m_worldItems[worldIndex].isPlaced = false;
-            m_worldItems[worldIndex].burnUntil = 0.0;
-        }
-        else {
-            m_worldItems[worldIndex].burnUntil = now;
-        }
-
-        SendWorldItem(session, m_worldItems[worldIndex]);
-    }
-
-    /// Кипячение забирает boilFuel секунд горения: огонь, которому осталось меньше, не кипятит
-    private void Boil(NetworkSession@ session, uint player, ItemBoilRequest@ request)
-    {
-        const int found = FindWorldItem(request.id);
-        if (found < 0)
-            return;
-
-        const uint worldIndex = uint(found);
-        const double now = GameClock::Instance().GetTime();
-        ItemDefinition@ fire = Items::Get(m_worldItems[worldIndex].item);
-        if (fire is null || fire.boilFuel <= 0.0f || !Items::IsBurning(m_worldItems[worldIndex], now)
-            || m_worldItems[worldIndex].burnUntil - now < double(fire.boilFuel))
-            return;
-
-        const uint index = GetInventory(player);
-        if (!m_players.records[index].inventory.IsValidSlot(request.slot))
-            return;
-
-        if (!Cooking::Heat(m_players.records[index].inventory.slots[request.slot].data))
-            return;
-
-        m_worldItems[worldIndex].burnUntil -= double(fire.boilFuel);
-
-        SendInventory(session, player, index);
-        SendWorldItem(session, m_worldItems[worldIndex]);
-    }
-
-    /// Лежащее у горящего огня сохнет, пока тот горит, а глина (airDried) - всегда (Drying.as). Рассылается, только когда изменилось показанное игрокам
-    void Dry(NetworkSession@ session, double from, double to)
-    {
+        const float passed = float(to - from);
         for (uint i = 0; i < m_worldItems.size(); ++i) {
             if (m_worldItems[i].isPlaced || m_worldItems[i].data.IsEmpty() || !m_worldItems[i].data.Has(ItemKeys::MOISTURE))
                 continue;
 
             const ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
-            const float seconds = GetFireTime(m_worldItems[i], from, to) * Drying::FIRE_SPEED
-                + (definition !is null && definition.isAirDried ? float(to - from) : 0.0f);
+            const float seconds = (IsNearFire(m_worldItems[i], fires) ? passed * Drying::FIRE_SPEED : 0.0f)
+                + (definition !is null && definition.isAirDried ? passed : 0.0f);
             if (seconds <= 0.0f)
                 continue;
 
@@ -868,23 +780,13 @@ class ItemsServer
         }
     }
 
-    /// Сколько секунд промежутка рядом с item горел огонь
-    private float GetFireTime(const WorldItem&in item, double from, double to) const
+    private bool IsNearFire(const WorldItem&in item, const Vector<FireSpot>&in fires) const
     {
-        double result = 0.0;
-        for (uint i = 0; i < m_worldItems.size(); ++i) {
-            if (!m_worldItems[i].isPlaced || m_worldItems[i].burnUntil <= from || !(m_worldItems[i].body == item.body))
-                continue;
-
-            const ItemDefinition@ definition = Items::Get(m_worldItems[i].item);
-            if (definition is null || definition.burnsAway || !definition.IsBurnable()
-                || (m_worldItems[i].position - item.position).Length() > definition.heatRadius * 0.6f)
-                continue;
-
-            const double until = m_worldItems[i].burnUntil < to ? m_worldItems[i].burnUntil : to;
-            result = until - from > result ? until - from : result;
+        for (uint i = 0; i < fires.size(); ++i) {
+            if (fires[i].body == item.body && (fires[i].position - item.position).Length() <= fires[i].dryingRadius)
+                return true;
         }
-        return float(result);
+        return false;
     }
 
     /// -1 - предмета нет (подобран или сгорел)
@@ -895,20 +797,6 @@ class ItemsServer
                 return int(i);
         }
         return -1;
-    }
-
-    /// Сгоревшие предметы с burnsAway: игроки их уже не показывают, сервер убирает и рассылает удаление
-    private void RemoveBurnedAway(NetworkSession@ session)
-    {
-        const double now = GameClock::Instance().GetTime();
-        for (uint i = m_worldItems.size(); i > 0; --i) {
-            if (!Items::IsBurnedAway(m_worldItems[i - 1], now))
-                continue;
-
-            m_worldItems[i - 1].count = 0;
-            SendWorldItem(session, m_worldItems[i - 1]);
-            m_worldItems.erase(i - 1);
-        }
     }
 
     /// Подписка заменяет прежнюю; предметы, разосланные до нее, приходят набором - его отправка и есть начало подписки

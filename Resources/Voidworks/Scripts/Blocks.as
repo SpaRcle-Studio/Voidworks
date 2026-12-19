@@ -48,9 +48,20 @@ class FurnaceDefinition
     /// чем разжигают: striker остаётся, tinder расходуется. Горящий предмет в руке (Items.json: igniter) заменяет оба
     String striker;
     String tinder;
-    /// префаб огня: дети Light, Fire, Smoke
+    /// префаб огня: дети Light, Fire, Smoke; начало префаба - в effectOffset от центра детали, в её осях
     String effect;
+    FVector3 effectOffset;
     Vector<FurnaceDraft> drafts;
+    /// достроенный блок сразу с топливом: секунды горения и жар; isStartLit - и горит
+    float startFuel = 0.0f;
+    float startHeat = 700.0f;
+    bool isStartLit = false;
+    /// топливо не подбрасывается
+    bool isSealed = false;
+    /// прогоревший исчезает вместе с деталью
+    bool burnsAway = false;
+    /// R с посудой на горящем: кипячение и варка сразу, за boilFuel секунд топлива; 0 - только в камере
+    float boilFuel = 0.0f;
 
     void Load(JsonValueView@ entry)
     {
@@ -65,6 +76,13 @@ class FurnaceDefinition
         striker = Json::GetText(entry, "striker");
         tinder = Json::GetText(entry, "tinder");
         effect = Json::GetText(entry, "effect");
+        effectOffset = Json::GetVector(entry, "effectOffset");
+        startFuel = Json::GetFloat(entry, "startFuel");
+        startHeat = Json::GetFloat(entry, "startHeat", startHeat);
+        isStartLit = Json::GetBool(entry, "startLit");
+        isSealed = Json::GetBool(entry, "sealed");
+        burnsAway = Json::GetBool(entry, "burnsAway");
+        boilFuel = Json::GetFloat(entry, "boilFuel");
 
         JsonValueView@ list = entry.Get("drafts");
         for (uint i = 0; i < list.GetCount(); ++i) {
@@ -75,6 +93,8 @@ class FurnaceDefinition
             draft.leak = Json::GetFloat(list.At(i), "leak", draft.leak);
             drafts.pushBack(draft);
         }
+        if (drafts.size() == 0)
+            drafts.pushBack(FurnaceDraft());
     }
 }
 
@@ -211,6 +231,14 @@ namespace Furnaces
         const int left = int(Math::Max(Math::Ceiling(seconds), 0.0f));
         return "" + left / 60 + (left % 60 < 10 ? ":0" : ":") + left % 60;
     }
+}
+
+/// Горящий блок для сушки (Drying.as): положение - как у WorldItem
+class FireSpot
+{
+    String body;
+    FVector3 position;
+    float dryingRadius = 0.0f;
 }
 
 class BlockRecord
@@ -413,7 +441,31 @@ class BlockRecord
     uint GetFuelRoom(const FurnaceDefinition@ definition, const ItemDefinition@ fuel) const
     {
         const float room = definition.capacity - furnace.fuel;
-        return fuel is null || fuel.fuel <= 0.0f || room <= 0.0f ? 0 : uint(room / fuel.fuel + 0.02f);
+        return definition.isSealed || fuel is null || fuel.fuel <= 0.0f || room <= 0.0f ? 0 : uint(room / fuel.fuel + 0.02f);
+    }
+
+    /// Блок только что достроен: топливо, с которым он ставится (FurnaceDefinition::startFuel)
+    void Start(const FurnaceDefinition@ definition, double now)
+    {
+        furnace.time = now;
+        if (definition.startFuel <= 0.0f)
+            return;
+
+        furnace.fuel = Math::Min(definition.startFuel, definition.capacity);
+        furnace.fuelHeat = definition.startHeat;
+        furnace.isLit = definition.isStartLit;
+    }
+
+    /// Хватит ли горящему топлива на одно кипячение (FurnaceDefinition::boilFuel)
+    bool CanBoil(const FurnaceDefinition@ definition) const
+    {
+        return definition.boilFuel > 0.0f && furnace.isLit && furnace.fuel >= definition.boilFuel;
+    }
+
+    /// Прогорел блок с burnsAway: его деталь пора убрать
+    bool IsBurnedAway(const FurnaceDefinition@ definition) const
+    {
+        return definition.burnsAway && !furnace.isLit && furnace.fuel <= 0.0f && furnace.time > 0.0;
     }
 
     /// Холодное топливо сбивает жар, а в горячей топке загорается само. moisture - его влажность, 0..1

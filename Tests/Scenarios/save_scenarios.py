@@ -50,11 +50,12 @@ def Inventory(engine):
 
 def Describe(engine):
     _, checksum, items = Objects(engine, SPAWN_AREA)
-    return {"objects": checksum, "items": items, "inventory": Inventory(engine), "edits": engine.Console("edits")}
+    structures = int(re.search(r"structures: (\d+)", engine.Console("structures")).group(1))
+    return {"objects": checksum, "items": items, "inventory": Inventory(engine), "edits": engine.Console("edits"), "structures": structures}
 
 
 def ChangeWorld(session, engine):
-    """Harvested objects, dug ground, items in the pockets and on the ground, vitals"""
+    """Harvested objects, dug ground, items in the pockets, a campfire, vitals"""
     HarvestNearSpawn(session, engine)
     engine.Console("dig 4 0 2 2 6")
     engine.Console("give stone 7")
@@ -89,7 +90,7 @@ def SaveAndLoadWorld(session):
     host.Console("skip 6")
     ChangeWorld(session, host)
     expected = Describe(host)
-    session.Expect(expected["objects"] != untouched and expected["items"] > LANDING_ITEMS, f"the world did not change: {expected}")
+    session.Expect(expected["objects"] != untouched and expected["structures"] > 0, f"the world did not change: {expected}")
 
     try:
         session.Step("save")
@@ -104,7 +105,7 @@ def SaveAndLoadWorld(session):
         SkipPrologue(host)
         WaitLoaded(session, host)
         clean = Describe(host)
-        session.Expect(clean == {"objects": untouched, "items": LANDING_ITEMS, "inventory": "empty", "edits": "terrain edits: 0"},
+        session.Expect(clean == {"objects": untouched, "items": LANDING_ITEMS, "inventory": "empty", "edits": "terrain edits: 0", "structures": 0},
                        f"the new world kept changes: {clean}")
         session.Expect(GameTime(host) < 300, "the new world kept the game time")
 

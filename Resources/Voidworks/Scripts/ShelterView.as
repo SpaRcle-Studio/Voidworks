@@ -228,11 +228,7 @@ class ShelterView : IConsoleCommandHandler
 
     private float GetRoomHeat() const
     {
-        Structure@ structure = m_structures.Find(m_room.grid);
-        float heat = Blocks::local !is null ? Blocks::local.GetRoomHeat(m_room) : 0.0f;
-        if (PlayerItems::local !is null && structure !is null)
-            heat += PlayerItems::local.GetRoomHeat(this, structure);
-        return heat;
+        return Blocks::local !is null ? Blocks::local.GetRoomHeat(m_room) : 0.0f;
     }
 
     private float CountWarmth() const
@@ -240,15 +236,6 @@ class ShelterView : IConsoleCommandHandler
         const float warmth = (GetRoomHeat() * heatPower + bodyPower) / Math::Max(m_room.heatLoss + GetDraftLoss(), 1.0f);
         const float share = warmth / maxWarmth;
         return warmth / Math::Sqrt(1.0f + share * share);
-    }
-
-    /// Точка мира в помещении игрока; structure - его постройка
-    bool IsInRoom(const Structure@ structure, const FVector3&in point) const
-    {
-        if (m_room is null)
-            return false;
-        const IVector3 cell = GetCell(structure.ToGrid(m_structures.GetBodyOrigin(), point));
-        return m_room.Contains(structure.grid.GetCellKey(cell.x, cell.y, cell.z));
     }
 
     /// Доля сторон, с которых ветру ничто не мешает

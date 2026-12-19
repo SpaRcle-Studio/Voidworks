@@ -41,6 +41,14 @@ class FurnaceLightRequest : NetworkMessage
     bool hasIgniter = false;
 }
 
+/// Вскипятить или сварить содержимое посуды из ячейки инвентаря на горящем блоке (FurnaceDefinition::boilFuel)
+class FurnaceBoilRequest : NetworkMessage
+{
+    uint grid = 0;
+    uint part = 0;
+    uint slot = 0;
+}
+
 /// Печь оказалась в воде. Воду проверяет игрок: у сервера нет террейна
 class FurnaceFloodReport : NetworkMessage
 {

@@ -357,11 +357,8 @@ class WorldSounds : ScriptBehaviour, IConsoleCommandHandler
     {
         m_burning.resize(0);
         const FVector3 player = gameObject.GetTransform().GetGlobalTranslation();
-        if (isActive) {
-            PlayerItems::local.CollectFires(m_burning);
-            if (Blocks::local !is null)
-                Blocks::local.CollectFires(m_burning);
-        }
+        if (isActive && Blocks::local !is null)
+            Blocks::local.CollectFires(m_burning);
 
         for (uint i = 0; i < m_fires.size(); ++i) {
             int nearest = -1;

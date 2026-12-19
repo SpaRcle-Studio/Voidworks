@@ -872,6 +872,70 @@ use numeric depth: false
 								-o:translation
 									-v:y
 										-f:0.45
+			-k:i
+				-o:d
+					-v:type
+						-s:GameObject
+					-o:ptr
+						-v:entityId
+							-i:7340032000000021902
+						-a:components
+							-k:i
+								-o:d
+									-v:type
+										-s:Mesh3D
+									-o:ptr
+										-v:entityId
+											-i:7340032000000021903
+										-o:material
+											-v:type
+												-s:Material
+											-o:ptr
+												-o:source
+													-v:mode
+														-s:File
+													-v:path
+														-s:Voidworks/Materials/Items/Embers.mat
+										-v:meshPath
+											-s:Voidworks/Models/Building/embers_glow.obj
+						-v:name
+							-s:Glow
+						-o:transform
+							-v:type
+								-s:Transform3D
+							-o:ptr
+			-k:i
+				-o:d
+					-v:type
+						-s:GameObject
+					-o:ptr
+						-v:entityId
+							-i:7340032000000021904
+						-a:components
+							-k:i
+								-o:d
+									-v:type
+										-s:Mesh3D
+									-o:ptr
+										-v:entityId
+											-i:7340032000000021905
+										-o:material
+											-v:type
+												-s:Material
+											-o:ptr
+												-o:source
+													-v:mode
+														-s:File
+													-v:path
+														-s:Voidworks/Materials/Items/Charcoal.mat
+										-v:meshPath
+											-s:Voidworks/Models/Building/embers_coal.obj
+						-v:name
+							-s:Coals
+						-o:transform
+							-v:type
+								-s:Transform3D
+							-o:ptr
 		-v:layer
 			-s:Particles
 		-o:transform

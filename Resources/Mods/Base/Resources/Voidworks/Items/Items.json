@@ -98,6 +98,14 @@
             "vessel": { "wall": "Pot", "material": "Voidworks/Materials/Pottery/RawClay.mat" }
         },
         {
+            "id": "brick_raw", "category": "materials", "icon": "Voidworks/Textures/Items/brick_raw.png",
+            "maxStack": 8, "droppedScale": 1.2, "prefab": "Voidworks/Prefabs/Items/BrickRaw.prefab", "drying": 1800, "airDried": true
+        },
+        {
+            "id": "brick", "category": "materials", "icon": "Voidworks/Textures/Items/brick.png",
+            "maxStack": 16, "droppedScale": 1.2, "prefab": "Voidworks/Prefabs/Items/Brick.prefab"
+        },
+        {
             "id": "pot", "category": "camp", "icon": "Voidworks/Textures/Items/pot.png",
             "maxStack": 1, "droppedScale": 1.4, "prefab": "Voidworks/Prefabs/Items/Pot.prefab",
             "pickHeight": 0.14, "holdable": true, "hold": { "position": [ -0.04, 0.47, -0.15 ], "turn": [ 0, -14, 0 ] },
@@ -158,10 +166,7 @@
         },
         {
             "id": "campfire", "category": "camp", "icon": "Voidworks/Textures/Items/campfire.png",
-            "maxStack": 1, "placeable": true,
-            "prefab": "Voidworks/Prefabs/Items/Campfire.prefab", "effect": "Voidworks/Prefabs/Effects/CampfireFire.prefab",
-            "litPrefab": "Voidworks/Prefabs/Items/CampfireEmbers.prefab",
-            "heat": 22, "heatRadius": 5, "burnTime": 1200, "maxBurnTime": 2700, "pickRadius": 0.6, "boilFuel": 90
+            "maxStack": 1, "part": "campfire", "prefab": "Voidworks/Prefabs/Items/Campfire.prefab"
         },
         {
             "id": "bedroll", "category": "camp", "icon": "Voidworks/Textures/Items/bedroll.png",
@@ -170,10 +175,9 @@
         },
         {
             "id": "torch", "category": "camp", "icon": "Voidworks/Textures/Items/torch.png",
-            "maxStack": 4, "placeable": true, "holdable": true,
+            "maxStack": 4, "part": "torch", "holdable": true,
             "prefab": "Voidworks/Prefabs/Items/Torch.prefab", "droppedPrefab": "Voidworks/Prefabs/Items/TorchDropped.prefab",
-            "effect": "Voidworks/Prefabs/Effects/TorchFire.prefab",
-            "heat": 5, "heatRadius": 2, "heldHeat": 3, "burnTime": 900, "burnsAway": true, "heldBurnTime": 900, "igniter": true
+            "effect": "Voidworks/Prefabs/Effects/TorchFire.prefab", "heldHeat": 3, "heldBurnTime": 900, "igniter": true
         },
         {
             "id": "mallet", "category": "tools", "icon": "Voidworks/Textures/Items/mallet.png",
@@ -206,9 +210,9 @@
             "lyingHeight": 0.05, "lyingMiddle": 0.3, "hold": { "position": [ 0.02, 0.23, -0.15 ], "turn": [ -50, 10, 20 ] }
         },
         {
-            "id": "stone_pick", "category": "tools", "icon": "Voidworks/Textures/Items/stone_pick.png",
-            "maxStack": 1, "holdable": true, "droppedScale": 1.3, "tool": "pick", "toolSpeed": 1, "durability": 250,
-            "prefab": "Voidworks/Prefabs/Items/StonePick.prefab"
+            "id": "stone_maul", "category": "tools", "icon": "Voidworks/Textures/Items/stone_maul.png",
+            "maxStack": 1, "holdable": true, "droppedScale": 1.3, "tool": "maul", "toolSpeed": 1, "durability": 250,
+            "prefab": "Voidworks/Prefabs/Items/StoneMaul.prefab"
         },
         {
             "id": "digging_stick", "category": "tools", "icon": "Voidworks/Textures/Items/digging_stick.png",

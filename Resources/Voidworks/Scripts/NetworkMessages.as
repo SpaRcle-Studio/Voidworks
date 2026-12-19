@@ -154,23 +154,9 @@ class ItemDropRequest : NetworkMessage
     bool isPlaced = false;
 }
 
-/// Подкинуть один предмет-топливо из ячейки slot в горючий поставленный предмет мира id
-class ItemFuelRequest : NetworkMessage
+/// Вылить воду из посуды ячейки slot (огневая проходка, TerrainObjects.as)
+class VesselPourOutCommand : NetworkMessage
 {
-    uint id = 0;
-    uint slot = 0;
-}
-
-/// Горящий поставленный предмет мира id оказался в воде - погасить. Воду проверяет игрок: у сервера нет террейна
-class ItemExtinguishRequest : NetworkMessage
-{
-    uint id = 0;
-}
-
-/// Нагреть на горящем поставленном предмете мира id посуду из ячейки slot: вода вскипит, еда сварится (Cooking::Heat)
-class ItemBoilRequest : NetworkMessage
-{
-    uint id = 0;
     uint slot = 0;
 }
 

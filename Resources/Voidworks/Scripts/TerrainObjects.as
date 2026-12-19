@@ -10,6 +10,8 @@
 /// число ударов зависит от инструмента в руке (HarvestDefinition::GetHits), каждый удар им изнашивает его;
 /// после последнего удара объект заменяется прототипом replacement (пнем), предметы выдает сервер, он же через regrowth
 /// секунд возвращает объект на место. Объект под прицелом - флаг Automation "harvest.target".
+/// Огневая проходка (Harvest.json: fireCrack): валун, который долго грел горящий блок (Blocks.as), раскаляется; R с водой
+/// в посуде раскалывает его - он становится треснувшим прототипом, который берёт и слабый инструмент.
 /// Консоль: objects [радиус [x y z]] - объекты вокруг игрока или точки террейна и контрольная сумма их id, не зависящая от порядка:
 /// у процессов, видящих один набор, она совпадает; objects_hide [радиус] - убрать ближайший объект;
 /// objects_harvest [радиус [id]] - сразу добыть ближайший добываемый объект, id - только такой (Harvest.json); objects_goto
@@ -41,6 +43,12 @@ namespace TerrainObjectsNetwork
     {
         return local !is null ? local.GetPrompt() : "";
     }
+
+    /// R с водой на раскалённый валун под прицелом. false - здесь это не сделать
+    bool PourWater()
+    {
+        return local !is null && local.PourWater();
+    }
 }
 
 class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
@@ -59,6 +67,8 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     /// дальность, на которой трава вокруг мелких растений ниже (HarvestDefinition::clearing), м, и её высота у растения
     float clearingDistance = 18.0f;
     float clearingHeight = 0.45f;
+    /// раз в столько секунд проверяется, какие объекты греет огонь (HarvestDefinition::firePrefix)
+    float heatInterval = 0.5f;
 
     private CelestialSystem@ m_system;
 
@@ -102,6 +112,15 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
     /// m_hasTarget, о котором знает Automation (флаг "harvest.target")
     private bool m_isTargetReported = false;
 
+    /// Объекты, которые грел огонь, и сколько секунд игрового времени: без огня остывают так же быстро. Только у себя:
+    /// кто полил камень, тот и раскалывает его для всех
+    private Vector<uint64> m_heatedIds;
+    private Vector<float> m_heatedSeconds;
+    private Vector<uint64> m_heatingIds;
+    private Vector<FVector3> m_fires;
+    private float m_heatTimer = 0.0f;
+    private double m_heatTime = -1.0;
+
     void Awake()
     {
         GameObject@ systemObject = solarSystem.get();
@@ -135,6 +154,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         }
         else {
             UpdateSubscription();
+            UpdateHeat(dt);
             UpdateHarvest(dt);
         }
 
@@ -158,15 +178,153 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
             return "";
 
         const uint index = uint(m_targetDefinition);
-        const String object = "@" + Harvest::definitions[index].GetNameId();
-        const uint total = Harvest::definitions[index].GetHits(GetHeldDefinition(), GetHeldToolSpeed(), m_target.axisY.Length());
+        const HarvestDefinition@ definition = Harvest::definitions[index];
+        const String object = "@" + definition.GetNameId();
+        const float heat = GetHeat(m_target.id);
+        if (!definition.firePrefix.empty() && heat >= definition.fireTime)
+            return Localization::Get(CanPourWater() ? "hud.fire_crack_pour" : "hud.fire_crack_hot", "object", object);
+        if (!definition.firePrefix.empty() && heat > 0.0f)
+            return Localization::Get("hud.fire_crack_heating", "object", object, "percent", "" + int(heat * 100.0f / definition.fireTime));
+
+        const ItemDefinition@ held = GetHeldDefinition();
+        const uint total = definition.GetHits(held, GetHeldToolSpeed(), m_target.axisY.Length());
+        if (total == 0 && definition.IsTool(held))
+            return Localization::Get(definition.firePrefix.empty() ? "hud.harvest_too_big" : "hud.harvest_fire_crack", "object", object);
         if (total == 0)
-            return Localization::Get("hud.harvest_tool", "object", object, "tool", Items::GetToolNameLink(Harvest::definitions[index].tool));
+            return Localization::Get("hud.harvest_tool", "object", object, "tool", Items::GetToolNameLink(definition.tool));
 
         if (m_hits == 0)
             return Localization::Get("hud.harvest", "object", object);
 
         return Localization::Get("hud.harvest_hits", "object", object, "hits", "" + m_hits, "total", "" + total);
+    }
+
+    /// ------------------------------------------ огневая проходка ------------------------------------------
+
+    /// Секунды, которые объект грел огонь
+    private float GetHeat(uint64 id) const
+    {
+        const int index = FindId(m_heatedIds, id);
+        return index < 0 ? 0.0f : m_heatedSeconds[uint(index)];
+    }
+
+    private int FindId(const Vector<uint64>&in ids, uint64 id) const
+    {
+        for (uint i = 0; i < ids.size(); ++i) {
+            if (ids[i] == id)
+                return int(i);
+        }
+        return -1;
+    }
+
+    private void UpdateHeat(float dt)
+    {
+        m_heatTimer -= dt;
+        if (m_heatTimer > 0.0f)
+            return;
+        m_heatTimer = heatInterval;
+
+        const double now = GameClock::Instance().GetTime();
+        const float passed = m_heatTime < 0.0 || now < m_heatTime ? 0.0f : float(now - m_heatTime);
+        m_heatTime = now;
+
+        Terrain@ terrain = GetTerrain();
+        if (terrain is null || terrain.scatter is null)
+            return;
+
+        m_heatingIds.resize(0);
+        m_fires.resize(0);
+        if (Blocks::local !is null)
+            Blocks::local.CollectFires(m_fires);
+        for (uint i = 0; i < m_fires.size(); ++i)
+            CollectHeated(terrain, terrain.ToTerrainSpace(m_fires[i]));
+
+        for (uint i = m_heatedIds.size(); i > 0; --i) {
+            if (FindId(m_heatingIds, m_heatedIds[i - 1]) >= 0)
+                continue;
+            m_heatedSeconds[i - 1] -= passed;
+            if (m_heatedSeconds[i - 1] > 0.0f)
+                continue;
+            m_heatedIds.erase(i - 1);
+            m_heatedSeconds.erase(i - 1);
+        }
+
+        for (uint i = 0; i < m_heatingIds.size(); ++i) {
+            const int found = FindId(m_heatedIds, m_heatingIds[i]);
+            if (found >= 0) {
+                m_heatedSeconds[uint(found)] += passed;
+                continue;
+            }
+            m_heatedIds.pushBack(m_heatingIds[i]);
+            m_heatedSeconds.pushBack(passed);
+        }
+    }
+
+    /// Объекты, которые раскаляются (HarvestDefinition::firePrefix), у огня в точке fire террейна
+    private void CollectHeated(Terrain@ terrain, const FVector3&in fire)
+    {
+        const float searchSize = 6.0f;
+        terrain.scatter.FindInstances(m_nearby, fire - FVector3(searchSize, searchSize, searchSize), fire + FVector3(searchSize, searchSize, searchSize));
+        for (uint i = 0; i < m_nearby.size(); ++i) {
+            const int index = FindDefinition(terrain.scatter, m_nearby[i]);
+            if (index < 0 || Harvest::definitions[uint(index)].firePrefix.empty() || FindId(m_heatingIds, m_nearby[i].id) >= 0)
+                continue;
+
+            const HarvestDefinition@ definition = Harvest::definitions[uint(index)];
+            const float scale = m_nearby[i].axisY.Length();
+            if (scale <= 0.0f)
+                continue;
+
+            const FVector3 up = m_nearby[i].axisY * (1.0f / scale);
+            const float along = Math::Clamp((fire - m_nearby[i].position).Dot(up), 0.0f, definition.trunkHeight * scale);
+            const float distance = (fire - (m_nearby[i].position + up * along)).Length() - definition.trunkRadius * scale;
+            if (distance <= definition.fireReach)
+                m_heatingIds.pushBack(m_nearby[i].id);
+        }
+    }
+
+    /// В выбранной ячейке посуда с водой
+    private bool CanPourWater() const
+    {
+        return PlayerItems::local !is null && PlayerItems::local.GetSelectedDefinition() !is null
+            && Vessels::IsWater(PlayerItems::local.GetSelectedData());
+    }
+
+    /// R: вода из выбранной посуды на раскалённый объект под прицелом - он трескается (прототип firePrefix + имя).
+    /// false - здесь это не сделать
+    bool PourWater()
+    {
+        Terrain@ terrain = GetTerrain();
+        if (!m_hasTarget || m_targetDefinition < 0 || terrain is null || terrain.scatter is null || !CanPourWater())
+            return false;
+
+        const HarvestDefinition@ definition = Harvest::definitions[uint(m_targetDefinition)];
+        if (definition.firePrefix.empty() || GetHeat(m_target.id) < definition.fireTime)
+            return false;
+
+        const int cracked = FindPrototype(terrain.scatter, m_target.layer,
+            definition.firePrefix + terrain.scatter.GetPrototypeName(m_target.layer, m_target.prototype));
+        if (cracked < 0)
+            return false;
+
+        VesselPourOutCommand command;
+        command.slot = PlayerItems::local.GetSelected();
+        Session::Send(command);
+
+        Vector<TerrainScatterInstance> added;
+        TerrainScatterInstance instance = terrain.scatter.ChangePrototype(m_target, cracked);
+        instance.id = m_target.id ^ TerrainObjectsNetwork::REPLACEMENT_ID_SALT;
+        added.pushBack(instance);
+
+        Vector<FVector3> noPositions;
+        Vector<FVector3> noUps;
+        ChangeArea(terrain, m_target, added, "", "", noPositions, noUps);
+
+        Sounds::Play("splash", 0.8f);
+        Sounds::Play("break", 0.9f);
+        SetDamage(m_target.id, 0);
+        ClearTarget();
+        return true;
     }
 
     /// Растёт при каждом изменении набора объектов вокруг
@@ -213,6 +371,9 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         /// номера объектов в разных мирах совпадают
         m_damagedIds.clear();
         m_damagedHits.clear();
+        m_heatedIds.clear();
+        m_heatedSeconds.clear();
+        m_heatTime = -1.0;
 
         Terrain@ terrain = GetTerrain();
         if (terrain !is null && terrain.scatter !is null)
@@ -593,7 +754,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         ChangeArea(terrain, target, added, definition.layer, prototype, dropPositions, dropUps);
     }
 
-    /// Части встают на землю по кругу вокруг центра объекта, каждая - другим прототипом слоя и повёрнута по-своему
+    /// Части встают на землю по кругу вокруг центра объекта, каждая - другим прототипом слоя с тем же id добычи и повёрнута по-своему
     private void SplitObject(Terrain@ terrain, const TerrainScatterInstance&in target, const HarvestDefinition&in definition,
         Vector<TerrainScatterInstance>&inout pieces)
     {
@@ -603,9 +764,20 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
         const FVector3 side = target.axisX.Normalized();
         const FVector3 across = side.Cross(up);
 
-        int prototypes = 0;
-        while (!terrain.scatter.GetPrototypeName(target.layer, prototypes).empty())
-            ++prototypes;
+        /// прототипы того же вида добычи: части треснувшего - тоже треснувшие
+        Vector<int> family;
+        int place = 0;
+        const String layer = terrain.scatter.GetLayerName(target.layer);
+        for (int prototype = 0; !terrain.scatter.GetPrototypeName(target.layer, prototype).empty(); ++prototype) {
+            const int index = Harvest::Find(layer, terrain.scatter.GetPrototypeName(target.layer, prototype));
+            if (index < 0 || !(Harvest::definitions[uint(index)].id == definition.id))
+                continue;
+            if (prototype == target.prototype)
+                place = int(family.size());
+            family.pushBack(prototype);
+        }
+        if (family.size() == 0)
+            family.pushBack(target.prototype);
 
         const float margin = 0.05f;
         const FVector3 areaMin = GetAreaMin(GetAreaIndex(target.position.x), GetAreaIndex(target.position.y), GetAreaIndex(target.position.z));
@@ -622,7 +794,7 @@ class TerrainObjects : ScriptBehaviour, IConsoleCommandHandler
                 && PlayerItems::local.CastSurface(terrainOrigin + position + up * 3.0f, -up, 6.0f, ground, normal))
                 position = terrain.ToTerrainSpace(ground) - up * (splitEmbed * scale);
 
-            TerrainScatterInstance piece = terrain.scatter.ChangePrototype(target, (target.prototype + 1 + int(i)) % prototypes);
+            TerrainScatterInstance piece = terrain.scatter.ChangePrototype(target, family[uint(place + 1 + int(i)) % family.size()]);
             piece.id = (target.id ^ TerrainObjectsNetwork::REPLACEMENT_ID_SALT) * 0x100000001B3 + uint64(i) + 1;
             piece.position = FVector3(
                 Math::Clamp(position.x, areaMin.x + margin, areaMax.x - margin),

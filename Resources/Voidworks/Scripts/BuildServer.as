@@ -154,9 +154,49 @@ class BuildServer
         return definition.IsBlock() && grid.record.parts[uint(index)].installed >= definition.total ? definition : null;
     }
 
-    void Dry(NetworkSession@ session, float seconds)
+    /// Сушка за игровое время from..to: у огня, в поленницах (Drying.as). Заодно убираются прогоревшие блоки
+    void Dry(NetworkSession@ session, ItemsServer@ items, double from, double to)
     {
-        m_blocks.Dry(session, seconds, this);
+        RemoveBurnedAway(session);
+
+        Vector<FireSpot> fires;
+        m_blocks.CollectFires(this, fires);
+        items.Dry(session, from, to, fires);
+        m_blocks.Dry(session, float(to - from), this, fires);
+    }
+
+    /// Положение центра детали - как у WorldItem. false - детали нет
+    bool GetPartBodyPosition(uint gridId, uint partId, String&out body, FVector3&out position) const
+    {
+        BuildGrid@ grid = FindGrid(gridId);
+        const int index = grid is null ? -1 : grid.FindPart(partId);
+        if (index < 0)
+            return false;
+
+        body = grid.record.body;
+        position = grid.GetBodyPosition(grid.shapes[uint(index)]);
+        return true;
+    }
+
+    /// Прогоревшие блоки с burnsAway исчезают без остатка
+    void RemoveBurnedAway(NetworkSession@ session)
+    {
+        Vector<uint> grids;
+        Vector<uint> parts;
+        m_blocks.CollectBurnedAway(this, grids, parts);
+        for (uint i = 0; i < grids.size(); ++i) {
+            BuildGrid@ grid = FindGrid(grids[i]);
+            const int index = grid is null ? -1 : grid.FindPart(parts[i]);
+            if (index < 0)
+                continue;
+
+            m_blocks.Forget(grids[i], parts[i]);
+            Vector<uint> removed;
+            removed.pushBack(parts[i]);
+            grid.Remove(uint(index));
+            SendRemoved(session, grid, removed);
+            RemoveEmpty(grid);
+        }
     }
 
     /// Над центром детали есть достроенная деталь, которая закрывает помещения
@@ -176,23 +216,6 @@ class BuildServer
                 return true;
         }
         return false;
-    }
-
-    /// Между центрами деталей одной постройки по наибольшей из осей, единицы сетки
-    int GetDistance(uint gridId, uint partId, uint otherId) const
-    {
-        BuildGrid@ grid = FindGrid(gridId);
-        const int index = grid is null ? -1 : grid.FindPart(partId);
-        const int other = grid is null ? -1 : grid.FindPart(otherId);
-        if (index < 0 || other < 0)
-            return 0x7fffffff;
-
-        const BuildPart a = grid.record.parts[uint(index)];
-        const BuildPart b = grid.record.parts[uint(other)];
-        const int x = BuildMath::Abs(a.x - b.x);
-        const int y = BuildMath::Abs(a.y - b.y);
-        const int z = BuildMath::Abs(a.z - b.z);
-        return x > y ? (x > z ? x : z) : (y > z ? y : z);
     }
 
     String GetBody(uint gridId) const
@@ -272,8 +295,42 @@ class BuildServer
         part.id = grid.record.nextPartId++;
         grid.Add(part);
         SendPart(session, grid, part);
+        if (part.installed >= definition.total)
+            m_blocks.Start(session, grid.record.id, part.id, this);
         if (!command.isFree)
             RememberPlacement(player, grid.record.id, part.id);
+    }
+
+    /// Деталь стоянки (Sites.as) на точке земли position с нормалью up, повёрнутая на yaw градусов: новая постройка,
+    /// готовая и без топлива
+    void PlaceSitePart(NetworkSession@ session, const String&in body, const String&in partId, const FVector3&in position,
+        const FVector3&in up, float yaw)
+    {
+        BuildPartDefinition@ definition = BuildParts::Find(partId);
+        if (definition is null)
+            return;
+
+        BuildPart part;
+        part.type = definition.id;
+        part.installed = definition.total;
+        part.isGrounded = true;
+        part.builtTime = GameClock::Instance().GetTime();
+        const IVector3 extents = definition.GetExtents(0);
+        part.x = (extents.x / 2) % definition.step;
+        part.y = (extents.y / 2) % definition.step;
+        part.z = (extents.z / 2) % definition.step;
+
+        BuildGrid@ grid = BuildGrid();
+        grid.record.id = m_nextGridId++;
+        grid.record.body = body;
+        grid.record.rotation = Items::GetSurfaceRotation(up, yaw);
+        const FVector3 bottom = FVector3(float(part.x), float(part.y - extents.y / 2), float(part.z)) * BuildMath::UNIT;
+        grid.record.position = position - up.Normalized() * definition.sink - grid.record.rotation * bottom;
+        m_grids.pushBack(grid);
+
+        part.id = grid.record.nextPartId++;
+        grid.Add(part);
+        SendPart(session, grid, part);
     }
 
     private void Install(NetworkSession@ session, PlayersServer@ players, uint player, BuildWorkCommand@ command, ItemsServer@ items)
@@ -291,6 +348,8 @@ class BuildServer
         ++part.installed;
         grid.Change(part);
         SendPart(session, grid, part);
+        if (part.installed >= definition.total)
+            m_blocks.Start(session, grid.record.id, part.id, this);
     }
 
     /// Снимает с детали до count штук материалов в инвентарь игрока. false - снять удалось не все: деталь чем-то занята или

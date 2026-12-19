@@ -35,6 +35,13 @@ class HarvestDefinition
     /// requiresTool - без него объект не добыть
     String tool;
     bool requiresTool = false;
+    /// инструмент берёт объект масштабом не больше toolScale; 0 - любой
+    float toolScale = 0.0f;
+    /// Огневая проходка: объект fireTime секунд рядом с горящим огнём (ближе fireReach м от края ствола) раскаляется, вода
+    /// на раскалённом заменяет его прототипом с именем firePrefix + своё имя (TerrainObjects.as); firePrefix пусто - не раскаляется
+    String firePrefix;
+    float fireTime = 600.0f;
+    float fireReach = 1.0f;
     /// звуки удара и последнего удара; fallSound пусто - такой же, как остальные
     String sound = "knock";
     String fallSound;
@@ -52,11 +59,17 @@ class HarvestDefinition
     uint GetHits(const ItemDefinition@ held, float speed, float scale) const
     {
         const bool isWithTool = IsTool(held);
-        if (!isWithTool && requiresTool)
+        if ((!isWithTool && requiresTool) || (isWithTool && IsTooBig(scale)))
             return 0;
 
         const uint result = uint(Math::Ceiling(float(hits) * (isSized ? scale : 1.0f) / (isWithTool ? speed : 1.0f)));
         return result < 1 ? 1 : result;
+    }
+
+    /// Инструменту не по силам (toolScale)
+    bool IsTooBig(float scale) const
+    {
+        return toolScale > 0.0f && scale > toolScale;
     }
 
     bool IsSplit(float scale) const
@@ -130,7 +143,14 @@ namespace Harvest
             definition.sound = Json::GetText(entry, "sound", definition.sound);
             definition.fallSound = Json::GetText(entry, "fallSound");
             definition.requiresTool = Json::GetBool(entry, "requiresTool");
+            definition.toolScale = Json::GetFloat(entry, "toolScale");
             definition.isSized = Json::GetBool(entry, "sized");
+            if (entry.Has("fireCrack")) {
+                JsonValueView@ fire = entry.Get("fireCrack");
+                definition.firePrefix = Json::GetText(fire, "prefix");
+                definition.fireTime = Json::GetFloat(fire, "time", definition.fireTime);
+                definition.fireReach = Json::GetFloat(fire, "reach", definition.fireReach);
+            }
             if (entry.Has("split")) {
                 JsonValueView@ split = entry.Get("split");
                 definition.splitScale = Json::GetFloat(split, "scale");

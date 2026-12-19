@@ -1249,6 +1249,93 @@ use numeric depth: false
 																								-f:0.5
 																							-v:castShadows
 																								-b:false
+																	-k:i
+																		-o:d
+																			-v:type
+																				-s:TerrainScatterPrototype
+																			-o:ptr
+																				-v:name
+																					-s:Cracked Rock 1
+																				-v:weight
+																					-f:0
+																				-v:mesh
+																					-s:Voidworks/Models/Nature/Rock_Medium_1.glb
+																				-a:parts
+																					-k:i
+																						-o:d
+																							-v:material
+																								-s:Voidworks/Materials/Nature/RocksCracked.mat
+																				-a:lods
+																					-k:i
+																						-o:d
+																							-v:maxDistance
+																								-f:150
+																					-k:i
+																						-o:d
+																							-v:maxDistance
+																								-f:500
+																							-v:simplifyRatio
+																								-f:0.5
+																							-v:castShadows
+																								-b:false
+																	-k:i
+																		-o:d
+																			-v:type
+																				-s:TerrainScatterPrototype
+																			-o:ptr
+																				-v:name
+																					-s:Cracked Rock 2
+																				-v:weight
+																					-f:0
+																				-v:mesh
+																					-s:Voidworks/Models/Nature/Rock_Medium_2.glb
+																				-a:parts
+																					-k:i
+																						-o:d
+																							-v:material
+																								-s:Voidworks/Materials/Nature/RocksCracked.mat
+																				-a:lods
+																					-k:i
+																						-o:d
+																							-v:maxDistance
+																								-f:150
+																					-k:i
+																						-o:d
+																							-v:maxDistance
+																								-f:500
+																							-v:simplifyRatio
+																								-f:0.5
+																							-v:castShadows
+																								-b:false
+																	-k:i
+																		-o:d
+																			-v:type
+																				-s:TerrainScatterPrototype
+																			-o:ptr
+																				-v:name
+																					-s:Cracked Rock 3
+																				-v:weight
+																					-f:0
+																				-v:mesh
+																					-s:Voidworks/Models/Nature/Rock_Medium_3.glb
+																				-a:parts
+																					-k:i
+																						-o:d
+																							-v:material
+																								-s:Voidworks/Materials/Nature/RocksCracked.mat
+																				-a:lods
+																					-k:i
+																						-o:d
+																							-v:maxDistance
+																								-f:150
+																					-k:i
+																						-o:d
+																							-v:maxDistance
+																								-f:500
+																							-v:simplifyRatio
+																								-f:0.5
+																							-v:castShadows
+																								-b:false
 													-k:i
 														-o:d
 															-v:type

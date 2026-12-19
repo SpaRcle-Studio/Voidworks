@@ -293,6 +293,42 @@ def BuildFiringPit():
     Revolve([(0.0, -0.385), (0.2, -0.39), (0.27, -0.37)], 24, 81, 0.04).Save("firing_pit_ash")
 
 
+def BuildCampfire():
+    """A ring of stones around a cone of sticks, the ground is at y = -0.22: the part sinks 0.03 into it"""
+    ground = -0.22
+    Revolve([(0.0, ground + 0.006), (0.24, ground + 0.004), (0.3, ground - 0.005)], 20, 90, 0.08).Save("campfire_ash")
+
+    rng = random.Random(91)
+    stones = Mesh()
+    count = 9
+    for i in range(count):
+        angle = 2.0 * math.pi * (i + rng.uniform(-0.15, 0.15)) / count
+        radius = 0.36 + rng.uniform(-0.02, 0.02)
+        x, y, z = 0.05 * rng.uniform(0.85, 1.2), 0.045 * rng.uniform(0.8, 1.2), 0.065 * rng.uniform(0.85, 1.2)
+        center = (radius * math.cos(angle), ground + y * 0.8, radius * math.sin(angle))
+
+        def Place(p, angle=angle, center=center):
+            return (center[0] + p[0] * math.cos(angle) - p[2] * math.sin(angle), center[1] + p[1],
+                    center[2] + p[0] * math.sin(angle) + p[2] * math.cos(angle))
+
+        stones.Box((-x, -y, -z), (x, y, z), bevel=0.025, transform=Place, shift=rng.uniform(0.0, 3.0))
+    stones.Save("campfire_stones")
+
+    sticks = []
+    for i in range(6):
+        angle = 2.0 * math.pi * (i + rng.uniform(-0.2, 0.2)) / 6
+        foot = 0.2 + rng.uniform(-0.02, 0.03)
+        sticks.append(((foot * math.cos(angle), ground + 0.02, foot * math.sin(angle)),
+                       (0.03 * math.cos(angle + 2.5), ground + 0.3, 0.03 * math.sin(angle + 2.5)), 0.022 * rng.uniform(0.85, 1.15)))
+    Rods(sticks, sides=6).Save("campfire_wood")
+
+
+def BuildTorch():
+    """A stick in the ground with a wrapped head, the ground is at y = -0.225: the part sinks 0.15 into it"""
+    Rods([((0.0, -0.375, 0.0), (0.0, 0.26, 0.0), 0.018)], sides=6).Save("torch_stick")
+    Rods([((0.0, 0.2, 0.0), (0.0, 0.345, 0.0), 0.036)], sides=8).Save("torch_head")
+
+
 def BuildEmbers():
     """A heap of coals of the radius 0.26 on the plane y = 0: glowing ones and the burnt out ones over them"""
     rng = random.Random(60)
@@ -323,6 +359,8 @@ def Build():
     BuildFurnace()
     BuildWoodpile()
     BuildFiringPit()
+    BuildCampfire()
+    BuildTorch()
     BuildEmbers()
 
     third = 1.0 / 3.0

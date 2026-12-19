@@ -3,7 +3,7 @@ use tabs: true
 use numeric depth: false
 -r:Root
 	-v:entityId
-		-i:7340032000000006400
+		-i:7340032000000200500
 	-o:logic
 		-v:type
 			-s:ScenePrefabLogic
@@ -13,9 +13,9 @@ use numeric depth: false
 			-s:GameObject
 	-o:data
 		-v:entityId
-			-i:7340032000000006401
+			-i:7340032000000200501
 		-v:name
-			-s:Campfire Embers
+			-s:StoneMaul
 		-a:children
 			-k:i
 				-o:d
@@ -23,7 +23,7 @@ use numeric depth: false
 						-s:GameObject
 					-o:ptr
 						-v:entityId
-							-i:7340032000000006402
+							-i:7340032000000200502
 						-a:components
 							-k:i
 								-o:d
@@ -31,7 +31,7 @@ use numeric depth: false
 										-s:Mesh3D
 									-o:ptr
 										-v:entityId
-											-i:7340032000000006403
+											-i:7340032000000200503
 										-o:material
 											-v:type
 												-s:Material
@@ -40,22 +40,32 @@ use numeric depth: false
 													-v:mode
 														-s:File
 													-v:path
-														-s:Voidworks/Materials/Items/Embers.mat
+														-s:Voidworks/Materials/Items/Wood.mat
 										-v:meshPath
-											-s:Voidworks/Models/Building/embers_glow.obj
+											-s:Engine/Models/cylinder.obj
 						-v:name
-							-s:Embers
+							-s:Handle
 						-o:transform
 							-v:type
 								-s:Transform3D
 							-o:ptr
+								-o:translation
+									-v:y
+										-f:0.22
+								-o:scale
+									-v:x
+										-f:0.022
+									-v:y
+										-f:0.33
+									-v:z
+										-f:0.02
 			-k:i
 				-o:d
 					-v:type
 						-s:GameObject
 					-o:ptr
 						-v:entityId
-							-i:7340032000000006494
+							-i:7340032000000200504
 						-a:components
 							-k:i
 								-o:d
@@ -63,7 +73,7 @@ use numeric depth: false
 										-s:Mesh3D
 									-o:ptr
 										-v:entityId
-											-i:7340032000000006495
+											-i:7340032000000200505
 										-o:material
 											-v:type
 												-s:Material
@@ -72,15 +82,25 @@ use numeric depth: false
 													-v:mode
 														-s:File
 													-v:path
-														-s:Voidworks/Materials/Items/Charcoal.mat
+														-s:Voidworks/Materials/Items/Stone.mat
 										-v:meshPath
-											-s:Voidworks/Models/Building/embers_coal.obj
+											-s:Engine/Models/cylinder.obj
 						-v:name
-							-s:Coals
+							-s:Head
 						-o:transform
 							-v:type
 								-s:Transform3D
 							-o:ptr
+								-o:translation
+									-v:y
+										-f:0.52
+								-o:scale
+									-v:x
+										-f:0.085
+									-v:y
+										-f:0.08
+									-v:z
+										-f:0.13
 		-o:transform
 			-v:type
 				-s:Transform3D

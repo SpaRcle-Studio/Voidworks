@@ -1,6 +1,7 @@
 /// Места, которые есть в мире с начала (стоянки прошлых персонажей): описания из Voidworks/Sites/Sites.json. Место - направление от центра тела, предметы вокруг
 /// него - метры по касательной. Сервер не знает рельефа: землю под предметами измеряет первый подошедший игрок, сервер
-/// один раз кладёт их в мир обычными предметами (ItemsServer.as) и помнит, какие стоянки уже есть.
+/// один раз кладёт их в мир обычными предметами (ItemsServer.as), а предметы-детали (Items.json: part) ставит постройками,
+/// и помнит, какие стоянки уже есть.
 /// Модели и префабы - Tools/build_site_models.py, тексты записей - Journal.json: journal.note.<номер>.
 /// Консоль: sites - стоянки и расстояние до них; sites goto <номер> - встать рядом; sites read <номер> - прочитать запись;
 /// sites here - направление на игрока для Sites.json.
@@ -129,7 +130,7 @@ class SitesServer
     }
 
     /// false - сообщение не о стоянках
-    bool Handle(NetworkSession@ session, uint player, NetworkMessage@ message, ItemsServer@ items)
+    bool Handle(NetworkSession@ session, uint player, NetworkMessage@ message, ItemsServer@ items, BuildServer@ building)
     {
         SiteMeasured@ measured = cast<SiteMeasured>(message);
         if (measured is null)
@@ -141,8 +142,13 @@ class SitesServer
 
         if (!IsPlaced(measured.id)) {
             m_placed.pushBack(measured.id);
-            for (uint i = 0; i < site.objects.size(); ++i)
-                items.PlaceSiteObject(session, site.body, site.objects[i], measured.positions[i], measured.ups[i]);
+            for (uint i = 0; i < site.objects.size(); ++i) {
+                const ItemDefinition@ definition = Items::Get(site.objects[i].item);
+                if (definition !is null && !definition.part.empty() && !site.objects[i].isDropped)
+                    building.PlaceSitePart(session, site.body, definition.part, measured.positions[i], measured.ups[i], site.objects[i].yaw);
+                else
+                    items.PlaceSiteObject(session, site.body, site.objects[i], measured.positions[i], measured.ups[i]);
+            }
         }
 
         SitePlaced placed;

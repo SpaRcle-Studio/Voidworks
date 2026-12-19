@@ -23,7 +23,8 @@ def FirstCampTeachesToDryWood(session):
     before = Objects(host, "10")[2]
     Goto(session, host, "388")
     count = Objects(host, "15")[2] - before
-    session.Expect(count == 5, f"expected the fire, the logs, the pile, the remains and the note: {count} items")
+    session.Expect(count == 4, f"expected the logs, the pile, the remains and the note: {count} items")
+    session.Expect(host.Console("structures").startswith("structures: 1"), f"the campfire is not built: {host.Console('structures')}")
     for turn in range(4):
         host.Drag(0 if turn == 0 else 700, 130 if turn == 0 else 0, frames=4)
         host.WaitIdle()

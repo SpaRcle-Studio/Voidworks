@@ -33,12 +33,16 @@
             "ingredients": [ { "item": "flint_axe_head", "workingPart": true }, { "item": "stick", "count": 1 }, { "item": "fiber", "count": 3 } ]
         },
         {
-            "id": "stone_pick", "result": "stone_pick", "count": 1, "tool": "knife",
+            "id": "stone_maul", "result": "stone_maul", "count": 1, "tool": "knife",
             "ingredients": [ { "item": "stone", "count": 2 }, { "item": "stick", "count": 1 }, { "item": "fiber", "count": 3 } ]
         },
         {
             "id": "digging_stick", "result": "digging_stick", "count": 1, "tool": "knife",
             "ingredients": [ { "item": "stick", "count": 2 } ]
+        },
+        {
+            "id": "brick_raw", "result": "brick_raw", "count": 1, "fresh": true,
+            "ingredients": [ { "item": "clay", "count": 1 } ]
         },
         {
             "id": "bedroll_cloth", "result": "bedroll", "count": 1,

@@ -88,6 +88,17 @@ class BlocksServer
             return true;
         }
 
+        FurnaceBoilRequest@ boil = cast<FurnaceBoilRequest>(message);
+        if (boil !is null) {
+            BuildPartDefinition@ definition;
+            BlockRecord@ record = GetFurnace(boil.grid, boil.part, building, definition);
+            if (record !is null && record.CanBoil(definition.furnace) && items.HeatSlot(session, players, player, boil.slot)) {
+                record.furnace.fuel -= definition.furnace.boilFuel;
+                Send(session, record, definition, building);
+            }
+            return true;
+        }
+
         FurnaceFloodReport@ flood = cast<FurnaceFloodReport>(message);
         if (flood !is null) {
             BuildPartDefinition@ definition;
@@ -143,6 +154,61 @@ class BlocksServer
         return record;
     }
 
+    /// Деталь достроена: блок получает топливо, с которым ставится (FurnaceDefinition::startFuel)
+    void Start(NetworkSession@ session, uint grid, uint part, BuildServer@ building)
+    {
+        BuildPartDefinition@ definition;
+        BlockRecord@ record = Get(grid, part, building, definition);
+        if (record is null || definition.furnace is null || definition.furnace.startFuel <= 0.0f)
+            return;
+
+        record.Start(definition.furnace, GameClock::Instance().GetTime());
+        Send(session, record, definition, building);
+    }
+
+    /// Прогоревшие блоки с burnsAway: номера построек и деталей, которые пора убрать
+    void CollectBurnedAway(BuildServer@ building, Vector<uint>& grids, Vector<uint>& parts)
+    {
+        const double now = GameClock::Instance().GetTime();
+        for (uint i = 0; i < m_records.size(); ++i) {
+            BuildPartDefinition@ definition = building.FindBlock(m_records[i].grid, m_records[i].part);
+            if (definition is null || definition.furnace is null || !definition.furnace.burnsAway)
+                continue;
+
+            m_records[i].Advance(definition.furnace, now);
+            if (m_records[i].IsBurnedAway(definition.furnace)) {
+                grids.pushBack(m_records[i].grid);
+                parts.pushBack(m_records[i].part);
+            }
+        }
+    }
+
+    /// Блок исчез сам: запись удаляется, что бы в нём ни было
+    void Forget(uint grid, uint part)
+    {
+        const int index = Find(grid, part);
+        if (index >= 0)
+            m_records.erase(uint(index));
+    }
+
+    /// Горящие сейчас блоки
+    void CollectFires(BuildServer@ building, Vector<FireSpot>& fires)
+    {
+        const double now = GameClock::Instance().GetTime();
+        for (uint i = 0; i < m_records.size(); ++i) {
+            BuildPartDefinition@ definition = building.FindBlock(m_records[i].grid, m_records[i].part);
+            if (definition is null || definition.furnace is null || !m_records[i].furnace.isLit)
+                continue;
+
+            m_records[i].Advance(definition.furnace, now);
+            FireSpot fire;
+            if (!m_records[i].furnace.isLit || !building.GetPartBodyPosition(m_records[i].grid, m_records[i].part, fire.body, fire.position))
+                continue;
+            fire.dryingRadius = definition.furnace.heatRadius * Drying::FIRE_REACH;
+            fires.pushBack(fire);
+        }
+    }
+
     /// Деталь разбирают. false - сначала блок нужно освободить или погасить; иначе его запись удалена
     bool Remove(uint grid, uint part, const BuildPartDefinition@ definition)
     {
@@ -179,8 +245,8 @@ class BlocksServer
         m_records.erase(uint(index));
     }
 
-    /// Содержимое поленниц сохнет (Drying.as), seconds - игровое время с прошлого раза
-    void Dry(NetworkSession@ session, float seconds, BuildServer@ building)
+    /// Содержимое поленниц сохнет (Drying.as), seconds - игровое время с прошлого раза, fires - горящие блоки
+    void Dry(NetworkSession@ session, float seconds, BuildServer@ building, const Vector<FireSpot>&in fires)
     {
         for (uint i = 0; i < m_records.size(); ++i) {
             BlockRecord@ record = m_records[i];
@@ -188,7 +254,8 @@ class BlocksServer
             if (definition is null || !definition.isDrying || record.content.IsEmpty())
                 continue;
 
-            const float speed = IsNearFire(record, building) ? Drying::FURNACE_SPEED : (building.IsRoofed(record.grid, record.part) ? 1.0f : Drying::OPEN_SPEED);
+            const float speed = IsNearFire(record, building, fires) ? Drying::FURNACE_SPEED
+                : (building.IsRoofed(record.grid, record.part) ? 1.0f : Drying::OPEN_SPEED);
             bool isChanged = false;
             for (uint j = 0; j < record.content.slots.size(); ++j) {
                 if (!record.content.slots[j].IsEmpty())
@@ -199,20 +266,15 @@ class BlocksServer
         }
     }
 
-    /// Рядом горит печь той же постройки
-    private bool IsNearFire(const BlockRecord@ record, BuildServer@ building)
+    private bool IsNearFire(const BlockRecord@ record, BuildServer@ building, const Vector<FireSpot>&in fires) const
     {
-        for (uint i = 0; i < m_records.size(); ++i) {
-            if (m_records[i].grid != record.grid || !m_records[i].furnace.isLit
-                || building.GetDistance(record.grid, record.part, m_records[i].part) > Drying::FURNACE_DISTANCE)
-                continue;
+        String body;
+        FVector3 position;
+        if (!building.GetPartBodyPosition(record.grid, record.part, body, position))
+            return false;
 
-            /// isLit - на момент прошлого обращения к печи: огонь мог с тех пор догореть
-            const BuildPartDefinition@ definition = building.FindBlock(m_records[i].grid, m_records[i].part);
-            if (definition is null || definition.furnace is null)
-                continue;
-            m_records[i].Advance(definition.furnace, GameClock::Instance().GetTime());
-            if (m_records[i].furnace.isLit)
+        for (uint i = 0; i < fires.size(); ++i) {
+            if (fires[i].body == body && (fires[i].position - position).Length() <= Drying::FURNACE_DISTANCE)
                 return true;
         }
         return false;

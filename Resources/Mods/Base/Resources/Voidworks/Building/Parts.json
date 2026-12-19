@@ -182,14 +182,47 @@
             }
         },
         {
+            "id": "campfire", "item": "campfire", "size": [ 8, 4, 8 ], "sink": 0.03, "sound": "stone",
+            "strength": 50, "lossUp": 10, "lossSide": 100, "lossHang": 100,
+            "visuals": [
+                { "model": "campfire_ash", "material": "Soot" },
+                { "model": "campfire_stones", "material": "Stone" },
+                { "model": "campfire_wood", "material": "Log" }
+            ],
+            "boxes": [ [ -0.45, -0.25, -0.45, 0.45, -0.13, 0.45 ] ],
+            "furnace": {
+                "capacity": 2700, "chamber": 2, "fireTime": 15, "wallHeating": 40, "wallCooling": 400,
+                "heat": 22, "heatRadius": 5, "heatTemperature": 250, "striker": "flint", "tinder": "fiber",
+                "effect": "Voidworks/Prefabs/Effects/CampfireFire.prefab", "effectOffset": [ 0, -0.22, 0 ],
+                "startFuel": 1200, "startLit": true, "boilFuel": 90,
+                "drafts": [ { "rate": 1, "heat": 0.7, "need": 0.3, "leak": 1 } ]
+            }
+        },
+        {
+            "id": "torch", "item": "torch", "size": [ 2, 6, 2 ], "step": 2, "sink": 0.15,
+            "strength": 30, "lossUp": 10, "lossSide": 20, "lossHang": 100,
+            "visuals": [
+                { "model": "torch_stick", "material": "Log" },
+                { "model": "torch_head", "material": "Soot" }
+            ],
+            "boxes": [ [ -0.04, -0.375, -0.04, 0.04, 0.375, 0.04 ] ],
+            "furnace": {
+                "capacity": 900, "chamber": 0, "fireTime": 4, "wallHeating": 10, "wallCooling": 30,
+                "heat": 5, "heatRadius": 2, "heatTemperature": 200, "striker": "flint", "tinder": "fiber",
+                "effect": "Voidworks/Prefabs/Effects/TorchFire.prefab", "effectOffset": [ 0, -0.225, 0 ],
+                "startFuel": 900, "startLit": true, "sealed": true, "burnsAway": true,
+                "drafts": [ { "rate": 1, "heat": 1, "need": 0.01, "leak": 1 } ]
+            }
+        },
+        {
             "id": "furnace", "size": [ 8, 8, 8 ], "sink": 0.1, "sound": "stone",
             "strength": 80, "lossUp": 5, "lossSide": 35, "lossHang": 80,
             "heatLoss": 0.3, "airLeak": 0.05,
-            "materials": [ { "item": "stone", "count": 12 } ],
+            "materials": [ { "item": "brick", "count": 10 }, { "item": "clay", "count": 4 } ],
             "visuals": [
-                { "model": "furnace_base", "material": "Stone" },
-                { "model": "furnace_walls", "material": "Stone", "from": 0.5 },
-                { "model": "furnace_top", "material": "Stone", "from": 1 },
+                { "model": "furnace_base", "material": "Brick" },
+                { "model": "furnace_walls", "material": "Brick", "from": 0.4 },
+                { "model": "furnace_top", "material": "Brick", "from": 0.7 },
                 { "model": "furnace_inside", "material": "Soot", "from": 1 }
             ],
             "boxes": [

@@ -123,6 +123,8 @@ class BuildPartDefinition
     Vector<BuildMaterial> materials;
     /// штук всех материалов
     uint total = 0;
+    /// ставится из этого предмета в руке, а не киянкой: предмет - единственный материал, деталь сразу готова
+    String item;
 
     Vector<BuildVisual> visuals;
     Vector<AABB> boxes;
@@ -225,6 +227,7 @@ namespace BuildParts
 {
     /// Глобальные переменные сбрасываются при перезагрузке скриптов: описания загружаются заново при первом обращении
     Vector<BuildPartDefinition@> definitions;
+    uint menuCount = 0;
     uint visualsCount = 0;
     bool isLoaded = false;
 
@@ -247,6 +250,7 @@ namespace BuildParts
     {
         isLoaded = true;
         definitions.clear();
+        menuCount = 0;
         visualsCount = 0;
 
         JsonValue json;
@@ -257,6 +261,7 @@ namespace BuildParts
         if (list is null || !list.IsValid())
             return;
 
+        Vector<BuildPartDefinition@> fromItems;
         for (uint i = 0; i < list.GetCount(); ++i) {
             JsonValueView@ entry = list.At(i);
 
@@ -282,13 +287,22 @@ namespace BuildParts
             definition.lossSide = Json::GetFloat(entry, "lossSide", definition.lossSide);
             definition.lossHang = Json::GetFloat(entry, "lossHang", definition.lossHang);
 
-            JsonValueView@ materials = entry.Get("materials");
-            for (uint j = 0; j < materials.GetCount(); ++j) {
+            definition.item = Json::GetText(entry, "item");
+            if (definition.item.empty()) {
+                JsonValueView@ materials = entry.Get("materials");
+                for (uint j = 0; j < materials.GetCount(); ++j) {
+                    BuildMaterial material;
+                    material.item = Json::GetText(materials.At(j), "item");
+                    material.count = Json::GetUint(materials.At(j), "count");
+                    definition.materials.pushBack(material);
+                    definition.total += material.count;
+                }
+            }
+            else {
                 BuildMaterial material;
-                material.item = Json::GetText(materials.At(j), "item");
-                material.count = Json::GetUint(materials.At(j), "count");
+                material.item = definition.item;
                 definition.materials.pushBack(material);
-                definition.total += material.count;
+                definition.total = 1;
             }
 
             JsonValueView@ visuals = entry.Get("visuals");
@@ -334,9 +348,17 @@ namespace BuildParts
                 definition.furnace.Load(entry.Get("furnace"));
             }
 
-            if (!definition.id.empty() && definition.total > 0)
+            if (definition.id.empty() || definition.total == 0)
+                continue;
+            if (definition.item.empty())
                 definitions.pushBack(definition);
+            else
+                fromItems.pushBack(definition);
         }
+
+        menuCount = definitions.size();
+        for (uint i = 0; i < fromItems.size(); ++i)
+            definitions.pushBack(fromItems[i]);
     }
 
     uint GetCount()
@@ -344,6 +366,14 @@ namespace BuildParts
         if (!isLoaded)
             Load();
         return definitions.size();
+    }
+
+    /// Детали, которые ставит киянка: первые menuCount, за ними - те, что ставятся из предметов
+    uint GetMenuCount()
+    {
+        if (!isLoaded)
+            Load();
+        return menuCount;
     }
 
     BuildPartDefinition@ Get(uint index)
@@ -391,9 +421,16 @@ namespace Building
         return local !is null ? local.GetPrompt() : "";
     }
 
-    /// Выбранное топливо - в печь под прицелом. false - там не печь или выбрано не топливо
+    /// Выбранное топливо - в печь под прицелом, посуда - кипятить на ней. false - там не огонь или выбрано другое
     bool FeedFurnace()
     {
         return local !is null && local.FeedFurnace();
+    }
+
+    /// Деталь предмета item (Items.json: part) - туда, куда смотрит игрок
+    void PlaceItem(const ItemDefinition@ item)
+    {
+        if (local !is null)
+            local.PlaceItem(item);
     }
 }

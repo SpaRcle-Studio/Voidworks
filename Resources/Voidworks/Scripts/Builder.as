@@ -2,7 +2,9 @@
 /// ПКМ - поставить каркас выбранной детали туда, где виден силуэт; ЛКМ (держать) - вкладывать материалы в деталь под
 /// прицелом; X (держать) - снимать их обратно; U - отменить свою последнюю поставленную деталь; R - повернуть, T - наклонить,
 /// B - список деталей (BuildMenu.as), Ctrl - начать новую постройку, а не продолжать соседнюю. Без инструмента E открывает
-/// двери и работающие блоки (Blocks.as), R с топливом в выбранной ячейке - подбрасывает в печь.
+/// двери и работающие блоки (Blocks.as), R с топливом в выбранной ячейке - подбрасывает в печь, с посудой - кипятит на огне.
+/// Выбран предмет, который ставится деталью (Items.json: part, Parts.json: item), - виден её силуэт, R ставит её готовой:
+/// в постройку под прицелом или новой постройкой туда, куда лёг бы выброшенный предмет (PlayerInventory::FindDropPoint).
 /// Недостроенные детали рядом видны сквозь землю (PartGhost.as), и ту, что закопана, можно выбрать прицелом через грунт.
 ///
 /// Место детали. Прицел на постройке: ячейка или грань у точки попадания, а если она занята - соседняя в ту сторону, куда
@@ -31,6 +33,8 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
     float unfinishedDistance = 9.0f;
 
     private uint m_selected = 0;
+    /// деталь выбранного в панели предмета (Items.json: part), пока инструмент строителя не в руке
+    private BuildPartDefinition@ m_itemPart;
     private int m_tilt = 0;
     private int m_yaw = 0;
     private float m_freeYaw = 0.0f;
@@ -134,10 +138,47 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         return m_isMenuOpen;
     }
 
+    private void UpdateItemPart()
+    {
+        @m_itemPart = null;
+        if (PlayerItems::local is null || IsActive())
+            return;
+
+        const ItemDefinition@ item = PlayerItems::local.GetSelectedDefinition();
+        if (item !is null && !item.part.empty())
+            @m_itemPart = BuildParts::Find(item.part);
+    }
+
+    /// Деталь, силуэт которой показывается
+    private BuildPartDefinition@ GetChosen() const
+    {
+        return m_itemPart !is null ? m_itemPart : BuildParts::Get(m_selected);
+    }
+
+    /// R с предметом-деталью. Предмет не выбран в панели (консоль use) - место ищется сразу
+    void PlaceItem(const ItemDefinition@ item)
+    {
+        BuildPartDefinition@ definition = BuildParts::Find(item.part);
+        GameObject@ cameraObject = camera.get();
+        if (definition is null || IsActive() || Structures::local is null || cameraObject is null || !Session::IsInGame())
+            return;
+
+        if (!(m_itemPart is definition) || !m_hasSite) {
+            @m_itemPart = definition;
+            const FVector3 origin = cameraObject.GetTransform().GetGlobalTranslation();
+            UpdateView(origin, cameraObject.GetTransform().TransformDirection(FVector3(0.0f, 0.0f, 1.0f)), true);
+        }
+
+        if (m_hasSite && m_isValid)
+            Place();
+        else if (m_hasSite && Vitals::local !is null)
+            Vitals::local.Notify(Localization::Get(m_problem, "item", Items::GetNameLink(item.id)));
+    }
+
     void Select(uint index)
     {
         m_isMenuOpen = false;
-        if (index >= BuildParts::GetCount())
+        if (index >= BuildParts::GetMenuCount())
             return;
 
         m_selected = index;
@@ -171,9 +212,11 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         if (index >= 0) {
             m_promptKey.pushBack(int(structure.grid.record.parts[uint(index)].installed));
             m_promptKey.pushBack(structure.grid.record.parts[uint(index)].isOpen ? 1 : 0);
-            if (structure.grid.shapes[uint(index)].definition.furnace !is null) {
+            const FurnaceDefinition@ furnace = structure.grid.shapes[uint(index)].definition.furnace;
+            if (furnace !is null) {
                 m_promptKey.pushBack(GetFireTemperature());
                 m_promptKey.pushBack(int(PlayerItems::local.GetSelected()));
+                m_promptKey.pushBack(CanBoilAtTarget(furnace) ? 1 : 0);
             }
         }
 
@@ -207,9 +250,18 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
                 return target;
         }
 
-        BuildPartDefinition@ definition = BuildParts::Get(m_selected);
+        BuildPartDefinition@ definition = GetChosen();
         if (!isActive || definition is null)
             return "";
+
+        if (m_itemPart !is null) {
+            if (!m_hasSite)
+                return "";
+            if (m_isValid)
+                return Localization::Get("hud.use_place", "item", Items::GetNameLink(definition.item));
+            return Localization::Get("build.problem", "part", definition.GetNameLink(), "problem",
+                Localization::Get(m_problem, "item", Items::GetNameLink(definition.item)));
+        }
 
         const String dismantle = DescribeDismantling();
         if (!m_hasSite)
@@ -276,9 +328,24 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         if (definition.furnace is null)
             return Localization::Get("build.use", "part", definition.GetNameLink());
 
-        const String fuel = PlayerItems::local !is null ? PlayerItems::local.GetSelectedFuelId() : "";
-        return Localization::Get(fuel.empty() ? "build.furnace" : "build.furnace_fuel", "part", definition.GetNameLink(),
-            "value", "" + GetFireTemperature(), "fuel", Items::GetNameLink(fuel));
+        const String fuel = PlayerItems::local !is null && !definition.furnace.isSealed ? PlayerItems::local.GetSelectedFuelId() : "";
+        const String value = "" + GetFireTemperature();
+        if (!fuel.empty() || definition.furnace.boilFuel <= 0.0f || !PlayerItems::local.IsSelectedBoilable())
+            return Localization::Get(fuel.empty() ? "build.furnace" : "build.furnace_fuel", "part", definition.GetNameLink(),
+                "value", value, "fuel", Items::GetNameLink(fuel));
+
+        const ItemData data = PlayerItems::local.GetSelectedData();
+        if (!CanBoilAtTarget(definition.furnace))
+            return Localization::Get("build.furnace_weak", "part", definition.GetNameLink(), "value", value);
+        return Localization::Get(Cooking::IsRaw(data) ? "build.furnace_cook" : "build.furnace_boil", "part", definition.GetNameLink(),
+            "value", value, "item", Contents::GetNameLink(data));
+    }
+
+    /// Огонь под прицелом горит и вскипятит посуду (FurnaceDefinition::boilFuel)
+    private bool CanBoilAtTarget(const FurnaceDefinition@ furnace) const
+    {
+        const BlockRecord@ record = Blocks::local !is null ? Blocks::local.GetRecord(m_targetGrid, m_targetPart) : null;
+        return record !is null && record.CanBoil(furnace);
     }
 
     /// Описание готового работающего блока под прицелом, null - там его нет
@@ -296,10 +363,18 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
     bool FeedFurnace()
     {
         BuildPartDefinition@ definition = IsActive() ? null : FindTargetBlock();
-        if (definition is null || definition.furnace is null || Blocks::local is null || PlayerItems::local.GetSelectedFuelId().empty())
+        if (definition is null || definition.furnace is null || Blocks::local is null || PlayerItems::local is null)
             return false;
 
-        Blocks::local.RequestFuel(m_targetGrid, m_targetPart, PlayerItems::local.GetSelected(), 1);
+        if (!PlayerItems::local.GetSelectedFuelId().empty() && !definition.furnace.isSealed) {
+            Blocks::local.RequestFuel(m_targetGrid, m_targetPart, PlayerItems::local.GetSelected(), 1);
+            return true;
+        }
+        if (definition.furnace.boilFuel <= 0.0f || !PlayerItems::local.IsSelectedBoilable())
+            return false;
+
+        if (CanBoilAtTarget(definition.furnace))
+            Blocks::local.RequestBoil(m_targetGrid, m_targetPart, PlayerItems::local.GetSelected());
         return true;
     }
 
@@ -317,9 +392,11 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
 
         const bool isReady = Session::IsInGame() && Structures::local !is null && LocalPlayer::local !is null && LocalPlayer::local.IsSpawned()
             && !PlayerControl::IsBlocked() && !PlayerItems::IsInventoryOpen();
-        const bool isActive = isReady && IsActive();
+        UpdateItemPart();
+        const bool isTool = isReady && IsActive();
+        const bool isActive = isTool || (isReady && m_itemPart !is null);
 
-        if (!isActive)
+        if (!isTool)
             m_isMenuOpen = false;
 
         if (!isReady) {
@@ -331,7 +408,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
             return;
         }
 
-        if (isActive && !input.IsKeyboardCaptured()) {
+        if (isTool && !input.IsKeyboardCaptured()) {
             if (input.GetKeyDown(KeyCode::B) || (m_isMenuOpen && input.GetKeyDown(KeyCode::Escape)))
                 m_isMenuOpen = !m_isMenuOpen;
             if (input.GetKeyDown(KeyCode::R)) {
@@ -366,13 +443,13 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
             UpdateView(origin, direction, isActive);
 
         /// предмет перед дверью или сундуком берут раньше, чем открывают их
-        if (!isActive && PlayerItems::local.TakesUseKey()) {
+        if (!isTool && PlayerItems::local.TakesUseKey()) {
             ClearPrompt();
             return;
         }
         UpdatePrompt(isActive);
 
-        if (!isActive) {
+        if (!isTool) {
             if (m_hasTarget && input.GetKeyDown(KeyCode::E)) {
                 if (FindTargetBlock() !is null && Blocks::local !is null)
                     Blocks::local.Open(m_targetGrid, m_targetPart);
@@ -419,16 +496,15 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         UpdateTarget(hitStructure, hitPosition, hitNormal);
 
         m_hasSite = false;
-        if (isActive) {
+        m_nearStructures.resize(0);
+        m_nearParts.resize(0);
+        if (isActive && IsActive()) {
             FindUnfinished(origin);
             if (!m_hasTarget && isHit && hitStructure is null)
                 FindBuriedTarget(origin, direction, Math::Min((hitPosition - origin).Length() + buriedDepth, reach));
+        }
+        if (isActive)
             UpdateSite(origin, direction, hitPosition, hitNormal, hitStructure, isHit);
-        }
-        else {
-            m_nearStructures.resize(0);
-            m_nearParts.resize(0);
-        }
         UpdateGhosts();
     }
 
@@ -436,7 +512,8 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
     private bool CastView(const FVector3&in origin, const FVector3&in direction, FVector3&out position, FVector3&out normal, Structure@&out structure)
     {
         SceneObject@ object;
-        if (!WorldRay::Cast(origin, direction, reach, position, normal, object))
+        const float length = m_itemPart !is null && PlayerItems::local !is null ? PlayerItems::local.reach : reach;
+        if (!WorldRay::Cast(origin, direction, length, position, normal, object))
             return false;
 
         @structure = Structures::local.FindByObject(object);
@@ -611,7 +688,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
     private void UpdateSite(const FVector3&in origin, const FVector3&in direction, const FVector3&in hitPosition, const FVector3&in hitNormal,
         Structure@ hitStructure, bool isHit)
     {
-        BuildPartDefinition@ definition = BuildParts::Get(m_selected);
+        BuildPartDefinition@ definition = GetChosen();
         if (definition is null)
             return;
 
@@ -621,11 +698,18 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
 
         const bool isNewWanted = Input::Instance().GetKey(KeyCode::LCtrl) && hitStructure is null;
         Structure@ site;
-        if (!isNewWanted)
-            @site = FindSite(definition, origin, direction, hitPosition, hitNormal, hitStructure, isHit);
-
-        if (site is null && (hitStructure !is null || !isHit || !StartSite(definition, hitPosition, direction)))
-            return;
+        if (m_itemPart !is null && hitStructure is null) {
+            FVector3 point;
+            FVector3 up;
+            if (!PlayerItems::local.FindDropPoint(point, up) || !StartSite(definition, point, direction))
+                return;
+        }
+        else {
+            if (!isNewWanted)
+                @site = FindSite(definition, origin, direction, hitPosition, hitNormal, hitStructure, isHit);
+            if (site is null && (hitStructure !is null || !isHit || !StartSite(definition, hitPosition, direction)))
+                return;
+        }
 
         m_hasSite = true;
         m_probe.Set(definition, m_part);
@@ -663,11 +747,24 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
             m_problem = "build.taken";
         else if (m_support <= 0.0f)
             m_problem = site is null ? "build.no_ground" : "build.no_support";
-        else if (IsPlayerInside(definition))
+        else if (m_itemPart is null && IsPlayerInside(definition))
             m_problem = "build.player_inside";
         else if (PlayerItems::local is null || PlayerItems::local.CountItem(definition.GetNextItem(0)) == 0)
             m_problem = "build.no_item";
+        else if (IsFireFlooded(definition))
+            m_problem = "build.in_water";
         m_isValid = m_problem.empty();
+    }
+
+    /// Горящим ставится в воду: середина детали под водой
+    private bool IsFireFlooded(const BuildPartDefinition@ definition) const
+    {
+        WaterSystem@ water = LocalPlayer::local !is null ? LocalPlayer::local.GetWater() : null;
+        if (definition.furnace is null || !definition.furnace.isStartLit || water is null)
+            return false;
+
+        const FVector3 center = FVector3(float(m_part.x), float(m_part.y), float(m_part.z)) * BuildMath::UNIT;
+        return water.IsUnderwater(Structures::local.GetBodyOrigin() + m_sitePosition + m_siteRotation * center);
     }
 
     private bool IsPlayerInside(const BuildPartDefinition@ definition) const
@@ -839,7 +936,7 @@ class Builder : ScriptBehaviour, IConsoleCommandHandler
         command.position = m_sitePosition;
         command.rotation = m_siteRotation;
         command.part = m_part;
-        Sounds::PlayNext("hammer", 0.6f);
+        Sounds::PlayNext(m_itemPart !is null ? "step_wood" : "hammer", 0.6f);
 
         Session::Send(command);
     }

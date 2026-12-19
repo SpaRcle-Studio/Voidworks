@@ -215,7 +215,7 @@ class NetworkConsole : ScriptBehaviour, IConsoleCommandHandler, IWorldStorage
             if (m_sleep.Handle(session.GetMessageSender(), message))
                 continue;
 
-            if (m_sites.Handle(session, session.GetMessageSender(), message, m_items))
+            if (m_sites.Handle(session, session.GetMessageSender(), message, m_items, m_building))
                 continue;
 
             TerrainEditCommand@ terrainEdit = cast<TerrainEditCommand>(message);

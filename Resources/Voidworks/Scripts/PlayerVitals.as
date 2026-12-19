@@ -11,8 +11,8 @@
 /// безопасна.
 /// Воздух: с головой (камерой) под водой запас воздуха кончается за breathDuration реальных секунд, дальше тонущий
 /// теряет здоровье; над водой запас быстро восстанавливается. Шкалы нет - только строка состояния.
-/// Тепло: ощущаемая температура - местная погода (LocalWeather) минус намокание (осадки, вода) и ветер плюс жар костров
-/// (PlayerInventory::GetHeatAt), печей и факела в руке (GetHeldHeat). В помещении тёплый воздух и нет ветра
+/// Тепло: ощущаемая температура - местная погода (LocalWeather) минус намокание (осадки, вода) и ветер плюс жар огня
+/// (Blocks::GetHeatAt) и факела в руке (GetHeldHeat). В помещении тёплый воздух и нет ветра
 /// (ShelterView.as). Ниже comfortTemperature тепло убывает пропорционально разнице, выше - возвращается;
 /// выше hotTemperature быстрее убывает вода. Без погоды (сцена без небесных тел) температура комфортная.
 /// Сон (Z): бодрость восстанавливается за sleepDuration секунд, рядом с лежанкой быстрее, сытость и вода убывают
@@ -497,7 +497,7 @@ class PlayerVitals : ScriptBehaviour, IConsoleCommandHandler
         if (m_shelterTimer <= 0.0f) {
             m_shelterTimer = shelterCheckInterval;
             m_isSheltered = IsSheltered(position);
-            m_fireHeat = (inventory !is null ? inventory.GetHeatAt(position) : 0.0f) + Blocks::GetHeatAt(position);
+            m_fireHeat = Blocks::GetHeatAt(position);
         }
 
         m_heat = m_fireHeat * (Shelter::IsIndoors() ? indoorFireShare : 1.0f) + (inventory !is null ? inventory.GetHeldHeat() : 0.0f);

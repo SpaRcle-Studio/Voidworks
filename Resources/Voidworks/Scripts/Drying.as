@@ -18,8 +18,10 @@ namespace Drying
     /// доли времени горения и жара, которые отнимает полная влажность
     const float FUEL_LOSS = 0.6f;
     const float HEAT_LOSS = 0.4f;
-    /// на таком расстоянии от печи поленница сохнет быстрее, единицы сетки построек
-    const int FURNACE_DISTANCE = 20;
+    /// на таком расстоянии от огня поленница сохнет быстрее, м
+    const float FURNACE_DISTANCE = 2.5f;
+    /// лежащее сохнет у огня ближе этой доли его heatRadius
+    const float FIRE_REACH = 0.6f;
 
     /// 0..1
     float GetMoisture(const ItemData&in data)
@@ -95,8 +97,7 @@ class DryingServer
         if (now - m_time < m_step)
             return;
 
-        items.Dry(session, m_time, now);
-        building.Dry(session, float(now - m_time));
+        building.Dry(session, items, m_time, now);
         m_time = now;
     }
 }

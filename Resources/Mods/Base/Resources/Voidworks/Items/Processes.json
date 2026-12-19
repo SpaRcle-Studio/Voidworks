@@ -18,6 +18,10 @@
             "id": "vase", "input": "vase_raw", "output": "vase", "minTemperature": 600, "maxTemperature": 1000, "time": 420, "endurance": 40,
             "wetOutput": "shards", "burntOutput": "shards"
         },
+        {
+            "id": "brick", "input": "brick_raw", "output": "brick", "minTemperature": 600, "maxTemperature": 1100, "time": 240, "endurance": 60,
+            "wetOutput": "shards", "burntOutput": "shards"
+        },
         { "id": "boil", "content": "water", "minTemperature": 100, "time": 90 },
         { "id": "cook", "content": "raw_food", "minTemperature": 100, "time": 150 }
     ]

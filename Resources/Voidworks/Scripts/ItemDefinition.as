@@ -61,9 +61,10 @@ class ItemDefinition
     String prefab;
     /// вид выброшенного (не поставленного) предмета; пусто - prefab
     String droppedPrefab;
-    /// пока предмет горит: эффект (частицы) и дополнительный вид без слоя частиц - дочерние объекты вида
+    /// эффект (частицы) горящего в руке - дочерний объект вида
     String effect;
-    String litPrefab;
+    /// ставится деталью построек с этим id (Parts.json), единственный материал которой - сам предмет (Builder.as)
+    String part;
 
     /// съедобный: сколько сытости и воды (доли шкалы) дает один предмет. Что дают еда и вода в посуде - Contents.json
     float food = 0.0f;
@@ -83,9 +84,7 @@ class ItemDefinition
     /// поставленный хранит вещи (Vessels.as): сколько ячеек; 0 - не хранит
     uint storage = 0;
 
-    /// поставленный огонь кипятит и варит: сколько секунд горения уходит на один раз; 0 - не кипятит
-    float boilFuel = 0.0f;
-    /// ставится в мир использованием (PlayerInventory::Use); heat и restBonus действуют только у поставленного
+    /// ставится в мир использованием (PlayerInventory::Use); restBonus действует только у поставленного
     bool isPlaceable = false;
     /// поставленный предмет не подбирается
     bool isFixed = false;
@@ -99,9 +98,6 @@ class ItemDefinition
     float pickRadius = 0.0f;
     /// на такой высоте над землёй, м, середина предмета, по которой его выбирают взглядом
     float pickHeight = 0.0f;
-    /// поставленный предмет греет: градусы в центре, к heatRadius метрам спадают до нуля
-    float heat = 0.0f;
-    float heatRadius = 0.0f;
     /// во сне рядом (в пределах restRadius метров) бодрость восстанавливается в restBonus раз быстрее
     float restBonus = 1.0f;
     float restRadius = 0.0f;
@@ -125,11 +121,6 @@ class ItemDefinition
     /// грунт для засыпки (TerrainDigger.as): сколько м³ насыпает одна штука; 0 - не засыпается
     float fillVolume = 0.0f;
 
-    /// Горение, секунды игрового времени. Поставленный предмет горит burnTime, топливо продлевает до maxBurnTime;
-    /// погасший работает (греет) снова только после топлива, а с burnsAway исчезает. Горящий не подбирается.
-    float burnTime = 0.0f;
-    float maxBurnTime = 0.0f;
-    bool burnsAway = false;
     /// предмет - топливо: на сколько секунд продлевает горение
     float fuel = 0.0f;
     /// температура его пламени в прогретой печи с открытой заслонкой (Blocks.as)
@@ -166,7 +157,7 @@ class ItemDefinition
         prefab = Json::GetText(entry, "prefab");
         droppedPrefab = Json::GetText(entry, "droppedPrefab");
         effect = Json::GetText(entry, "effect");
-        litPrefab = Json::GetText(entry, "litPrefab");
+        part = Json::GetText(entry, "part");
 
         food = Json::GetFloat(entry, "food");
         water = Json::GetFloat(entry, "water");
@@ -189,8 +180,6 @@ class ItemDefinition
         pickHeight = Json::GetFloat(entry, "pickHeight");
         lyingHeight = Json::GetFloat(entry, "lyingHeight");
         lyingMiddle = Json::GetFloat(entry, "lyingMiddle");
-        heat = Json::GetFloat(entry, "heat");
-        heatRadius = Json::GetFloat(entry, "heatRadius");
         restBonus = Json::GetFloat(entry, "restBonus", restBonus);
         restRadius = Json::GetFloat(entry, "restRadius");
 
@@ -216,26 +205,12 @@ class ItemDefinition
         isMoldable = Json::GetBool(entry, "moldable");
         formObject = Json::GetText(entry, "form");
 
-        boilFuel = Json::GetFloat(entry, "boilFuel");
-        burnTime = Json::GetFloat(entry, "burnTime");
-        maxBurnTime = Json::GetFloat(entry, "maxBurnTime");
-        burnsAway = Json::GetBool(entry, "burnsAway");
-        fuel = Json::GetFloat(entry, "fuel");
+        fuel =Json::GetFloat(entry, "fuel");
         fuelHeat = Json::GetFloat(entry, "fuelHeat", fuelHeat);
         drying = Json::GetFloat(entry, "drying");
         isAirDried = Json::GetBool(entry, "airDried");
         heldBurnTime = Json::GetFloat(entry, "heldBurnTime");
         isIgniter = Json::GetBool(entry, "igniter");
-    }
-
-    bool IsBurnable() const
-    {
-        return burnTime > 0.0f;
-    }
-
-    float GetMaxBurnTime() const
-    {
-        return maxBurnTime > burnTime ? maxBurnTime : burnTime;
     }
 
     /// На сколько секунд топливо с влажностью moisture (0..1) продлевает горение и каким жаром горит

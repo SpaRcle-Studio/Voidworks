@@ -31,7 +31,26 @@
             "drops": [ { "item": "fiber", "count": 2 } ]
         },
         {
-            "layer": "Rocks", "id": "rock", "hits": 18, "regrowth": 1800, "tool": "pick", "requiresTool": true,
+            "layer": "Rocks", "id": "rock", "hits": 18, "regrowth": 1800, "tool": "maul", "requiresTool": true, "toolScale": 0.8,
+            "sized": true, "split": { "scale": 0.7, "pieces": 2, "ratio": 0.65 },
+            "fireCrack": { "prefix": "Cracked ", "time": 600, "reach": 1.2 },
+            "trunkRadius": 1.4, "trunkHeight": 1.8,
+            "drops": [ { "item": "stone", "count": 36 }, { "item": "flint", "count": 4 } ]
+        },
+        {
+            "layer": "Rocks", "prototype": "Cracked Rock 1", "id": "cracked_rock", "hits": 12, "regrowth": 1800, "tool": "maul", "requiresTool": true,
+            "sized": true, "split": { "scale": 0.7, "pieces": 2, "ratio": 0.65 },
+            "trunkRadius": 1.4, "trunkHeight": 1.8,
+            "drops": [ { "item": "stone", "count": 36 }, { "item": "flint", "count": 4 } ]
+        },
+        {
+            "layer": "Rocks", "prototype": "Cracked Rock 2", "id": "cracked_rock", "hits": 12, "regrowth": 1800, "tool": "maul", "requiresTool": true,
+            "sized": true, "split": { "scale": 0.7, "pieces": 2, "ratio": 0.65 },
+            "trunkRadius": 1.4, "trunkHeight": 1.8,
+            "drops": [ { "item": "stone", "count": 36 }, { "item": "flint", "count": 4 } ]
+        },
+        {
+            "layer": "Rocks", "prototype": "Cracked Rock 3", "id": "cracked_rock", "hits": 12, "regrowth": 1800, "tool": "maul", "requiresTool": true,
             "sized": true, "split": { "scale": 0.7, "pieces": 2, "ratio": 0.65 },
             "trunkRadius": 1.4, "trunkHeight": 1.8,
             "drops": [ { "item": "stone", "count": 36 }, { "item": "flint", "count": 4 } ]

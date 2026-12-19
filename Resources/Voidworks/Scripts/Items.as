@@ -231,7 +231,7 @@ namespace Items
     /// ------------------------------------------ вид в мире ------------------------------------------
 
     /// Вид предмета в дереве parent: поставленного (isPlaced) - prefab, выброшенного - droppedPrefab или prefab.
-    /// У горящего (isLit) - еще effect и litPrefab дочерними объектами. null - у предмета нет вида
+    /// У горящего (isLit) - еще effect дочерним объектом. null - у предмета нет вида
     GameObject@ Instantiate(Scene@ scene, const String&in id, GameObject@ parent, bool isPlaced, bool isLit)
     {
         ItemDefinition@ definition = Get(id);
@@ -245,7 +245,6 @@ namespace Items
 
         /// слой корня экземпляра не берется из префаба, а прозрачные частицы видны только на этом слое
         InstanceChild(scene, definition.effect, object, "Particles");
-        InstanceChild(scene, definition.litPrefab, object, "");
         return object;
     }
 
@@ -299,34 +298,6 @@ namespace Items
         const FVector3 tangent = GetSurfaceTangent(up);
         return Math::Atan2(forward.Dot(up.Cross(tangent)), forward.Dot(tangent)) * 57.2957795f;
     }
-
-    /// ------------------------------------------ поставленные предметы ------------------------------------------
-
-    /// Горит: поставлен, горючий и топливо не кончилось
-    bool IsBurning(const WorldItem&in item, double now)
-    {
-        return item.isPlaced && now < item.burnUntil;
-    }
-
-    /// Сгорел и исчез (burnsAway): сервер убирает его при следующем сообщении, игроки уже не видят
-    bool IsBurnedAway(const WorldItem&in item, double now)
-    {
-        if (!item.isPlaced || now < item.burnUntil)
-            return false;
-
-        ItemDefinition@ definition = Get(item.item);
-        return definition !is null && definition.IsBurnable() && definition.burnsAway;
-    }
-
-    /// Доля оставшегося топлива поставленного горючего предмета item с описанием definition, 0..1
-    float GetFuelLevel(const WorldItem&in item, const ItemDefinition@ definition, double now)
-    {
-        if (definition is null || !definition.IsBurnable() || now >= item.burnUntil)
-            return 0.0f;
-
-        const float level = float(item.burnUntil - now) / definition.GetMaxBurnTime();
-        return level > 1.0f ? 1.0f : level;
-    }
 }
 
 /// Предмет, лежащий в мире. Положение - относительно центра тела body в его осях (у всех игроков одинаково),
@@ -344,8 +315,6 @@ class WorldItem
     float yaw = 0.0f;
     /// поставлен использованием (постройка), а не выброшен
     bool isPlaced = false;
-    /// игровое время (GameClock), когда погаснет; у негорючих 0
-    double burnUntil = 0.0;
     /// надпись на предмете, пусто - нет
     String note;
     /// ItemStack::data выброшенной стопки

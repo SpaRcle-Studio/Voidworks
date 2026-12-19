@@ -114,12 +114,14 @@ namespace ItemInfo
 
     void DescribeUses(Vector<String>& lines, const ItemDefinition@ definition, const ItemData&in data)
     {
-        if (definition.isPlaceable && definition.heat > 0.0f)
-            lines.pushBack(Localization::Get("item_info.heat", "value", FormatNumber(definition.heat)));
+        const BuildPartDefinition@ part = definition.part.empty() ? null : BuildParts::Find(definition.part);
+        if (part !is null && part.furnace !is null) {
+            lines.pushBack(Localization::Get("item_info.heat", "value", FormatNumber(part.furnace.heat)));
+            if (part.furnace.startFuel > 0.0f)
+                lines.pushBack(Localization::Get("item_info.burn_time", "value", FormatNumber(part.furnace.startFuel / 60.0f)));
+        }
         if (definition.isPlaceable && definition.restBonus > 1.0f)
             lines.pushBack(Localization::Get("item_info.rest", "value", FormatNumber(definition.restBonus)));
-        if (definition.burnTime > 0.0f)
-            lines.pushBack(Localization::Get("item_info.burn_time", "value", FormatNumber(definition.burnTime / 60.0f)));
         if (definition.fillVolume > 0.0f)
             lines.pushBack(Localization::Get("item_info.fill"));
     }
